@@ -500,34 +500,37 @@ exist since the OpenAI-provider migration).
 replies). If it does not, the column stays NULL and nothing else changes. Turning thinking on/off or setting Claude's
 effort is a separate, not-yet-decided change (it would alter the analysis version and cost).
 
-## D-048 · 2026-11-25 · Claude structured outputs — Proposed (branch `feature/claude-structured-outputs`, not merged)
-**Context.** GPT's replies are constrained by the strict batch schema (D-023); Claude's were JSON written as text,
+## D-048 · 2026-11-25 (revised 2026-11-28) · Claude structured output with one fixed reply schema — Proposed (branch `feature/claude-structured-outputs`, not merged)
+**Context.** GPT's replies are constrained by the strict per-batch schema (D-023); Claude's were JSON written as text,
 following instructions only. That asymmetry cost real money (owner check 2026-11-24: call 298, case 11, 5,349 output
-tokens, "model reply was not valid JSON") and made format problems possible on one side only (cf. the D-037 top-level
-evidence case). Anthropic's Messages API now supports structured outputs (`output_config.format`, no beta header).
-**Decision.** Claude coding requests carry the batch JSON Schema in `output_config.format` (setting
-`claude_structured_output`, **on by default**, switchable in Settings). Claude gets its own schema form: the same
-structure, required keys and code enums as OpenAI's, but (a) the evidence object is inline (Anthropic does not document
-`$ref`/`$defs`) and (b) the passage id is a plain string, not the per-batch enum — that enum changes every batch and
-would force a new grammar compilation (Anthropic caches compiled grammars only while the schema structure is unchanged);
-the validator already rejects any id that was not sent. Claude then receives `STRUCTURED_SYSTEM_PROMPT` (same rules,
-schema-oriented format text). Enum values are compared case-insensitively (Anthropic does not guarantee their
-capitalization). Refusal and max_tokens replies are discarded and not cached (existing provider-neutral rules); a
-"Schema is too complex" 400 is not billed and names the setting.
-**What does not change.** `PROMPT_VERSION`, the shared rules, `RESPONSE_SCHEMA_VERSION` and batching → the **analysis
-version is unchanged** (wire format is provider-specific, D-036), so Claude results stay matched-version with existing GPT
-results. GPT's schema, prompt and cache keys are byte-identical. Claude's cache key changes (generation settings gain
-`"output": "json_schema"`), so re-analysing a case with Claude sends new (paid) requests; switching the setting off
-restores the earlier request and cache identity exactly.
-**Limit / live check.** Tested offline only. Before merging, one small paid live request (`python3 -m
-tools.claude_schema_live_check`, about $0.03, owner approval) should confirm that Anthropic compiles the largest real
-batch schema (12 variables: 301 properties, 422 enum values, 0 optional, 0 union types) and how long compilation takes.
-Each distinct variable grouping is a separate grammar (compiled once, cached 24 h), so a case's first Claude run may be
-slower.
-**Option 1 — identical schema for both models (owner question 2026-11-26).** The only schema difference between the
-providers is the passage-id guard (plus `$ref` vs inline). It does not affect coding judgments: a wrong id is either
-impossible (GPT) or rejected by the validator (Claude). The same live check also sends GPT's exact schema to Claude
-three times (ids set 1, the same again, a different ids set). Rule fixed before running: if all three are accepted and
-readable and a different ids set adds under 5 s compared with the repeat, Claude switches to GPT's form (identical
-schemas, no change or cost on the GPT side); otherwise the Claude form stays and the difference is documented.
+tokens, "model reply was not valid JSON"). Anthropic's Messages API supports structured outputs (`output_config.format`,
+no beta header).
+**Live result that changed the design (2026-11-28, owner-run `tools/claude_schema_live_check`, 4 requests, $0).** The
+first version sent Claude a per-batch schema like GPT's (every variable with its own code list). For our largest batch
+(12 variables) Anthropic refused both the Claude form (301 properties) and GPT's exact form (196 properties, `$ref`,
+passage-id enum) with HTTP 400 "The compiled grammar is too large, which would cause performance issues" — before any
+generation, not billed. So neither the per-batch schema nor "option 1" (an identical schema for both models) is
+possible on Claude at this batch size. The documented limits (24 optional, 16 union types) were not the problem (we
+had 0 and 0); the limit that applies has no published number.
+**Decision (owner, 2026-11-28: option A).** Every Claude coding request carries ONE fixed reply schema
+(`structured.generic_reply_schema()`, 25 properties, 17 enum values): exactly the `{"results": [...]}` shape Claude
+already writes, with every field required, closed objects, and the fixed lists for evidence status, per-code status and
+stance — but nothing batch-specific (no variable names, code lists or passage ids). It guarantees a well-formed,
+complete reply (the call-298 failure cannot recur) and, being identical for every batch, compiles once and is reused.
+Codes, passage ids, verbatim quotes and variable coverage are checked by the server validator, as they always were for
+Claude. Claude keeps its existing prompt (`SYSTEM_PROMPT`) and parsing. Stance and status values are compared
+case-insensitively (Anthropic does not guarantee enum capitalization). **Safety net:** if Anthropic refuses the schema
+itself (HTTP 400 naming the grammar/schema, raised before generation, not billed), the same request is sent once more
+without it and the run log says so; other errors are never re-sent. Setting `claude_structured_output` (default on,
+Settings) switches it off; off = the earlier request and cache identity exactly.
+**What does not change.** `PROMPT_VERSION`, the shared rules, Claude's prompt text, batching → the analysis version is
+unchanged, so Claude results stay matched-version with GPT. GPT's schema, prompt and cache keys are untouched. Claude's
+cache key changes (generation settings gain `"output": "json_schema"`), so re-analysing a case with Claude sends new
+(paid) requests.
+**Remaining difference between the providers.** GPT's schema also fixes the allowed codes and passage ids; Claude's does
+not (the validator rejects invalid ones after the fact). This affects only whether an invalid code/id is impossible or
+rejected — never what enters the data. To state in methods: "Both models were constrained to the same reply structure;
+GPT's schema additionally restricted codes and passage ids, which for Claude were enforced by server-side validation."
+**Live check before merging (K-70).** `python3 -m tools.claude_schema_live_check` — 1 request, about $0.02–0.03,
+owner approval.
 

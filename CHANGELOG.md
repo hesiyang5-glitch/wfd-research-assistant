@@ -6,21 +6,22 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 
 
 
-## 2026-11-25 — Claude structured outputs (branch `feature/claude-structured-outputs`, NOT merged, NOT deployed) — D-048
-- `app/llm/clients.py`: `AnthropicClient(structured=...)`; with a schema the request carries `output_config.format`
-  (json_schema); clear not-billed error for "Schema is too complex"; generation settings gain `"output": "json_schema"`
-  (cache identity). `make_client` reads the new setting.
-- `app/llm/structured.py`: `build_batch_schema(..., for_anthropic=True)` (inline evidence, plain-string passage id;
-  OpenAI form unchanged); `schema_complexity()`; `normalize_structured` canonicalizes enum values case-insensitively.
-- `app/coding.py`: `response_schema_for(client, ...)` used for requests and estimates; single-mode Claude follows the
-  setting; `_Spec` estimates count the schema. `app/config.py` + `app/server.py` + `web/app.js`: setting
-  `claude_structured_output` (default on; Settings → model section, bilingual help).
-- Unchanged: `PROMPT_VERSION`, shared rules, analysis version, GPT schema / prompt / cache keys.
-- New `tools/claude_schema_live_check.py` (asks first; not run): request A checks the Claude form; B1–B3 send GPT's exact
-  schema (same ids twice, then different ids) to decide option 1 — identical schemas for both models (rule in D-048). New
-  `tests/test_claude_structured.py` (28, offline). `tests/test_providers.py`: the Anthropic mock answers in schema form
-  when a schema is sent, and multi-select stand-in answers carry per-code statuses (D-047) — **not run here** (no
-  `openai` package in this environment).
+## 2026-11-28 — Claude structured output with one fixed reply schema (branch `feature/claude-structured-outputs`, NOT merged, NOT deployed) — D-048
+- Revised after the owner's live check (2026-11-28): Anthropic refused per-batch schemas ("compiled grammar is too
+  large", HTTP 400, not billed), both Claude's form and GPT's exact form; the earlier per-batch Claude schema was dropped.
+- `app/llm/structured.py`: `generic_reply_schema()` (fixed, 25 properties: the shape of Claude's JSON reply, nothing
+  batch-specific) and `schema_complexity()`; GPT's `build_batch_schema` unchanged.
+- `app/llm/clients.py`: `AnthropicClient(structured=...)` adds the fixed schema in `output_config.format`; if Anthropic
+  refuses the schema (HTTP 400 naming grammar/schema, not billed) the same request is sent once without it
+  (`structured_fallback`); generation settings gain `"output": "json_schema"` (cache identity). `make_client` reads the
+  setting.
+- `app/coding.py`: single-mode Claude follows the setting; estimates count the schema; the run log reports a fallback.
+  `app/validator.py`: stances compared case-insensitively. `app/config.py`, `app/server.py`, `web/app.js`: setting
+  `claude_structured_output` (default on; Settings, bilingual help).
+- Unchanged: Claude's prompt and parsing, `PROMPT_VERSION`, shared rules, analysis version, everything on the GPT side.
+- Tests: `tests/test_claude_structured.py` rewritten (28, offline). `tests/test_providers.py`: multi-select stand-in
+  answers carry per-code statuses (D-047) — **not run here** (no `openai` package).
+- `tools/claude_schema_live_check.py`: 1 request with the fixed schema (about $0.02–0.03, asks first; not yet run).
 
 ## 2026-11-24 — Per-code evidence status for multi-select variables (merged to `main` 2026-11-25 with owner approval) — D-047
 - Owner finding (Palisade Fires, POPULATION_RESPONSE_OBSERVED): both models chose 1, 4, 5 but Claude's doubt about code

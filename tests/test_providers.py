@@ -167,11 +167,8 @@ class ANMock:
         r = R()
         r.status_code = 200
         r.headers = {"request-id": f"req_an_{len(self.requests)}"}
-        if json.get("output_config"):  # D-048: structured request → reply in the schema's keyed form
-            from app.llm.structured import prop_key
-            reply = {"results": {prop_key(i, n): answer_for(n, user, self.policy) for i, n in enumerate(names)}}
-        else:
-            reply = {"results": [answer_for(n, user, self.policy) for n in names]}
+        # D-048: Claude's reply has the same {"results": [...]} shape with or without the generic reply schema
+        reply = {"results": [answer_for(n, user, self.policy) for n in names]}
         payload = {"id": "msg_x", "content": [{"type": "text", "text": js.dumps(reply)}],
                    "usage": {"input_tokens": 1000, "output_tokens": 300}, "stop_reason": "end_turn"}
         r.text = js.dumps(payload)

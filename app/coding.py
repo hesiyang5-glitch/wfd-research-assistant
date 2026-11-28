@@ -339,14 +339,6 @@ def provider_max_tokens(client, n_vars: int, settings: dict) -> int:
     return batch_max_tokens(n_vars)
 
 
-def response_schema_for(client, fields: list[dict], ids: list[str]):
-    """The batch schema this client is asked to follow, or None for JSON-in-text (D-048: Claude gets its own form)."""
-    from .llm.structured import build_batch_schema
-    if not getattr(client, "supports_schema", False):
-        return None
-    return build_batch_schema(fields, ids, for_anthropic=getattr(client, "provider", "") == "anthropic")
-
-
 def system_prompt_for(client) -> str:
     return STRUCTURED_SYSTEM_PROMPT if getattr(client, "supports_schema", False) else SYSTEM_PROMPT
 
@@ -561,17 +553,28 @@ def analysis_spec(codebook: str, settings: dict) -> int:
         return db.q1("SELECT id FROM analysis_specs WHERE spec_hash=?", (sh,))["id"]
 
 
+def _schema_text(client, rschema) -> str:
+    """Text of any schema sent with the request, for token estimates (D-048: Claude's fixed reply schema)."""
+    if rschema:
+        return json.dumps(rschema)
+    if getattr(client, "provider", "") == "anthropic" and getattr(client, "structured", False):
+        from .llm.structured import generic_reply_schema
+        return json.dumps(generic_reply_schema())
+    return ""
+
+
 class _Spec:
     """Stand-in used for estimates when no live client object is needed."""
+    supports_schema = False
 
     def __init__(self, provider, model, structured: bool = False):
         self.provider, self.model = provider, model
-        self.supports_schema = bool(structured) and provider == "anthropic"
+        self.structured = bool(structured) and provider == "anthropic"
 
     def generation_settings(self):
         if self.provider != "anthropic":
             return {}
-        return {"api": "messages", "output": "json_schema"} if self.supports_schema else {"api": "messages"}
+        return {"api": "messages", "output": "json_schema"} if self.structured else {"api": "messages"}
 
 
 def _estimate_one(case, settings, prep, client, role) -> dict:
@@ -585,8 +588,8 @@ def _estimate_one(case, settings, prep, client, role) -> dict:
         prompt = make_prompt(case, fs, ids, prep["pmap"], prep["smeta"])
         if role == "reviewer":
             prompt += "\n" + "x" * (len(fs) * 900)  # room for the primary model's suggestions (~250 tokens/variable)
-        schema = response_schema_for(client, fs, ids)
-        t = estimate_tokens(system + prompt + (json.dumps(schema) if schema else ""))
+        schema = build_batch_schema(fs, ids) if getattr(client, "supports_schema", False) else None
+        t = estimate_tokens(system + prompt + _schema_text(client, schema))
         mo = provider_max_tokens(client, len(fs), settings)
         in_tok += t
         out_tok += len(fs) * 320  # typical reply size; D-038 added alternatives and missing evidence (was 260)
@@ -852,8 +855,8 @@ def run_coding(case: dict, settings: dict, client, job_id: int | None, log, budg
             prompt = make_prompt(case, fs, ids, pmap, smeta)
             if role == "reviewer":
                 prompt += review_block(fs, primary_rows or {}, (primary_rows or {}).get("_label", "primary model"))
-            rschema = response_schema_for(client, fs, ids)
-            est_in = estimate_tokens(system + prompt + (json.dumps(rschema) if rschema else ""))
+            rschema = build_batch_schema(fs, ids) if getattr(client, "supports_schema", False) else None
+            est_in = estimate_tokens(system + prompt + _schema_text(client, rschema))
             max_out = provider_max_tokens(client, len(fs), settings)
             # Worst case for this call: input estimate +25% and every allowed output token used.
             worst_cost = cost_usd(client.model, int(est_in * 1.25), max_out)
@@ -919,6 +922,9 @@ def run_coding(case: dict, settings: dict, client, job_id: int | None, log, budg
                                                         f"(counted at worst case)"})
                         raise
                     n_att = resp.get("attempts") or 1
+                    if resp.get("structured_fallback"):  # D-048 safety net: schema refused (not billed), sent without it
+                        log("warn", f"batch {bi+1}/{len(batches)} [{PROVIDER_DISPLAY.get(provider, provider)}]: "
+                                    f"{resp['structured_fallback']}")
                     c = cost_usd(client.model, resp.get("input_tokens") or int(est_in * 1.25),
                                  resp.get("output_tokens") if resp.get("output_tokens") is not None else max_out)
                     report["spent_usd"] += c if c is not None else worst_cost

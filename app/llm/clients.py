@@ -100,10 +100,20 @@ def anthropic_thinking_tokens(usage: dict) -> int | None:
     return v if isinstance(v, int) and not isinstance(v, bool) and v >= 0 else None
 
 
+def _schema_rejected(e: "LLMError") -> bool:
+    """True only for Anthropic's refusal of the output schema itself (HTTP 400, raised before generation, not billed)."""
+    m = str(e).lower()
+    return (str(e).startswith("HTTP 400") and not getattr(e, "possibly_billed", False)
+            and ("grammar" in m or "schema" in m) and ("too large" in m or "too complex" in m or "not supported" in m
+                                                       or "unsupported" in m))
+
+
 class AnthropicClient(LLMClient):
-    """Claude via the Messages API. With `structured=True` (D-048, setting `claude_structured_output`) each coding
-    request carries the batch JSON Schema in `output_config.format`, so the reply is grammar-constrained like OpenAI's
-    strict structured output. With `structured=False` it is the earlier JSON-in-text format, byte for byte."""
+    """Claude via the Messages API. With `structured=True` (D-048, setting `claude_structured_output`) every request
+    also carries ONE fixed reply schema (`structured.generic_reply_schema()`, the same {"results": [...]} shape Claude
+    already writes) in `output_config.format`, so the reply is always well-formed JSON. Prompt and parsing are unchanged.
+    If Anthropic rejects the schema itself (HTTP 400 before any generation — not billed), the same request is sent once
+    more without it and the reply is flagged `structured_fallback`."""
     provider = "anthropic"
 
     def __init__(self, model: str, key: str, structured: bool = False):
@@ -111,12 +121,8 @@ class AnthropicClient(LLMClient):
         self.key = key
         self.structured = bool(structured)
 
-    @property
-    def supports_schema(self) -> bool:
-        return self.structured
-
     def generation_settings(self) -> dict:
-        # part of the cache key: JSON-in-text replies are never reused for structured requests and vice versa
+        # part of the cache key: a schema-constrained reply is never mixed with a free-text one
         return {"api": "messages", "output": "json_schema"} if self.structured else {"api": "messages"}
 
     def check_available(self) -> None:
@@ -141,13 +147,27 @@ class AnthropicClient(LLMClient):
             raise LLMError(f"Anthropic availability check returned HTTP {r.status_code}; could not verify now.")
         _AVAILABLE_OK[("anthropic", self.model)] = time.time()
 
-    def complete(self, system, user, max_tokens=4000, max_attempts=4, schema=None):
+    def complete(self, system, user, max_tokens=4000, max_attempts=4):
         # No `temperature`: current Claude models reject it ("temperature is deprecated for this model").
         body = {"model": self.model, "max_tokens": max_tokens, "system": system,
                 "messages": [{"role": "user", "content": user}]}
-        if schema is not None:
-            # Structured outputs (D-048): no beta header needed; the JSON comes back in the text block.
-            body["output_config"] = {"format": {"type": "json_schema", "schema": schema}}
+        if self.structured:
+            from .structured import generic_reply_schema
+            body["output_config"] = {"format": {"type": "json_schema", "schema": generic_reply_schema()}}
+            try:
+                return self._send(body, max_attempts)
+            except LLMError as e:
+                if not _schema_rejected(e):
+                    raise
+                # The schema itself was refused before any generation (HTTP 400, not billed): send the same request once
+                # without it. This is not a retry of a possibly-billed call.
+                body = {k: v for k, v in body.items() if k != "output_config"}
+                out = self._send(body, max_attempts)
+                out["structured_fallback"] = f"reply schema refused by Anthropic ({str(e)[:160]}); sent without it"
+                return out
+        return self._send(body, max_attempts)
+
+    def _send(self, body, max_attempts):
         last = None
         n = 0
         for attempt in range(max(1, min(4, int(max_attempts)))):
@@ -173,10 +193,6 @@ class AnthropicClient(LLMClient):
                                f"{r.text[:200]}", possibly_billed=True, attempts=n)
             if r.status_code != 200:
                 cfg = r.status_code in (401, 403, 404)
-                if schema is not None and r.status_code == 400 and "too complex" in r.text.lower():
-                    raise LLMError("Claude rejected the response schema as too complex to compile (HTTP 400, not billed). "
-                                   "Turn off 'Claude structured output' in Settings to use the JSON-text format, or "
-                                   "lower the variables/passages per request.", attempts=n)
                 raise LLMError(f"HTTP {r.status_code}: {r.text[:300]}", config_error=cfg, attempts=n)
             j = r.json()
             text = "".join(b.get("text", "") for b in j.get("content", []) if b.get("type") == "text")
