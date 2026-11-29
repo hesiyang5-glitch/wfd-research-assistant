@@ -533,3 +533,36 @@ rejected — never what enters the data. To state in methods: "Both models were 
 GPT's schema additionally restricted codes and passage ids, which for Claude were enforced by server-side validation."
 **Live check 2026-11-28 (owner, Render Shell): PASS** — 1 request, 12 variables, HTTP 200 in 10.2 s, stop end_turn, 4,152 in / 1,533 out tokens, $0.0236, valid JSON with all 12 variables.
 
+## D-049 · 2026-11-28 · PDF tables row by row; single values kept on their valid citations; validation reasons exported — Proposed (branch `feature/validation-fixes`, not merged)
+**Context (owner test, Marshall Fire, 2026-11-28; runs 33/34).** 9 of 140 provider results failed server validation
+(6 Claude, 3 GPT). The owner read `suggestions.validation_json` in the Render Shell: 7 were "quote not found verbatim",
+every one in source S628, the Boulder County Marshall Fire Operational AAR, in its improvement-plan table (passages P40,
+P45, P46, P53, P56, P73, P75, P137). Cause: pdfplumber's plain `extract_text()` reads a page line by line, so wrapped
+table cells of different columns are interleaved ("…County communication channels Communicatio allowed for information
+to be ns Center missed."); both models quoted the sensible reading, which is not in the stored passage. In single-value
+fields one such citation voided the whole value even when another citation was valid (ALERT_INITIATION_AUTHORITY = 3 had
+a valid S673 citation). The other two: GEOCODE_SPECIFICITY (Claude, only an "alternative" citation) and
+HARM_LOSS_INDICATORS (GPT, `>1000`, not a number) — correct rejections. The export did not show why anything failed.
+**Decision (owner, 2026-11-28: "do 1234").**
+1. **Tables row by row** (`app/ingest.py`, `_page_text_with_tables`): ruled tables detected by pdfplumber are taken out
+   of the page text; each row becomes one paragraph `cell | cell | …` with each cell's text word for word; text around
+   the tables is read as before, in vertical order. A page without a table gives exactly the old text. The quote check
+   ignores `|`, so a quote running across two cells matches. Applies to sources fetched or uploaded from now on;
+   sources already stored are not re-read (to benefit, a case's sources must be fetched again, e.g. a new case).
+   Changed passage text gives a new evidence version for such a case (D-036), so its analysis is new (paid) work.
+   Not handled: tables without ruling lines (pdfplumber does not detect them; text as before).
+2. **Single values on their valid citations** (`app/validator.py`): for single-select, number, date, text and single
+   open-list values, a citation that fails the mechanical check (passage id not supplied, quote not verbatim, length)
+   is dropped and reported; if at least one valid "supports" citation remains, the value is kept as `partially_valid`
+   — the same rule multi-select already had (D-037). `partially_valid` always goes to human review, is never exported
+   unreviewed and never bulk-confirmed; the batch is not cached. Still `invalid`: no valid supporting citation at all,
+   an invented code, a non-number, a bad date, a selected option with no valid support, and every special-value (`-9`)
+   reply (unchanged, stricter rule).
+3. **Export** (`app/export.py`, Provider_Suggestions): three new columns — "Proposed value (before validation)",
+   "Validation reason codes", "Validation errors" — from the stored validation record.
+4. **PI question PI-M12** (`docs/missingness/PI_DECISIONS_missingness.md`): GEOCODE_SPECIFICITY describes the precision
+   of the coder's LAT/LONG entry, which no source states; whether it should stay source-coded, be derived from LAT/LONG,
+   or get the PI-M4 "from silence" treatment. Behaviour unchanged until decided. (`>1000` belongs to PI-M11 / K-51.)
+**Unchanged:** prompts, `PROMPT_VERSION`, shared rules, analysis version, cache keys, GPT and Claude request formats.
+Existing stored results are not re-validated.
+

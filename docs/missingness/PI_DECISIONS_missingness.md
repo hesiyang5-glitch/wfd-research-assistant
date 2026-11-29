@@ -3,7 +3,7 @@
 Status: **proposal for the research team (Hamilton Bean, Katie Dickinson)**, prepared 2026-10-06 for D-039.
 **Decided by the project owner (final): PI-M1, PI-M2, PI-M3 (2026-11-12) and PI-M4 option (c) (2026-11-13)** — see the
 "Decision" line under each. **Still open: the two PI-M4 definitions (ACCESSIBILITY_ATTRIBUTES 0 vs 3, REPORTED_OUTCOMES 7)
-and PI-M5 … PI-M11**: the WFD Coding Assistant keeps its current behaviour on those items until the team
+and PI-M5 … PI-M12**: the WFD Coding Assistant keeps its current behaviour on those items until the team
 decides; it does not guess.
 
 Source of facts: `CODEBOOK v1.3` (April 14, 2026; variable text in `reference/CODEBOOK_v1.3_variables.txt`, same wording as
@@ -181,6 +181,21 @@ INTERAGENCY_COORDINATION "0 = Not applicable (single agency)".
 - **Current tool:** treats the variable as numeric, so text such as "3 fatalities" (the codebook's own example) fails
   validation; `-9` accepted as defined.
 - **Decision needed:** text vs number; hazard totals vs attributable harm; when "not applicable" applies.
+
+## PI-M12 — GEOCODE_SPECIFICITY: coded from sources, or derived from the LAT/LONG entry? (added 2026-11-28)
+
+- **Codebook:** GEOCODE_SPECIFICITY is "a numerical index indicating the spatial precision of the latitude/longitude
+  entry" (3 / 2 / 1 / 0 = Unknown). The LATITUDE / LONGITUDE note says: "When unavailable, leave blank and flag
+  GEOCODE_SPECIFICITY = 0."
+- **What happened (Marshall Fire test, 2026-11-28):** LAT/LONG was blank. Claude proposed 0 following that note but
+  could cite no passage, because no source states the precision of a coordinate the coder enters; the reply failed
+  validation ("no valid supporting citation"). GPT proposed 0 with a general passage about the fire and passed. So the
+  outcome depends on which passage a model happens to cite, not on the evidence.
+- **Current tool:** treats the variable as source-coded (a code needs a supporting citation); the "nothing documented
+  from silence" rule (PI-M4) does not cover it.
+- **Decision needed:** (a) keep it source-coded (current behaviour); (b) make it a derived field set from the human
+  LAT/LONG entry (blank LAT/LONG → 0, otherwise the coder chooses 3/2/1 when entering coordinates), with no model
+  suggestion; or (c) allow 0 from silence like PI-M4 (review-only, "Not documented:" rationale).
 
 ---
 

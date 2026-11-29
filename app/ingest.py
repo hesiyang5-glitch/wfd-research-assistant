@@ -143,9 +143,12 @@ def extract_pdf(path: str | Path) -> dict:
         title = (pdf.metadata or {}).get("Title", "") or ""
         for i, pg in enumerate(pdf.pages, start=1):
             try:
-                txt = pg.extract_text() or ""
+                txt = _page_text_with_tables(pg)
             except Exception:
-                txt = ""
+                try:
+                    txt = pg.extract_text() or ""
+                except Exception:
+                    txt = ""
             if len(txt.strip()) < 30:
                 empty_pages.append(i)
             pages.append({"page": i, "text": txt})
@@ -174,6 +177,50 @@ def extract_pdf(path: str | Path) -> dict:
         out_pages.append({"page": p["page"], "paragraphs": paras})
     return {"title": title.strip(), "publisher": "", "published": "", "pages": out_pages, "links": [],
             "ocr_status": ocr_status, "n_pages": len(pages)}
+
+
+TABLE_CELL_SEP = " | "
+# Marks one table row in the page text so _split_pdf_text keeps it as its own paragraph (removed there).
+_ROW_MARK = "\x00ROW\x00"
+
+
+def _cell_text(c) -> str:
+    return re.sub(r"\s+", " ", str(c or "")).strip()
+
+
+def _page_text_with_tables(pg) -> str:
+    """Page text in reading order, with ruled tables read ROW BY ROW (D-049).
+
+    pdfplumber's plain extract_text() reads a page line by line, so a table whose cells wrap over several lines comes
+    out with the cells of different columns interleaved (owner check 2026-11-28, Marshall Fire AAR improvement plan:
+    "...County communication channels Communicatio allowed for information to be ns Center missed."). Models then quote
+    the sensible reading, which is not in the stored passage, and the quote is rejected. Here each detected table is
+    taken out of the page text and each of its rows becomes one line "cell | cell | ...", cell text kept word for word.
+    Text outside the tables is read as before, in vertical order around the tables. No table → exactly the old text."""
+    tables = [t for t in (pg.find_tables() or []) if len(t.rows) >= 2]
+    if not tables:
+        return pg.extract_text() or ""
+    tables.sort(key=lambda t: t.bbox[1])
+    rest = pg
+    for t in tables:
+        rest = rest.outside_bbox(t.bbox)
+    out, y = [], pg.bbox[1]
+    x0, x1, bottom = pg.bbox[0], pg.bbox[2], pg.bbox[3]
+    for t in tables:
+        top = max(y, min(t.bbox[1], bottom))
+        if top > y:
+            out.append(rest.crop((x0, y, x1, top)).extract_text() or "")
+        rows = []
+        for r in t.extract() or []:
+            cells = [_cell_text(c) for c in r]
+            cells = [c for c in cells if c]
+            if cells:
+                rows.append(_ROW_MARK + TABLE_CELL_SEP.join(cells))
+        out.append("\n\n" + "\n\n".join(rows) + "\n\n")
+        y = max(y, min(t.bbox[3], bottom))
+    if y < bottom:
+        out.append(rest.crop((x0, y, x1, bottom)).extract_text() or "")
+    return "\n".join(o for o in out if o)
 
 
 def _strip_repeated_lines(pages: list[dict]) -> None:
@@ -221,6 +268,12 @@ def _split_pdf_text(text: str) -> list[str]:
     lines = [l.rstrip() for l in text.splitlines()]
     paras, cur = [], []
     for l in lines:
+        if l.startswith(_ROW_MARK):  # one table row = one paragraph (D-049)
+            if cur:
+                paras.append(" ".join(cur))
+                cur = []
+            paras.append(l[len(_ROW_MARK):])
+            continue
         if not l.strip():
             if cur:
                 paras.append(" ".join(cur))
@@ -232,7 +285,7 @@ def _split_pdf_text(text: str) -> list[str]:
             cur = []
     if cur:
         paras.append(" ".join(cur))
-    return [re.sub(r"\s+", " ", p).strip() for p in paras if len(p.strip()) >= 3]
+    return [re.sub(r"\s+", " ", p.replace(_ROW_MARK, "")).strip() for p in paras if len(p.replace(_ROW_MARK, "").strip()) >= 3]
 
 
 def extract_docx(path) -> dict:
