@@ -2,7 +2,7 @@
 
 Status: **proposal for the research team (Hamilton Bean, Katie Dickinson)**, prepared 2026-10-06 for D-039.
 **Decided by the project owner (final): PI-M1, PI-M2, PI-M3 (2026-11-12) and PI-M4 option (c) (2026-11-13)** — see the
-"Decision" line under each. **Still open: the two PI-M4 definitions (ACCESSIBILITY_ATTRIBUTES 0 vs 3, REPORTED_OUTCOMES 7)
+"Decision" line under each. **Still open: REPORTED_OUTCOMES 7 and the PI questions on ACCESSIBILITY_ATTRIBUTES (D-050)
 and PI-M5 … PI-M12**: the WFD Coding Assistant keeps its current behaviour on those items until the team
 decides; it does not guess.
 
@@ -121,6 +121,14 @@ INTERAGENCY_COORDINATION "0 = Not applicable (single agency)".
     TRUST_AND_LEGITIMACY_IMPACT 0.
   - *Under owner discussion — stay blank unless cited until defined:* ACCESSIBILITY_ATTRIBUTES 0 vs 3 (difference and
     when to use each); REPORTED_OUTCOMES 7 (keep "none" and "unclear" in one code for now).
+  - **ACCESSIBILITY_ATTRIBUTES — owner decision 2026-11-29 (D-050):** no added definition; the models read the codebook
+    entry as written, and 0 = Not mentioned may be suggested from silence like the codes above (review-only).
+    Codebook-only forced-choice probe (Claude + GPT, cases 15 Marshall / 6 Texas / 10 Hawaii / 5 Camp Fire): both
+    models agreed every time — 0 / 0 / 0 for Texas, Hawaii, Camp Fire (accessibility mentioned only generally), 1 for
+    Marshall (disability limited access to emergency services during evacuation); neither used 3.
+    **Still for the PIs:** does "influenced the outcome" mean the *warning* outcome (receipt, understanding, action on
+    the alert) or the wider response (evacuation, harm)? Under the first reading Marshall would not be 1. And when is
+    3 = Unknown / no data intended (only when sources say data are missing, or whenever the effect cannot be judged)?
 
 ## PI-M5 — END_DATE when the end of the failure is not documented
 

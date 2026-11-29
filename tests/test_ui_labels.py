@@ -45,8 +45,9 @@ socket.socket.connect = _guard
 PIN_SCHEMA = "b07a226b09013245"  # D-045 (2026-11-13): + sources.language, sources.job_id (additive). Was 5f231bf5a2af2aad
 # Re-pinned 2026-11-24 (D-047 per-code evidence status: prompt + OpenAI schema v3), 2026-11-13 and 2026-11-12: the prompt changed DELIBERATELY for D-039 owner decisions (wfd-prompt-2026-11-13); a label-only
 # change must still leave these values identical.
-PIN_CACHE = {"anthropic": "llm3:2a53f5e21c769f67c7fdf76b078a1f73372d92dccad15aa3436eb706ecd50e38",
-             "openai": "llm3:83f1fb9b071ab5c539c68d0ea07c961fd55c345aaa26136c1a3e69f72f3642e4"}
+# Re-pinned 2026-11-29 (PROMPT_VERSION wfd-prompt-2026-11-29, D-050; only the version differs)
+PIN_CACHE = {"anthropic": "llm3:992388a2f0f293b73cde46de76f39a249eb0862d0ac51e6cc60ac8fa0ca5ec9c",
+             "openai": "llm3:038db96d0d1008458bd3805f04c7e837035a0b45d17c7b33756067720e27c8ff"}
 PIN_PROMPT = "6d43c4283532b418"  # re-pinned 2026-11-24: D-047 per-code evidence status (was 744365c359877c0d)
 NEUTRAL = "Neither provider is labeled as primary or secondary."
 

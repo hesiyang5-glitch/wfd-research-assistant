@@ -80,8 +80,10 @@ _REASON_RE = re.compile(r"^\s*[\[(]?\s*(unknown|not[\s-]+applicable|inapplicable
 # guards against a codebook revision that renumbers the code (then the rule simply does not apply).
 # Not listed on purpose: "facts about the case" (INTERAGENCY_COORDINATION 0, COMMUNICATION_ACCESS_MODE 6,
 # POPULATION_RESPONSE_OBSERVED 6, MEDIA_FRAMING_AND_PUBLIC_RESPONSE 5) still need a cited passage; high-risk
-# (FAILURE_SEVERITY (Material Impact) 0, EQUITY_IMPACT 0, TRUST_AND_LEGITIMACY_IMPACT 0) and definitions under owner
-# discussion (ACCESSIBILITY_ATTRIBUTES 0/3, REPORTED_OUTCOMES 7) stay blank unless cited.
+# (FAILURE_SEVERITY (Material Impact) 0, EQUITY_IMPACT 0, TRUST_AND_LEGITIMACY_IMPACT 0) and the definition still under
+# owner discussion (REPORTED_OUTCOMES 7) stay blank unless cited.
+# ACCESSIBILITY_ATTRIBUTES 0 added 2026-11-29 (owner, D-050): the models read the codebook entry as written (no added
+# 0-vs-3 definition); this only stops the app from blocking its "0 = Not mentioned" from silence.
 ABSENCE_FROM_SILENCE = {
     "PERCEIVED_TIMELINESS": ("3", "indeterminate"),
     "PERCEIVED_MESSAGE_CLARITY": ("3", "indeterminate"),
@@ -90,6 +92,7 @@ ABSENCE_FROM_SILENCE = {
     "MESSAGE_RECEPTION_DOCUMENTATION": ("5", "no documentation"),
     "COMMUNITY_FEEDBACK_MECHANISM": ("0", "none documented"),
     "POLICY_OR_ADMINISTRATIVE_ACTIONS": ("7", "none documented"),
+    "ACCESSIBILITY_ATTRIBUTES": ("0", "not mentioned"),
 }
 _NOT_DOC_RE = re.compile(r"^\s*[\[(]?\s*not[\s-]+documented\s*(?:[\])]|[:\-\u2013\u2014.]|$)", re.I)
 
