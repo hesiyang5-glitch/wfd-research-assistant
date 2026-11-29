@@ -26,14 +26,30 @@ def _load(js, default):
 
 def validation_detail(s: dict) -> list[str]:
     """(proposed value, reason codes, error messages) from the stored validation record (D-049), so a reviewer can see
-    in Excel WHY a suggestion failed or was only partially valid. Empty for rows without a validation record."""
+    in Excel WHY a suggestion failed or was only partially valid. Empty for rows without a validation record.
+    D-052: a fourth item lists rejected and corrected citations with their quotes."""
     v = s.get("validation")
     if not isinstance(v, dict):
-        return ["", "", ""]
+        return ["", "", "", ""]
     codes = v.get("reason_codes") or []
     errs = v.get("errors") or []
     return [str(v.get("proposed_value") or ""), ", ".join(map(str, codes)) if isinstance(codes, list) else str(codes),
-            " | ".join(map(str, errs))[:2000] if isinstance(errs, list) else str(errs)[:2000]]
+            " | ".join(map(str, errs))[:2000] if isinstance(errs, list) else str(errs)[:2000], citation_detail(v)]
+
+
+def citation_detail(v: dict) -> str:
+    """D-052: each rejected citation (reason, the id and the quote the model wrote) and each corrected citation
+    (wrong id → right id, quote), so a reviewer can judge them in Excel without the database."""
+    out = []
+    for r in v.get("rejected_citations") or []:
+        if isinstance(r, dict):
+            q = str(r.get("quote") or "")
+            out.append(f"REJECTED {r.get('reason', '')} {r.get('id', '')}" + (f": \"{q}\"" if q else
+                                                                              f" ({r.get('message', '')})"))
+    for c in v.get("corrected_citations") or []:
+        if isinstance(c, dict):
+            out.append(f"CORRECTED {c.get('from', '')} → {c.get('to', '')}: \"{c.get('quote', '')}\"")
+    return " || ".join(out)[:3000]
 
 
 def review_category(f: dict, sugg: dict | None, review: dict | None) -> str:
@@ -332,7 +348,8 @@ def xlsx(case_id: int, include_unreviewed=False) -> bytes:
                "Cache status", "Evidence version", "Analysis version", "Run", "Original run", "Generated at",
                "Comparison", "Human-approved value", "Evidence status", "Validation status", "Alternative values",
                "Missing evidence", "Missing / absence reason", "Code evidence status",
-               "Proposed value (before validation)", "Validation reason codes", "Validation errors"])
+               "Proposed value (before validation)", "Validation reason codes", "Validation errors",
+               "Rejected / corrected citations"])
     for row in res["rows"]:
         rv = row["review"] if (row["review"] and row["review"]["action"] in ("accepted", "edited", "cleared")) else None
         for s in row.get("providers") or []:

@@ -232,7 +232,9 @@ def main():
           ok_sl(sug), str({k: (v["value"], v["evidence_status"], v["status"]) for k, v in sug.items()}))
 
     def bad_pid(n, it):
-        return {**it, "evidence": [{"id": "S999-P1", "quote": Q, "stance": "supports"}]} if n == "SYSTEM_LEVEL" else it
+        # D-052: a real quote under a wrong id would be re-attached; here the quote is in no passage, so it is rejected
+        return {**it, "evidence": [{"id": "S999-P1", "quote": "a sentence that appears in no passage of this batch",
+                                    "stance": "supports"}]} if n == "SYSTEM_LEVEL" else it
     c3 = new_case("unknown passage id")
     sug, calls = run(c3, reply(bad_pid))
     check("15 a passage id that was not sent is rejected by the validator (codes/ids are not in the schema)",

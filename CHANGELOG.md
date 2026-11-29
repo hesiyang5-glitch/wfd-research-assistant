@@ -6,6 +6,16 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 
 
 
+## 2026-11-29 — Wrong passage ids re-attached (review-only); rejected/corrected citations in Excel (branch `feature/citation-id-correction`, NOT merged, NOT deployed) — D-052
+- `app/validator.py`: `relocate_quote()`, `_check()` re-attaches a citation whose exact quote (≥ 30 characters) is in
+  exactly one batch passage; `finish()` reports `corrected_citations` / `citation_id_corrected` and makes such values
+  `partially_valid`; rejected-citation records carry the model's id and quote.
+- `app/coding.py`: stores `corrected_citations` in the validation record.
+- `app/export.py`: Provider_Suggestions column "Rejected / corrected citations" (`citation_detail()`).
+- Tests: new `tests/test_citation_correction.py` (17). Three older checks that used a REAL quote under an unknown id
+  now use a quote found nowhere, so they still test rejection (`test_validation_fixes` 16, `test_multiselect_validation`
+  5, `test_claude_structured` 15); `test_validation_fixes` 29 expects the fourth export cell.
+
 ## 2026-11-29 — Embeddings groundwork — D-051 (merged to `main` 2026-11-29 with owner approval; NOT switched on)
 - `app/llm/embeddings.py`: cost recorded under the case, per-case cap, price required, cache by text (passages and
   queries), no retry, possibly billed failures counted at estimate, unreadable replies never cached, `EmbeddingError`.
