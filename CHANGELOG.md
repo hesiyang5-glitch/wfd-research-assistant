@@ -6,6 +6,15 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 
 
 
+## 2026-11-29 — Embeddings groundwork (branch `feature/embeddings-groundwork`, NOT merged, NOT switched on) — D-051
+- `app/llm/embeddings.py`: cost recorded under the case, per-case cap, price required, cache by text (passages and
+  queries), no retry, possibly billed failures counted at estimate, unreadable replies never cached, `EmbeddingError`.
+- `app/retrieval.py`: index knows its case; no silent fallback to LSA when embeddings are configured.
+- `config/pricing.json`: `text-embedding-3-small` ($0.02 / 1M input tokens). `app/config.py`, `app/server.py`,
+  `web/app.js`: setting `max_embedding_usd_per_case` (default $0.50, 0–5); Claude structured-output help text now
+  says "one fixed reply schema".
+- Tests: `tests/test_embeddings.py` (27, offline, local stand-in server). DEPLOY.md: `EMBEDDING_MODEL` row.
+
 ## 2026-11-29 — Live results recorded
 - K-68 resolved (Claude thinking tokens reported live); K-71 verified live on the Marshall Fire AAR (quote failures 7 → 0).
 

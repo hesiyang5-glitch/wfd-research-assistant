@@ -136,6 +136,8 @@ no OpenAI options.
 | `OPENAI_API_KEY` | 启用 OpenAI 时 · to enable OpenAI | 只填在 Render → Environment，绝不写进代码或文档。Set only in Render → Environment; never in code or docs. |
 | `OPENAI_MODEL` | 否 · no | 默认 `gpt-6.1-sol`（2026-10-01 在 OpenAI 官方文档核对）。模型不可用时，程序会显示配置错误并停止，不会反复重试。Default `gpt-6.1-sol` (checked in OpenAI's docs 2026-10-01). If unavailable, the app shows a configuration error and stops; it never keeps retrying. |
 
+| `EMBEDDING_MODEL` | 否 · no (D-051) | 不设置 = 继续用 LSA。设为 `text-embedding-3-small` 即开启神经向量检索，使用 `OPENAI_API_KEY`（或单独的 `EMBEDDING_API_KEY`）。费用记入案例预算，每案例上限见设置 `max_embedding_usd_per_case`（默认 $0.50）；出错会停止并说明，不会悄悄改用 LSA。开启后，重新分析的案例会是新的证据版本。Unset = LSA as before. `text-embedding-3-small` switches on neural retrieval with `OPENAI_API_KEY` (or a separate `EMBEDDING_API_KEY`). Cost is recorded in the case budget, capped per case by `max_embedding_usd_per_case` (default $0.50); a failure stops with a message instead of silently using LSA. After switching, re-analysed cases get a new evidence version. |
+
 **启用步骤 · To enable (after the merge is approved):**
 1. 在 OpenAI 控制台为这个项目创建 API key，并设置项目的月度消费上限（OpenAI 后台的 limits 页面）。
    Create an API key for a dedicated OpenAI project and set that project's monthly spending limit in the OpenAI dashboard.
