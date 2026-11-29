@@ -66,7 +66,7 @@ Last reviewed: 2026-10-01 (commit `33a0c5e`). Severity: **High** (blocks correct
 | K-08 | **Gap check may be too lenient.** With 790 passages it reported no weak variables, so no follow-up search ran. The keyword-based strength score likely overrates large corpora. | Medium |
 | K-09 | Source type is a URL/title heuristic; uploads without a URL get `unknown`. Primary/secondary counts depend on it. | Medium |
 | K-10 | Identity disambiguation is simple (year clustering of result titles). Same-name incidents in the same year/place are not separated. | Medium |
-| K-11 | Semantic retrieval uses LSA (not neural embeddings) unless `EMBEDDING_MODEL` is configured. D-051 (2026-11-29, branch `feature/embeddings-groundwork`): embedding cost recorded in the case budget with a per-case cap, vectors cached by text, no retry, no silent LSA fallback — tested offline only (local stand-in server); not yet switched on or checked live. | Low |
+| K-11 | Semantic retrieval uses LSA (not neural embeddings) unless `EMBEDDING_MODEL` is configured. D-051 (merged 2026-11-29): embedding cost recorded in the case budget with a per-case cap, vectors cached by text, no retry, no silent LSA fallback — tested offline only (local stand-in server); not yet switched on or checked live. | Low |
 | K-12 | Token counts are estimated (≈3.6 characters/token); estimates can differ from billed tokens. Worst-case factor +25% on input mitigates. | Low |
 | K-13 | Free-text fields: quotes are validated, the model's prose is not. | Medium |
 | K-14 | Prompt-injection resistance (source text treated as data) is a prompt rule only; no adversarial test. | Medium |

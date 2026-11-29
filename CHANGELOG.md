@@ -6,7 +6,7 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 
 
 
-## 2026-11-29 — Embeddings groundwork (branch `feature/embeddings-groundwork`, NOT merged, NOT switched on) — D-051
+## 2026-11-29 — Embeddings groundwork — D-051 (merged to `main` 2026-11-29 with owner approval; NOT switched on)
 - `app/llm/embeddings.py`: cost recorded under the case, per-case cap, price required, cache by text (passages and
   queries), no retry, possibly billed failures counted at estimate, unreadable replies never cached, `EmbeddingError`.
 - `app/retrieval.py`: index knows its case; no silent fallback to LSA when embeddings are configured.

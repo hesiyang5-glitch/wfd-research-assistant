@@ -586,7 +586,7 @@ is meant to be used.
 **Effect.** `PROMPT_VERSION` → `wfd-prompt-2026-11-29` (the variable's instructions now carry the Absence-code line),
 so new analyses form a new analysis version; earlier results stay visible as cross-version. No migration, no data change.
 
-## D-051 · 2026-11-29 · Embeddings groundwork: shared neural retrieval with recorded cost — Proposed (branch `feature/embeddings-groundwork`, not merged; not switched on)
+## D-051 · 2026-11-29 · Embeddings groundwork: shared neural retrieval with recorded cost — Accepted, merged to `main` 2026-11-29 (owner: "merge D-051 to main"); not switched on
 **Context.** Production retrieval is BM25 + LSA (not a neural embedding; K-11). Earlier the owner chose ONE shared
 retrieval for both coding providers using OpenAI embeddings (D-036 kept: embeddings decide which passages are
 retrieved, never who reads them). The existing `EMBEDDING_MODEL` hook broke three rules: its cost was not recorded or
