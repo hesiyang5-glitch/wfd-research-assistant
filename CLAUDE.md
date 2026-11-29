@@ -101,6 +101,8 @@ python3 -m tests.test_code_evidence_status # per-code evidence status for multi-
 python3 -m tests.test_thinking_tokens # Claude thinking tokens recorded in model_calls/usage; request, cost and cache key unchanged (D-046)
 python3 -m tests.test_claude_structured # Claude structured output: one fixed reply schema, fallback, setting, failures never cached, versions unchanged (D-048)
 python3 -m tests.test_validation_fixes # PDF tables row by row, single values on valid citations, validation reasons in Excel (D-049)
+python3 -m tests.test_codebook_probe  # codebook-only forced-choice probe: request content, nothing stored but cost (experiment)
+python3 -m tools.codebook_probe <case ids> # PAID experiment (asks first): how Claude/GPT read one codebook entry when forced to choose; stores nothing but cost
 python3 -m tools.claude_schema_live_check # ONE small PAID live request (asks first): does Anthropic accept Claude's fixed reply schema? (K-70)
 ```
 
