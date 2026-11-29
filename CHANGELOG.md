@@ -6,6 +6,18 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 
 
 
+## 2026-11-28 — PDF tables row by row; single values kept on valid citations; validation reasons in Excel (branch `feature/validation-fixes`, NOT merged, NOT deployed) — D-049
+- `app/ingest.py`: `_page_text_with_tables()` reads ruled PDF tables row by row (`cell | cell | …`, one paragraph per
+  row); pages without tables unchanged; falls back to plain extraction on any error.
+- `app/validator.py`: `|` ignored in the verbatim quote check; single values keep their valid supporting citations and
+  become `partially_valid` (reported, human review) instead of `invalid` when another citation fails the check.
+- `app/agreement.py`: partially-valid message no longer says "multi-select" only.
+- `app/export.py`: Provider_Suggestions gains "Proposed value (before validation)", "Validation reason codes",
+  "Validation errors" (`validation_detail()`).
+- `docs/missingness/PI_DECISIONS_missingness.md`: PI-M12 (GEOCODE_SPECIFICITY).
+- Tests: `tests/test_validation_fixes.py` (31, offline) with fixture `tests/fixtures/aar_table.pdf` (Marshall-style
+  improvement-plan table). `tests/test_providers.py` not run here (no `openai` package).
+
 ## 2026-11-28 — Claude structured output with one fixed reply schema — D-048 (merged to `main` 2026-11-28 with owner approval; Render auto-deploy)
 - Revised after the owner's live check (2026-11-28): Anthropic refused per-batch schemas ("compiled grammar is too
   large", HTTP 400, not billed), both Claude's form and GPT's exact form; the earlier per-batch Claude schema was dropped.

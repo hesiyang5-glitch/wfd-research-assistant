@@ -100,6 +100,7 @@ python3 -m tests.test_search_only     # Search only vs Search & analyze: stop af
 python3 -m tests.test_code_evidence_status # per-code evidence status for multi-select; 'Same codes — some uncertain' (D-047)
 python3 -m tests.test_thinking_tokens # Claude thinking tokens recorded in model_calls/usage; request, cost and cache key unchanged (D-046)
 python3 -m tests.test_claude_structured # Claude structured output: one fixed reply schema, fallback, setting, failures never cached, versions unchanged (D-048)
+python3 -m tests.test_validation_fixes # PDF tables row by row, single values on valid citations, validation reasons in Excel (D-049)
 python3 -m tools.claude_schema_live_check # ONE small PAID live request (asks first): does Anthropic accept Claude's fixed reply schema? (K-70)
 ```
 

@@ -12,6 +12,7 @@ def _norm_q(s: str) -> str:
     s = s.replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"')
     s = s.replace("–", "-").replace("—", "-").replace(" ", " ").replace("­", "")
     s = re.sub(r"-\s+", "-", s)
+    s = s.replace("|", " ")  # D-049: table cells are joined with " | "; a quote across two cells may omit it
     return re.sub(r"\s+", " ", s).strip().lower()
 
 
@@ -377,9 +378,15 @@ def validate(field: dict, item: dict, passages: dict) -> dict:
         return finish(True, "partially_valid" if partial else "valid", ", ".join(kept), errs, reasons,
                       _dedupe(all_ev), options_out, selections, rejected_citations)
 
-    # single value (single-select categorical, single open-list value, numeric, date, text): unchanged rules
-    errs = [m for _, m in top_bad]
-    reasons = [c for c, _ in top_bad]
+    # single value (single-select categorical, single open-list value, numeric, date, text).
+    # D-049 (owner decision 2026-11-28): a citation that fails the check (id not supplied, quote not verbatim, length)
+    # no longer voids the whole value when at least one OTHER valid citation supports it — the failed citations are
+    # dropped and reported, and the value is kept as 'partially_valid' (always human review, never exported unreviewed,
+    # never bulk-confirmed), as multi-select already did. Everything else still makes the value invalid: no valid
+    # supporting citation at all, an invalid code, a non-number, a bad date, an option without support.
+    cite_errs = [m for _, m in top_bad]
+    cite_reasons = [c for c, _ in top_bad]
+    errs, reasons = [], []
     sr = _support_reason(top_good)
     if sr:
         errs.append(f"value: {sr[1]}")
@@ -394,8 +401,8 @@ def validate(field: dict, item: dict, passages: dict) -> dict:
         o = next((o for o in opts_raw if str(o.get("code", "")).strip().upper() == p.upper()), None)
         if o is not None:
             good, bad = _check(o.get("evidence") or [], passages, f"option {p}")
-            errs += [m for _, m in bad]
-            reasons += [c for c, _ in bad]
+            cite_errs += [m for _, m in bad]
+            cite_reasons += [c for c, _ in bad]
             osr = _support_reason(good)
             if osr:
                 errs.append(f"option {p}: {osr[1]}")
@@ -425,5 +432,11 @@ def validate(field: dict, item: dict, passages: dict) -> dict:
     elif t == "text":
         if len(value) > 4000:
             warnings.append("long text value")
-    ok = not errs
-    return finish(ok, "valid" if ok else "invalid", value, errs, reasons, top_good, options_out)
+    rejected = [{"reason": c, "message": m} for c, m in zip(cite_reasons, cite_errs)]
+    if errs:
+        return finish(False, "invalid", "", errs + cite_errs, reasons + cite_reasons, top_good, options_out,
+                      rejected_citations=rejected)
+    if cite_errs:  # kept on its valid supporting citations; the failed ones are reported (human review)
+        return finish(True, "partially_valid", value, cite_errs, cite_reasons + ["citation_rejected"], top_good,
+                      options_out, rejected_citations=rejected)
+    return finish(True, "valid", value, [], [], top_good, options_out)

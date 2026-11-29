@@ -153,7 +153,7 @@ def assess(case_id: int, field: dict, sset: dict | None, review: dict | None) ->
                    method=review.get("method"), **vinfo)
     problems = []
     if "partially_valid" in (a["status"], b["status"]):
-        problems.append("a provider's multi-select output was only partially valid (some selections were rejected)")
+        problems.append("a provider's output was only partially valid (some selections or citations were rejected)")
     elif a["status"] != "suggested" or b["status"] != "suggested":
         problems.append("a provider marked it disputed or the rule unclear")
     if a.get("counter") or b.get("counter"):

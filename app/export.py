@@ -24,6 +24,18 @@ def _load(js, default):
         return default
 
 
+def validation_detail(s: dict) -> list[str]:
+    """(proposed value, reason codes, error messages) from the stored validation record (D-049), so a reviewer can see
+    in Excel WHY a suggestion failed or was only partially valid. Empty for rows without a validation record."""
+    v = s.get("validation")
+    if not isinstance(v, dict):
+        return ["", "", ""]
+    codes = v.get("reason_codes") or []
+    errs = v.get("errors") or []
+    return [str(v.get("proposed_value") or ""), ", ".join(map(str, codes)) if isinstance(codes, list) else str(codes),
+            " | ".join(map(str, errs))[:2000] if isinstance(errs, list) else str(errs)[:2000]]
+
+
 def review_category(f: dict, sugg: dict | None, review: dict | None) -> str:
     if review and review["action"] in ("accepted", "edited", "cleared"):
         return "confirmed"
@@ -319,7 +331,8 @@ def xlsx(case_id: int, include_unreviewed=False) -> bytes:
     wp.append(["Variable", "Provider", "Model", "Interpretation", "Suggested value", "Status", "Rationale", "Unresolved",
                "Cache status", "Evidence version", "Analysis version", "Run", "Original run", "Generated at",
                "Comparison", "Human-approved value", "Evidence status", "Validation status", "Alternative values",
-               "Missing evidence", "Missing / absence reason", "Code evidence status"])
+               "Missing evidence", "Missing / absence reason", "Code evidence status",
+               "Proposed value (before validation)", "Validation reason codes", "Validation errors"])
     for row in res["rows"]:
         rv = row["review"] if (row["review"] and row["review"]["action"] in ("accepted", "edited", "cleared")) else None
         for s in row.get("providers") or []:
@@ -332,7 +345,8 @@ def xlsx(case_id: int, include_unreviewed=False) -> bytes:
                        dt.datetime.fromtimestamp(ga).isoformat(timespec="seconds") if ga else "",
                        (row.get("comparison") or {}).get("label", ""), (rv or {}).get("value", "") if rv else "",
                        s.get("evidence_status") or "not recorded", s.get("validation_state") or "",
-                       _alts_text(s), s.get("missing_evidence") or "", missing_reason_text(s), code_status_text(s)])
+                       _alts_text(s), s.get("missing_evidence") or "", missing_reason_text(s), code_status_text(s),
+                       *validation_detail(s)])
 
     wbk = wb.create_sheet("Bulk_Confirmations")
     bcols = ["batch_id", "variable", "value", "claude_suggestion_id", "openai_suggestion_id", "claude_model", "openai_model",
