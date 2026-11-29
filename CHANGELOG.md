@@ -6,7 +6,7 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 
 
 
-## 2026-11-28 — Claude structured output with one fixed reply schema (branch `feature/claude-structured-outputs`, NOT merged, NOT deployed) — D-048
+## 2026-11-28 — Claude structured output with one fixed reply schema — D-048 (merged to `main` 2026-11-28 with owner approval; Render auto-deploy)
 - Revised after the owner's live check (2026-11-28): Anthropic refused per-batch schemas ("compiled grammar is too
   large", HTTP 400, not billed), both Claude's form and GPT's exact form; the earlier per-batch Claude schema was dropped.
 - `app/llm/structured.py`: `generic_reply_schema()` (fixed, 25 properties: the shape of Claude's JSON reply, nothing

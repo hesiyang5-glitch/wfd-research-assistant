@@ -500,7 +500,7 @@ exist since the OpenAI-provider migration).
 replies). If it does not, the column stays NULL and nothing else changes. Turning thinking on/off or setting Claude's
 effort is a separate, not-yet-decided change (it would alter the analysis version and cost).
 
-## D-048 · 2026-11-25 (revised 2026-11-28) · Claude structured output with one fixed reply schema — Proposed (branch `feature/claude-structured-outputs`, not merged)
+## D-048 · 2026-11-25 (revised 2026-11-28) · Claude structured output with one fixed reply schema — Accepted, merged to `main` 2026-11-28 (owner: "merge D-048")
 **Context.** GPT's replies are constrained by the strict per-batch schema (D-023); Claude's were JSON written as text,
 following instructions only. That asymmetry cost real money (owner check 2026-11-24: call 298, case 11, 5,349 output
 tokens, "model reply was not valid JSON"). Anthropic's Messages API supports structured outputs (`output_config.format`,
