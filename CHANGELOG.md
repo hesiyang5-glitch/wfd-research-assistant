@@ -6,7 +6,10 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 
 
 
-## 2026-11-29 — ACCESSIBILITY_ATTRIBUTES 0 allowed from silence (branch `feature/accessibility-absence`, NOT merged, NOT deployed) — D-050
+## 2026-11-29 — Live results recorded
+- K-68 resolved (Claude thinking tokens reported live); K-71 verified live on the Marshall Fire AAR (quote failures 7 → 0).
+
+## 2026-11-29 — ACCESSIBILITY_ATTRIBUTES 0 allowed from silence — D-050 (merged to `main` 2026-11-29 with owner approval; Render auto-deploy; also merged: `tools/codebook_probe.py`)
 - `app/validator.py`: `ABSENCE_FROM_SILENCE` gains `ACCESSIBILITY_ATTRIBUTES: 0 = Not mentioned` (8 variables).
 - `app/coding.py`: `PROMPT_VERSION` `wfd-prompt-2026-11-29` (new analysis version).
 - Tests: `test_missingness` (8 variables; ACCESSIBILITY 3 still needs a citation), prompt-version pins in

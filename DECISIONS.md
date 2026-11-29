@@ -566,7 +566,7 @@ HARM_LOSS_INDICATORS (GPT, `>1000`, not a number) — correct rejections. The ex
 **Unchanged:** prompts, `PROMPT_VERSION`, shared rules, analysis version, cache keys, GPT and Claude request formats.
 Existing stored results are not re-validated.
 
-## D-050 · 2026-11-29 · ACCESSIBILITY_ATTRIBUTES: the models read the codebook entry as written; 0 = Not mentioned allowed from silence — Proposed (branch `feature/accessibility-absence`, not merged)
+## D-050 · 2026-11-29 · ACCESSIBILITY_ATTRIBUTES: the models read the codebook entry as written; 0 = Not mentioned allowed from silence — Accepted, merged to `main` 2026-11-29 (owner approval)
 **Context.** Marshall Fire run 2026-11-29: Claude's `0 = Not mentioned` was rejected (no supporting citation) because
 PI-M4 kept ACCESSIBILITY_ATTRIBUTES (0 vs 3) "under discussion — blank unless cited". The owner ran a codebook-only,
 forced-choice probe (`tools/codebook_probe.py`, branch `experiment/codebook-probe`, $0.063) on cases 15 Marshall,
