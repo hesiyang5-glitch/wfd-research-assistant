@@ -531,6 +531,5 @@ cache key changes (generation settings gain `"output": "json_schema"`), so re-an
 not (the validator rejects invalid ones after the fact). This affects only whether an invalid code/id is impossible or
 rejected — never what enters the data. To state in methods: "Both models were constrained to the same reply structure;
 GPT's schema additionally restricted codes and passage ids, which for Claude were enforced by server-side validation."
-**Live check before merging (K-70).** `python3 -m tools.claude_schema_live_check` — 1 request, about $0.02–0.03,
-owner approval.
+**Live check 2026-11-28 (owner, Render Shell): PASS** — 1 request, 12 variables, HTTP 200 in 10.2 s, stop end_turn, 4,152 in / 1,533 out tokens, $0.0236, valid JSON with all 12 variables.
 

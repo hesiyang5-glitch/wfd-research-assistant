@@ -21,7 +21,7 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 - Unchanged: Claude's prompt and parsing, `PROMPT_VERSION`, shared rules, analysis version, everything on the GPT side.
 - Tests: `tests/test_claude_structured.py` rewritten (28, offline). `tests/test_providers.py`: multi-select stand-in
   answers carry per-code statuses (D-047) — **not run here** (no `openai` package).
-- `tools/claude_schema_live_check.py`: 1 request with the fixed schema (about $0.02–0.03, asks first; not yet run).
+- `tools/claude_schema_live_check.py`: 1 request with the fixed schema (asks first). Owner ran it 2026-11-28: PASS, $0.0236.
 
 ## 2026-11-24 — Per-code evidence status for multi-select variables (merged to `main` 2026-11-25 with owner approval) — D-047
 - Owner finding (Palisade Fires, POPULATION_RESPONSE_OBSERVED): both models chose 1, 4, 5 but Claude's doubt about code
