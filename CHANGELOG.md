@@ -6,7 +6,7 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 
 
 
-## 2026-11-28 — PDF tables row by row; single values kept on valid citations; validation reasons in Excel (branch `feature/validation-fixes`, NOT merged, NOT deployed) — D-049
+## 2026-11-28 — PDF tables row by row; single values kept on valid citations; validation reasons in Excel — D-049 (merged to `main` 2026-11-28 with owner approval; Render auto-deploy)
 - `app/ingest.py`: `_page_text_with_tables()` reads ruled PDF tables row by row (`cell | cell | …`, one paragraph per
   row); pages without tables unchanged; falls back to plain extraction on any error.
 - `app/validator.py`: `|` ignored in the verbatim quote check; single values keep their valid supporting citations and

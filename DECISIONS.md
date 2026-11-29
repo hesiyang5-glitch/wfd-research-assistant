@@ -533,7 +533,7 @@ rejected — never what enters the data. To state in methods: "Both models were 
 GPT's schema additionally restricted codes and passage ids, which for Claude were enforced by server-side validation."
 **Live check 2026-11-28 (owner, Render Shell): PASS** — 1 request, 12 variables, HTTP 200 in 10.2 s, stop end_turn, 4,152 in / 1,533 out tokens, $0.0236, valid JSON with all 12 variables.
 
-## D-049 · 2026-11-28 · PDF tables row by row; single values kept on their valid citations; validation reasons exported — Proposed (branch `feature/validation-fixes`, not merged)
+## D-049 · 2026-11-28 · PDF tables row by row; single values kept on their valid citations; validation reasons exported — Accepted, merged to `main` 2026-11-28 (owner: "D049 merge to main")
 **Context (owner test, Marshall Fire, 2026-11-28; runs 33/34).** 9 of 140 provider results failed server validation
 (6 Claude, 3 GPT). The owner read `suggestions.validation_json` in the Render Shell: 7 were "quote not found verbatim",
 every one in source S628, the Boulder County Marshall Fire Operational AAR, in its improvement-plan table (passages P40,
