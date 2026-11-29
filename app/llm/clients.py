@@ -100,15 +100,30 @@ def anthropic_thinking_tokens(usage: dict) -> int | None:
     return v if isinstance(v, int) and not isinstance(v, bool) and v >= 0 else None
 
 
+def _schema_rejected(e: "LLMError") -> bool:
+    """True only for Anthropic's refusal of the output schema itself (HTTP 400, raised before generation, not billed)."""
+    m = str(e).lower()
+    return (str(e).startswith("HTTP 400") and not getattr(e, "possibly_billed", False)
+            and ("grammar" in m or "schema" in m) and ("too large" in m or "too complex" in m or "not supported" in m
+                                                       or "unsupported" in m))
+
+
 class AnthropicClient(LLMClient):
+    """Claude via the Messages API. With `structured=True` (D-048, setting `claude_structured_output`) every request
+    also carries ONE fixed reply schema (`structured.generic_reply_schema()`, the same {"results": [...]} shape Claude
+    already writes) in `output_config.format`, so the reply is always well-formed JSON. Prompt and parsing are unchanged.
+    If Anthropic rejects the schema itself (HTTP 400 before any generation — not billed), the same request is sent once
+    more without it and the reply is flagged `structured_fallback`."""
     provider = "anthropic"
 
-    def __init__(self, model: str, key: str):
+    def __init__(self, model: str, key: str, structured: bool = False):
         super().__init__(model)
         self.key = key
+        self.structured = bool(structured)
 
     def generation_settings(self) -> dict:
-        return {"api": "messages"}
+        # part of the cache key: a schema-constrained reply is never mixed with a free-text one
+        return {"api": "messages", "output": "json_schema"} if self.structured else {"api": "messages"}
 
     def check_available(self) -> None:
         """Free availability check before a case starts (D-036): GET /v1/models/{model} is not a billed request.
@@ -136,6 +151,23 @@ class AnthropicClient(LLMClient):
         # No `temperature`: current Claude models reject it ("temperature is deprecated for this model").
         body = {"model": self.model, "max_tokens": max_tokens, "system": system,
                 "messages": [{"role": "user", "content": user}]}
+        if self.structured:
+            from .structured import generic_reply_schema
+            body["output_config"] = {"format": {"type": "json_schema", "schema": generic_reply_schema()}}
+            try:
+                return self._send(body, max_attempts)
+            except LLMError as e:
+                if not _schema_rejected(e):
+                    raise
+                # The schema itself was refused before any generation (HTTP 400, not billed): send the same request once
+                # without it. This is not a retry of a possibly-billed call.
+                body = {k: v for k, v in body.items() if k != "output_config"}
+                out = self._send(body, max_attempts)
+                out["structured_fallback"] = f"reply schema refused by Anthropic ({str(e)[:160]}); sent without it"
+                return out
+        return self._send(body, max_attempts)
+
+    def _send(self, body, max_attempts):
         last = None
         n = 0
         for attempt in range(max(1, min(4, int(max_attempts)))):
@@ -240,7 +272,8 @@ def make_client(provider: str, model: str, settings: dict | None = None) -> LLMC
     """Build exactly the named provider, or None when its key is not configured."""
     settings = settings or {}
     if provider == "anthropic" and env("ANTHROPIC_API_KEY"):
-        return AnthropicClient(model if (model or "").startswith("claude") else "claude-sonnet-5-5", env("ANTHROPIC_API_KEY"))
+        return AnthropicClient(model if (model or "").startswith("claude") else "claude-sonnet-5-5", env("ANTHROPIC_API_KEY"),
+                               structured=bool(settings.get("claude_structured_output", True)))
     if provider == "openai" and env("OPENAI_API_KEY") and not env("OPENAI_BASE_URL"):
         from .openai_responses import OpenAIResponsesClient
         return OpenAIResponsesClient(openai_model(), env("OPENAI_API_KEY"),

@@ -173,6 +173,11 @@ def _dedupe(evs: list[dict]) -> list[dict]:
     return out
 
 
+def _lower_stance(e: dict) -> dict:
+    st = e.get("stance")
+    return {**e, "stance": st.strip().lower()} if isinstance(st, str) else e
+
+
 def validate(field: dict, item: dict, passages: dict) -> dict:
     """Validate one provider item. Returns dict(ok, outcome, value, errors, warnings, evidence, counter, options,
     selections, reason_codes, rejected_citations).
@@ -207,6 +212,11 @@ def validate(field: dict, item: dict, passages: dict) -> dict:
         oe = o.get("evidence")
         if oe is not None and (not isinstance(oe, list) or not all(isinstance(e, dict) for e in oe)):
             return _malformed(f"evidence for option {o.get('code')} is not a list of citations")
+    # Stances compared case-insensitively ("Supports" == "supports"): Anthropic structured outputs do not guarantee the
+    # capitalization of enum values (D-048). A missing stance still means "supports", as before.
+    ev_raw = [_lower_stance(e) for e in ev_raw]
+    opts_raw = [{**o, "evidence": [_lower_stance(e) for e in o["evidence"]]} if isinstance(o.get("evidence"), list) else o
+                for o in opts_raw]
     if value.lower() in BLANK_WORDS:
         if value and value.lower() in ("n/a", "unknown", "-", "–", "—"):
             # the codebook says "leave blank" where information is unavailable (e.g. LAT/LONG, CITY_OR_TOWN); a dash or
