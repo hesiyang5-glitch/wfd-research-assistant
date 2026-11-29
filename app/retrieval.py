@@ -78,8 +78,9 @@ def variable_query(field: dict) -> str:
 
 
 class CorpusIndex:
-    def __init__(self, passages: list[dict]):
+    def __init__(self, passages: list[dict], case_id: int | None = None):
         self.passages = passages
+        self.case_id = case_id  # embedding costs are recorded under this case (D-051)
         self.docs = [tokenize(p["text"]) for p in passages]
         self.N = len(self.docs)
         self.avgdl = (sum(len(d) for d in self.docs) / self.N) if self.N else 0
@@ -115,18 +116,22 @@ class CorpusIndex:
         if self.N < 2:
             return
         if env("EMBEDDING_MODEL"):
+            # D-051: no silent fallback to LSA. If embeddings are configured and fail, the build stops with a clear
+            # message (the job fails, nothing is coded) — a case is never analysed with a retrieval method other
+            # than the configured one without the researcher being told.
+            from .llm.embeddings import EmbeddingError, embed_texts
             try:
-                from .llm.embeddings import embed_texts
-                ids = [p["id"] for p in self.passages]
-                vecs = embed_texts([p["text"] for p in self.passages], cache_ids=ids)
-                import numpy as np
-                m = np.array(vecs, dtype="float32")
-                m /= (np.linalg.norm(m, axis=1, keepdims=True) + 1e-9)
-                self._sem = ("emb", m)
-                self.semantic_method = f"embeddings ({env('EMBEDDING_MODEL')})"
-                return
-            except Exception as e:  # fall back but say so
-                self.semantic_method = f"LSA fallback (embeddings failed: {str(e)[:80]})"
+                vecs = embed_texts([p["text"] for p in self.passages], case_id=self.case_id, purpose="passages")
+            except EmbeddingError:
+                raise
+            except Exception as e:  # noqa: BLE001
+                raise EmbeddingError(f"embeddings failed ({type(e).__name__}: {str(e)[:120]})") from e
+            import numpy as np
+            m = np.array(vecs, dtype="float32")
+            m /= (np.linalg.norm(m, axis=1, keepdims=True) + 1e-9)
+            self._sem = ("emb", m)
+            self.semantic_method = f"embeddings ({env('EMBEDDING_MODEL')})"
+            return
         try:
             import numpy as np
             from sklearn.decomposition import TruncatedSVD
@@ -149,7 +154,7 @@ class CorpusIndex:
         import numpy as np
         if self._sem[0] == "emb":
             from .llm.embeddings import embed_texts
-            qv = np.array(embed_texts([query])[0], dtype="float32")
+            qv = np.array(embed_texts([query], case_id=self.case_id, purpose="query")[0], dtype="float32")
             qv /= (np.linalg.norm(qv) + 1e-9)
             sims = self._sem[1] @ qv
         else:
@@ -227,7 +232,7 @@ def get_index(case_id: int, passages: list[dict] | None = None) -> "CorpusIndex"
     with _INDEX_LOCK:
         idx = _INDEX_CACHE.pop(key, None)
         if idx is None:
-            idx = CorpusIndex(passages)
+            idx = CorpusIndex(passages, case_id=case_id)
             INDEX_BUILDS["n"] += 1
         _INDEX_CACHE[key] = idx  # most recently used last
         while len(_INDEX_CACHE) > _INDEX_MAX:

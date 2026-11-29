@@ -195,6 +195,13 @@ def api_put_settings(h, body, **_):
             v = bool(v)
         elif k == "openai_reasoning_effort" and v not in REASONING_EFFORTS:
             raise ApiError(400, f"openai_reasoning_effort must be one of {', '.join(REASONING_EFFORTS)}")
+        elif k == "max_embedding_usd_per_case":  # D-051: an explicit, finite cap; never removed
+            try:
+                v = float(v)
+            except (TypeError, ValueError):
+                raise ApiError(400, f"{k} must be a number")
+            if not math.isfinite(v) or not (0 <= v <= 5):
+                raise ApiError(400, f"{k} must be between $0 and $5 per case")
         elif k in ("openai_reasoning_reserve_tokens", "openai_max_output_tokens"):
             try:
                 v = int(v)

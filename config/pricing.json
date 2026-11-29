@@ -31,6 +31,13 @@
       },
       "notes": "Reasoning tokens are billed as output and count against max_output_tokens. The app charges cached input at the full input price (deliberate overstatement).",
       "verified": "developers.openai.com/api/docs/models/gpt-6.1-sol, 2026-10-01"
+    },
+    "text-embedding-3-small": {
+      "provider": "openai",
+      "input_per_mtok": 0.02,
+      "output_per_mtok": 0.0,
+      "notes": "Embeddings for retrieval (D-051); billed on input tokens only.",
+      "verified": "developers.openai.com/api/docs/models/text-embedding-3-small, 2026-11-29"
     }
   },
   "search": {

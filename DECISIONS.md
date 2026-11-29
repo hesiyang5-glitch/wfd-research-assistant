@@ -586,3 +586,19 @@ is meant to be used.
 **Effect.** `PROMPT_VERSION` → `wfd-prompt-2026-11-29` (the variable's instructions now carry the Absence-code line),
 so new analyses form a new analysis version; earlier results stay visible as cross-version. No migration, no data change.
 
+## D-051 · 2026-11-29 · Embeddings groundwork: shared neural retrieval with recorded cost — Proposed (branch `feature/embeddings-groundwork`, not merged; not switched on)
+**Context.** Production retrieval is BM25 + LSA (not a neural embedding; K-11). Earlier the owner chose ONE shared
+retrieval for both coding providers using OpenAI embeddings (D-036 kept: embeddings decide which passages are
+retrieved, never who reads them). The existing `EMBEDDING_MODEL` hook broke three rules: its cost was not recorded or
+budgeted, query vectors were not cached, and a failure silently fell back to LSA.
+**Decision (owner, 2026-11-29: "do the groundwork").** `app/llm/embeddings.py` rewritten: every request writes a
+`usage` row (kind `embedding`) under the case at the configured price (`text-embedding-3-small`, $0.02 / 1M tokens,
+checked in OpenAI's docs 2026-11-29); no price → nothing sent; a per-case cap `max_embedding_usd_per_case` (default
+$0.50, Settings, finite 0–5) is checked before every request; vectors (passages and queries) cached by model + SHA-256
+of the text; no automatic retry; possibly billed failures (timeout, 5xx, unreadable reply) recorded at the estimate;
+unreadable replies never cached. `app/retrieval.py`: the index carries its case id; a configured embedding that fails
+raises `EmbeddingError` (the job stops with the message) instead of quietly using LSA. The retrieval method is already
+part of the evidence version, so switching on embeddings gives re-analysed cases a new evidence version.
+**Not done.** Not switched on: that needs `EMBEDDING_MODEL=text-embedding-3-small` in Render → Environment (owner
+approval; restarts the service). Not checked live. Retrieval quality vs LSA not measured.
+
