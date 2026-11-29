@@ -156,8 +156,8 @@ def main():
     from app.validator import ABSENCE_FROM_SILENCE, absence_code
     ALLOWED = {"PERCEIVED_TIMELINESS": "3", "PERCEIVED_MESSAGE_CLARITY": "3", "TRAINING_AND_PROCEDURAL_CONTEXT": "0",
                "MESSAGE_ARCHIVAL_STATUS": "0", "MESSAGE_RECEPTION_DOCUMENTATION": "5", "COMMUNITY_FEEDBACK_MECHANISM": "0",
-               "POLICY_OR_ADMINISTRATIVE_ACTIONS": "7"}
-    check("32 exactly the 7 owner-approved variables get an absence code, and each code matches the codebook label",
+               "POLICY_OR_ADMINISTRATIVE_ACTIONS": "7", "ACCESSIBILITY_ATTRIBUTES": "0"}  # + ACCESSIBILITY 0 (D-050)
+    check("32 exactly the 8 owner-approved variables get an absence code, and each code matches the codebook label",
           {n: absence_code(f) for n, f in F.items() if absence_code(f)} == ALLOWED and set(ABSENCE_FROM_SILENCE) == set(ALLOWED))
     ND = "Not documented: no passage discusses this."
     bad = []
@@ -172,7 +172,7 @@ def main():
                 and "not documented" in rq):
             bad.append((n, vv["errors"], rr["value"], rr["status"]))
     check("33 allowed: uncited absence code + INSUFFICIENT + 'Not documented:' → kept as review-only suggestion "
-          "(evidence status stays INSUFFICIENT), all 7", not bad, str(bad)[:400])
+          "(evidence status stays INSUFFICIENT), all 8", not bad, str(bad)[:400])
     bad = []
     for n, code in ALLOWED.items():
         for es_, rat in (("INSUFFICIENT", "Nothing found."), ("SUPPORTED", ND), ("INFERRED", ND)):
@@ -181,7 +181,7 @@ def main():
             if rr["value"]:
                 bad.append((n, es_, rat))
     check("34 without the 'Not documented:' tag, or not marked INSUFFICIENT → not kept (ordinary rule: a code needs a "
-          "citation), all 7", not bad, str(bad))
+          "citation), all 8", not bad, str(bad))
     r = validate(F["POLICY_OR_ADMINISTRATIVE_ACTIONS"], {"value": "7, 2", "evidence": [], "options": [
         {"code": "2", "evidence": ev}], "evidence_status": "INSUFFICIENT", "rationale": ND}, P)
     sel = {x["code"]: x for x in r["selections"]}
@@ -189,7 +189,7 @@ def main():
           r["value"] == "2" and sel["7"]["outcome"] == "rejected", str(r)[:300])
     EXCLUDED = {"FAILURE_SEVERITY (Material Impact)": "0", "EQUITY_IMPACT": "0", "TRUST_AND_LEGITIMACY_IMPACT": "0",
                 "INTERAGENCY_COORDINATION": "0", "COMMUNICATION_ACCESS_MODE": "6", "POPULATION_RESPONSE_OBSERVED": "6",
-                "MEDIA_FRAMING_AND_PUBLIC_RESPONSE": "5", "ACCESSIBILITY_ATTRIBUTES": "0", "REPORTED_OUTCOMES": "7"}
+                "MEDIA_FRAMING_AND_PUBLIC_RESPONSE": "5", "REPORTED_OUTCOMES": "7"}
     leaked = []
     for n, code in list(EXCLUDED.items()) + [("ACCESSIBILITY_ATTRIBUTES", "3")]:
         it = {"value": code, "evidence": [], "options": [], "evidence_status": "INSUFFICIENT", "rationale": ND}
@@ -197,7 +197,7 @@ def main():
             leaked.append(n)
     check("36 not allowed from silence: high-risk (FAILURE_SEVERITY material 0, EQUITY 0, TRUST 0), facts about the case "
           "(INTERAGENCY 0, COMMUNICATION_ACCESS 6, POPULATION_RESPONSE 6, MEDIA 5) and definitions under discussion "
-          "(ACCESSIBILITY 0/3, REPORTED_OUTCOMES 7)", not leaked, str(leaked))
+          "(REPORTED_OUTCOMES 7); ACCESSIBILITY 3 (an ordinary code) still needs a citation", not leaked, str(leaked))
     r = validate(F["INTERAGENCY_COORDINATION"], {"value": "0", "evidence": ev, "evidence_status": "SUPPORTED",
                                                  "rationale": "Only the county acted."}, P)
     check("36b a cited 'none' code still works by the ordinary rule (e.g. INTERAGENCY 0 with a passage)", r["ok"])
@@ -206,7 +206,7 @@ def main():
           absence_code(fake) is None)
     spec_ok = all("Absence code:" in coding.field_spec_text(F[n]) for n in ALLOWED)
     spec_no = not any("Absence code:" in coding.field_spec_text(F[n]) for n in EXCLUDED)
-    check("38 prompt names the absence code only for the 7 allowed variables, and the general rule says other "
+    check("38 prompt names the absence code only for the 8 allowed variables, and the general rule says other "
           "'none' codes need a citation", spec_ok and spec_no and "Not documented:" in coding.SYSTEM_PROMPT)
 
     print("\n[2] Placeholders and the codebook's 'leave blank' rules")

@@ -6,6 +6,14 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 
 
 
+## 2026-11-29 — ACCESSIBILITY_ATTRIBUTES 0 allowed from silence (branch `feature/accessibility-absence`, NOT merged, NOT deployed) — D-050
+- `app/validator.py`: `ABSENCE_FROM_SILENCE` gains `ACCESSIBILITY_ATTRIBUTES: 0 = Not mentioned` (8 variables).
+- `app/coding.py`: `PROMPT_VERSION` `wfd-prompt-2026-11-29` (new analysis version).
+- Tests: `test_missingness` (8 variables; ACCESSIBILITY 3 still needs a citation), prompt-version pins in
+  `test_claude_structured`, `test_code_evidence_status`, `test_providers` (not run here), cache-key pin in
+  `test_export_labels` (re-pinned; differs only by the version).
+- `docs/missingness/PI_DECISIONS_missingness.md`: decision and probe results; open questions for the PIs.
+
 ## 2026-11-28 — PDF tables row by row; single values kept on valid citations; validation reasons in Excel — D-049 (merged to `main` 2026-11-28 with owner approval; Render auto-deploy)
 - `app/ingest.py`: `_page_text_with_tables()` reads ruled PDF tables row by row (`cell | cell | …`, one paragraph per
   row); pages without tables unchanged; falls back to plain extraction on any error.
