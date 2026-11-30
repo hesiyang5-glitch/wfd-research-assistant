@@ -602,7 +602,7 @@ part of the evidence version, so switching on embeddings gives re-analysed cases
 **Not done.** Not switched on: that needs `EMBEDDING_MODEL=text-embedding-3-small` in Render → Environment (owner
 approval; restarts the service). Not checked live. Retrieval quality vs LSA not measured.
 
-## D-052 · 2026-11-29 · Wrong passage ids re-attached when the exact quote is in exactly one batch passage; rejected and corrected citations in the export — Proposed (branch `feature/citation-id-correction`, not merged)
+## D-052 · 2026-11-29 · Wrong passage ids re-attached when the exact quote is in exactly one batch passage; rejected and corrected citations in the export — Accepted, merged to `main` 2026-11-29 (owner approval)
 **Context (owner check 2026-11-29, Marshall Fire case, runs 37/38).** Three results were partially valid (D-049). The
 owner's Render-shell queries showed: Claude cited `S752-P22` for a sentence that is in `S762-P22` (one digit off;
 S752-P22 was not in that batch); Claude quoted an article's headline, which the app prints in the passage header, not

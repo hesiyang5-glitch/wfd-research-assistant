@@ -6,7 +6,7 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 
 
 
-## 2026-11-29 — Wrong passage ids re-attached (review-only); rejected/corrected citations in Excel (branch `feature/citation-id-correction`, NOT merged, NOT deployed) — D-052
+## 2026-11-29 — Wrong passage ids re-attached (review-only); rejected/corrected citations in Excel — D-052 (merged to `main` 2026-11-29 with owner approval; Render auto-deploy)
 - `app/validator.py`: `relocate_quote()`, `_check()` re-attaches a citation whose exact quote (≥ 30 characters) is in
   exactly one batch passage; `finish()` reports `corrected_citations` / `citation_id_corrected` and makes such values
   `partially_valid`; rejected-citation records carry the model's id and quote.
