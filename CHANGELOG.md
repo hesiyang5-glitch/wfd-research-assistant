@@ -6,6 +6,15 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 
 
 
+## 2026-11-30 — Batch entry reads columns by content (branch `fix/batch-columns`, NOT merged) — D-059
+- `app/batches.py`: without a header row, the date column is the first column whose cells look like dates; text
+  columns between the incident and the date are place parts joined into one location (2-letter codes last, e.g.
+  "Kerr County, TX"); link columns become links; other text after the date becomes aliases, then details. With no
+  date-like column the old order is kept. Header rows may name several place columns (State, County, City…), all
+  kept. Rows without a year get a warning (not blocking). The preview reports which column became which field.
+- `web/app.js`: preview shows the column map, an Aliases / details column and the warnings.
+- `tests/test_batches.py`: 10a–10f, including the owner's real paste.
+
 ## 2026-11-30 — Review table: system values shown as shared by both providers (merged to main 2026-11-30, owner approval) — D-058
 - `web/app.js`, `web/styles.css`: derived / generated values (e.g. SOURCE_COUNT_PRIMARY, SOURCE_TYPE_SUMMARY,
   SOURCE_URLS_OR_DOIS, RECORD_STATUS) still span the Claude and GPT columns, now centred, with the note "same for both ·

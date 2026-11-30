@@ -20,7 +20,8 @@ FIELDS = ["name", "location", "date_text", "aliases", "details", "known_links"]
 # header words people use in their spreadsheets → our fields
 SYNONYMS = {
     "name": {"name", "incident", "incident name", "event", "event name", "case", "case name", "title"},
-    "location": {"location", "place", "where", "city", "county", "state", "country", "area"},
+    "location": {"location", "place", "where", "city", "county", "state", "country", "area", "region", "province",
+                 "town", "municipality", "district"},
     "date_text": {"date", "approximate date", "approx date", "date text", "when", "event date", "incident date", "year"},
     "aliases": {"aliases", "alias", "other names", "also known as", "aka"},
     "details": {"details", "detail", "notes", "note", "description", "context"},
@@ -38,10 +39,69 @@ def _map_header(cells: list) -> dict | None:
     for i, c in enumerate(cells):
         h = _norm_header(c)
         for f, words in SYNONYMS.items():
-            if h in words and f not in m.values():
+            # several place columns (e.g. State and County) are all kept and joined into one location (D-059)
+            if h in words and (f not in m.values() or f == "location"):
                 m[i] = f
                 break
     return m if "name" in m.values() else None
+
+
+# D-059: without a header row, columns are recognised by what they contain instead of only by their order, so a sheet
+# laid out as Incident | State | County | Date is read correctly (the date is no longer taken from the County column).
+_DATE_RX = re.compile(
+    r"^\s*(\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|\d{4}[/.-]\d{1,2}([/.-]\d{1,2})?|\d{4}"
+    r"|(\d{1,2}\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?(\s+\d{1,2})?,?\s+\d{4}"
+    r"|(early|mid|late)[\s-]+\w+\s+\d{4}|(spring|summer|autumn|fall|winter)\s+\d{4})\s*$", re.I)
+_URL_RX = re.compile(r"^\s*(https?://|www\.|doi:|10\.\d{4,}/)", re.I)
+
+
+def looks_like_date(v: str) -> bool:
+    return bool(v) and bool(_DATE_RX.match(v))
+
+
+def _column_kind(values: list[str]) -> str:
+    vals = [v for v in values if v.strip()]
+    if not vals:
+        return "empty"
+    if sum(looks_like_date(v) for v in vals) >= max(1, 0.6 * len(vals)):
+        return "date"
+    if sum(bool(_URL_RX.match(v)) for v in vals) >= max(1, 0.6 * len(vals)):
+        return "links"
+    return "text"
+
+
+def _infer_columns(table: list[list[str]]) -> dict:
+    """Column index → field for a table without a header row. Column 1 is the incident; the first date-like column
+    is the date; text columns between the incident and the date are place parts (joined into the location); link
+    columns are links; any other text columns after the date are aliases, then details. With no date-like column the
+    old order (name, location, date, aliases, details, links) is kept."""
+    width = max((len(r) for r in table), default=0)
+    cols = [[(r[i] if i < len(r) else "") or "" for r in table] for i in range(width)]
+    kinds = [_column_kind(c) for c in cols]
+    date_i = next((i for i in range(1, width) if kinds[i] == "date"), None)
+    if date_i is None:
+        return {i: f for i, f in enumerate(FIELDS) if i < max(width, 1)}
+    m = {0: "name", date_i: "date_text"}
+    after = iter(["aliases", "details"])
+    for i in range(1, width):
+        if i == date_i or kinds[i] == "empty":
+            continue
+        if kinds[i] == "links":
+            m[i] = "known_links"
+        elif i < date_i:
+            m[i] = "location"
+        else:
+            f = next(after, None)
+            if f:
+                m[i] = f
+    return m
+
+
+def _join_location(parts: list[str]) -> str:
+    """Place parts in sheet order, with bare 2-letter state/country codes moved last: TX + Kerr County → 'Kerr County, TX'."""
+    parts = [p for p in parts if p]
+    short = [p for p in parts if re.fullmatch(r"[A-Z]{2}", p)]
+    return ", ".join([p for p in parts if p not in short] + short)
 
 
 def _table_from_text(text: str) -> list[list[str]]:
@@ -84,19 +144,29 @@ def parse_rows(text: str | None = None, filename: str | None = None, data_b64: s
     table = _table_from_file(filename, data_b64) if data_b64 else _table_from_text(text or "")
     header = _map_header(table[0]) if table else None
     body = table[1:] if header else table
-    colmap = header or {i: f for i, f in enumerate(FIELDS)}
+    colmap = header or _infer_columns(body)
     rows, issues, seen = [], [], {}
     for n, cells in enumerate(body, start=2 if header else 1):
         r = {f: "" for f in FIELDS}
-        for i, f in colmap.items():
+        loc_parts = []
+        for i, f in sorted(colmap.items()):
             if i < len(cells):
-                r[f] = re.sub(r"\s+", " ", str(cells[i] or "")).strip() if f != "details" else str(cells[i] or "").strip()
+                v = re.sub(r"\s+", " ", str(cells[i] or "")).strip() if f != "details" else str(cells[i] or "").strip()
+                if f == "location":
+                    loc_parts.append(v)
+                else:
+                    r[f] = v
+        r["location"] = _join_location(loc_parts)
         if not any(r.values()):
             continue
         r["line"] = n
         r["problems"] = []
         if not r["name"]:
             r["problems"].append("incident name is missing")
+        if r["name"] and not re.search(r"\b(1[89]|20)\d{2}\b", r["date_text"]):
+            # not blocking, but without a year the search may ask which incident is meant (D-059)
+            r["warning"] = ("no year in the date column — the search may stop and ask which incident is meant"
+                            if r["date_text"] else "no date — the search may stop and ask which incident is meant")
         key = (r["name"].lower(), r["date_text"].lower(), r["location"].lower())
         if r["name"] and key in seen:
             r["problems"].append(f"same incident, place and date as line {seen[key]}")
@@ -105,12 +175,13 @@ def parse_rows(text: str | None = None, filename: str | None = None, data_b64: s
             ex = db.q1("SELECT id FROM cases WHERE lower(name)=? AND lower(COALESCE(date_text,''))=? "
                        "AND lower(COALESCE(location,''))=?", key)
             if ex:
-                r["warning"] = f"a case with this name, place and date already exists (case #{ex['id']})"
+                r["warning"] = (r.get("warning", "") + "; " if r.get("warning") else "") + f"a case with this name, place and date already exists (case #{ex['id']})"
         rows.append(r)
     if len(rows) > MAX_ROWS:
         issues.append(f"{len(rows)} rows: at most {MAX_ROWS} cases per batch")
     return {"rows": rows, "header_detected": bool(header),
-            "columns": [colmap[i] for i in sorted(colmap)], "issues": issues,
+            "columns": [colmap[i] for i in sorted(colmap)], "column_map": {str(i): colmap[i] for i in sorted(colmap)},
+            "issues": issues,
             "n_ok": sum(1 for r in rows if not r["problems"]), "n_bad": sum(1 for r in rows if r["problems"])}
 
 

@@ -92,6 +92,29 @@ def main():
     except ValueError as e:
         ok = "unsupported file type" in str(e)
     check("9 other file types are refused with a clear message", ok)
+    # D-059: owner's real paste (no header): Incident | State | County | Date
+    own = batches.parse_rows("Campfire\tCA\tButte County\t11/8/2018\n"
+                             "Texas Hill Country Floods (Kerr County)\tTX\tKerr County\t7/4/2025\n"
+                             "Northern California Tubb Wildfires\tCA\tSonoma County\t10/8/2017\n")
+    o = own["rows"]
+    check("10a no header, Incident|State|County|Date: the date comes from the date column, not the County column",
+          [x["date_text"] for x in o] == ["11/8/2018", "7/4/2025", "10/8/2017"], [x["date_text"] for x in o])
+    check("10b state and county are joined into one location (code last), nothing lands in aliases",
+          o[1]["location"] == "Kerr County, TX" and o[0]["location"] == "Butte County, CA" and not any(x["aliases"] for x in o),
+          [(x["location"], x["aliases"]) for x in o])
+    check("10c the column map is reported for the preview",
+          own["column_map"] == {"0": "name", "1": "location", "2": "location", "3": "date_text"}, own.get("column_map"))
+    hdr = batches.parse_rows("Incident,State,County,Date,Notes\nCamp Fire,CA,Butte County,2018-11-08,Paradise\n")
+    check("10d header with State and County: both kept as one location",
+          hdr["rows"][0]["location"] == "Butte County, CA" and hdr["rows"][0]["date_text"] == "2018-11-08"
+          and hdr["rows"][0]["details"] == "Paradise", hdr["rows"][0])
+    nd = batches.parse_rows("Some flood,Texas,Kerr County\nOther fire,CA,July 2020\n")
+    check("10e a row with no year is warned about (search may ask which incident), not blocked",
+          "may stop and ask" in (nd["rows"][0].get("warning") or "") and not nd["rows"][0]["problems"]
+          and "may stop and ask" not in (nd["rows"][1].get("warning") or ""), nd["rows"])
+    lk = batches.parse_rows("Fire A\tCA\t2018\thttps://example.org/a\nFire B\tOR\t2019\thttps://example.org/b\n")
+    check("10f a links column is recognised as links", lk["rows"][0]["known_links"] == "https://example.org/a"
+          and lk["rows"][0]["date_text"] == "2018", lk["rows"][0])
     big = batches.parse_rows("\n".join(f"Case {i},Place,2020" for i in range(101)))
     check("10 more than 100 rows is reported", big["issues"] and "at most 100" in big["issues"][0])
     check("11 preview created nothing", db.q1("SELECT COUNT(*) n FROM cases")["n"] == 0
