@@ -760,7 +760,7 @@ pages).**
 - Placeholder place cells ("-", "n/a", "none") are dropped from the location: they carry no place and would
   only add noise to search queries. Words such as "Multi-County" or "Statewide" are kept (they carry information).
 
-## D-062 · 2026-11-30 · Model-rows export of selected batch cases — Proposed (branch `feature/model-rows-export`, not merged)
+## D-062 · 2026-11-30 · Model-rows export of selected batch cases — Accepted (owner approval 2026-11-30; merged to main)
 - **Owner request:** export chosen batch cases as variable columns matching the master workbook, one row per model's
   answers per case, a blank row between cases; only cases that have finished.
 - **Owner choices (2026-11-30):** everything each model said (values that failed validation are written, marked
