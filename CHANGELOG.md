@@ -6,7 +6,7 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 
 
 
-## 2026-11-29 — Progress page: retrieval method and embedding cost by phase (branch `feature/embedding-progress`, NOT merged) — D-054
+## 2026-11-29 — Progress page: retrieval method and embedding cost by phase — D-054 (merged to `main` 2026-11-29 with owner approval; Render auto-deploy)
 - `app/llm/embeddings.py`: `set_context` / `current_context`; usage rows carry job id and phase/stage.
 - `app/research.py`: `Ctx.stage` and job start set the context.
 - `app/server.py`: `retrieval_summary()`; job API returns `retrieval`.
