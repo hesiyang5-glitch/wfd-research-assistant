@@ -686,7 +686,7 @@ reached (the variable is then "not coded (limit)"). The reply that omitted varia
 **Effect.** Typically one extra small request (a few cents) when it happens; no prompt, analysis-version or cache-key
 change.
 
-## D-056 · 2026-11-29 · New-research form keeps unsent entries — Proposed (branch `feature/form-draft`, not merged)
+## D-056 · 2026-11-29 · New-research form keeps unsent entries — Accepted, merged to `main` 2026-11-30 (owner approval)
 **Context (owner).** Typing an incident into the New-research form, opening a case to look something up and coming
 back lost everything typed.
 **Decision.** `web/app.js` (`renderHome`, `draftStore`): the form saves its entries as they are typed — name,

@@ -6,7 +6,7 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 
 
 
-## 2026-11-29 — New-research form keeps unsent entries (branch `feature/form-draft`, NOT merged) — D-056
+## 2026-11-29 — New-research form keeps unsent entries — D-056 (merged to `main` 2026-11-30 with owner approval; Render auto-deploy)
 - `web/app.js`: form entries saved in the browser while typing, restored on return, cleared on case creation or
   "Clear form"; limits stored only if changed from the default.
 - Tests: new `tests/test_form_draft.py` (10, Playwright).
