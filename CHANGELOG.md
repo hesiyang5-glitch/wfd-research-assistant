@@ -6,7 +6,7 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 
 
 
-## 2026-11-30 — Batch entry: pastes whose tabs were lost (branch `fix/batch-lost-tabs`, NOT merged) — D-060
+## 2026-11-30 — Batch entry: pastes whose tabs were lost (merged to main 2026-11-30, owner approval) — D-060
 - `app/batches.py`: pasted text with no tabs and no commas is split on runs of 2+ spaces; if each line is still one
   column, a date at the end of the line becomes the date and a (non-blocking) notice explains that the tabs were
   lost and the place could not be separated. Returns `notices`.
