@@ -353,7 +353,7 @@ async function renderHome() {
         </div></details>
       <div class="panel" style="margin-top:12px" id="estBox" aria-live="polite"><h3 style="margin-top:0">${t("est_title")}</h3><div class="muted">${t("loading")}</div></div>
       ${runModeHtml(rmode)}
-      <div class="row" style="margin-top:16px"><button class="primary" id="startBtn">${esc(startLabel())}</button><span class="spacer"></span></div>
+      <div class="row" style="margin-top:16px"><button class="primary" id="startBtn">${esc(startLabel())}</button><span class="spacer"></span><span id="draftNote" class="small muted" hidden>${L("已恢复上次未提交的内容", "Unsent entries restored")}</span><button id="clearDraftBtn" class="small" hidden>${L("清空表单", "Clear form")}</button></div>
     </div>
     <div>
       <div class="panel"><h3 style="margin-top:0">${t("services")}</h3>${serviceList()}</div>
@@ -393,6 +393,37 @@ async function renderHome() {
     refresh();
   }));
   $$(".estIn").forEach((x) => (x.onchange = refresh));
+  // D-056: keep what was typed in this form when the researcher opens another page and comes back. Stored in this
+  // browser only (localStorage, best effort); cleared when the case is created or with "Clear form". Limit fields are
+  // restored only if they had been changed from the defaults, so a newer default (Settings) is never hidden by a draft.
+  const DRAFT_TEXT = ["f_name", "f_location", "f_date", "f_aliases", "f_details", "f_links"];
+  const DRAFT_NUM = ["s_rounds", "s_queries", "s_fetch", "s_pages", "s_time", "s_budget", "s_obudget"];
+  const numDefaults = Object.fromEntries(DRAFT_NUM.map((id) => [id, $("#" + id).value]));
+  const saveDraft = () => {
+    const d = { text: {}, num: {}, rmode, pmode, pause: !!($("#pauseChk") && $("#pauseChk").checked) };
+    DRAFT_TEXT.forEach((id) => { d.text[id] = $("#" + id).value; });
+    DRAFT_NUM.forEach((id) => { if ($("#" + id).value !== numDefaults[id]) d.num[id] = $("#" + id).value; });
+    const empty = DRAFT_TEXT.every((id) => !d.text[id].trim()) && !Object.keys(d.num).length;
+    draftStore(empty ? null : d);
+    $("#clearDraftBtn").hidden = empty;
+  };
+  const draft = draftStore();
+  if (draft) {
+    DRAFT_TEXT.forEach((id) => { if (draft.text && draft.text[id] != null) $("#" + id).value = draft.text[id]; });
+    DRAFT_NUM.forEach((id) => { if (draft.num && draft.num[id] != null) $("#" + id).value = draft.num[id]; });
+    if ((draft.text || {}).f_details || (draft.text || {}).f_links) $("#f_details").closest("details").open = true;
+    if (Object.keys(draft.num || {}).length) $("#s_rounds").closest("details").open = true;
+    const rm = $(`input[name=rmode][value="${draft.rmode}"]`);
+    if (rm && !rm.checked) { rm.checked = true; rm.onchange(); }
+    const pm = draft.pmode && $(`input[name=pmode][value="${draft.pmode}"]`);
+    if (pm && !pm.checked) { pm.checked = true; pm.onchange(); }
+    if ($("#pauseChk")) $("#pauseChk").checked = !!draft.pause;
+    $("#draftNote").hidden = false;
+    $("#clearDraftBtn").hidden = false;
+  }
+  $$(".hero .form input, .hero .form textarea").forEach((x) => x.addEventListener("input", saveDraft));
+  $$(".hero .form input[type=radio], .hero .form input[type=checkbox]").forEach((x) => x.addEventListener("change", saveDraft));
+  $("#clearDraftBtn").onclick = () => { draftStore(null); renderHome(); };
   refresh();
   const confirmStart = (checks) => new Promise((resolve) => {
     const unverified = Object.entries(checks || {}).filter(([, v]) => !v.verified);
@@ -433,9 +464,22 @@ async function renderHome() {
           pages_per_query: +$("#s_pages").value, time_limit_minutes: +$("#s_time").value, budget_usd: +$("#s_budget").value,
           openai_budget_usd: +$("#s_obudget").value },
       });
+      draftStore(null);  // D-056: the case exists now; the form starts empty next time
       location.hash = `#/case/${r.id}/progress`;
     } catch (e) { toast(e.message, true); reset(); }
   };
+}
+
+// D-056: the unsent New-research form, kept in this browser only. Falls back to memory when storage is unavailable.
+let _draftMem = null;
+function draftStore(v) {
+  const K = "wfd_new_research_draft_v1";
+  if (v === undefined) {
+    try { const x = localStorage.getItem(K); return x ? JSON.parse(x) : _draftMem; } catch (e) { return _draftMem; }
+  }
+  _draftMem = v;
+  try { if (v === null) localStorage.removeItem(K); else localStorage.setItem(K, JSON.stringify(v)); } catch (e) { /* memory only */ }
+  return v;
 }
 
 // ------------------------------------------------------------------ cases
