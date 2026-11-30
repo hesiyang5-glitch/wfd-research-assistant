@@ -656,3 +656,16 @@ prints in the passage header but is not passage text — and which differs from 
   shown to the models), so retyping a source gives a new evidence version.
 **Not done:** passage ids at both ends of each passage (proposed alongside; not approved).
 
+## D-054 · 2026-11-29 · Progress page shows the retrieval method and embedding cost by phase — Proposed (branch `feature/embedding-progress`, not merged)
+**Context.** Embeddings were switched on 2026-11-29 (D-051). The Progress page did not show whether the gap check
+and coding used embeddings or what they cost (owner, case #16). Embeddings are used only where the evidence index is
+built: the evidence-gap check / follow-up (search phase of a full run) and coding; **Search only builds no index and
+uses no embeddings.**
+**Decision (owner, 2026-11-29).** Every embedding cost row records its job and stage (`embeddings.set_context`, set
+by `Ctx.stage` and at job start; usage note "· phase search|coding (stage …)", `job_id` filled). `GET
+/api/cases/{id}/job` adds `retrieval`: the configured embedding model, the method of the case's latest evidence version,
+this run's embedding requests and cost split into search phase / coding phase, and the case total. The Progress page
+shows "Retrieval method" and, when embeddings are configured or were used, "Embeddings (this run)" and "Embeddings
+(case total)" — in Research coverage, or on their own for re-analysis runs. Display only: no cost, prompt, version
+or data change. Embedding rows recorded before this change have no job id: they count in the case total only.
+

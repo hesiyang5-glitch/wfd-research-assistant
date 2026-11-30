@@ -6,6 +6,13 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 
 
 
+## 2026-11-29 — Progress page: retrieval method and embedding cost by phase (branch `feature/embedding-progress`, NOT merged) — D-054
+- `app/llm/embeddings.py`: `set_context` / `current_context`; usage rows carry job id and phase/stage.
+- `app/research.py`: `Ctx.stage` and job start set the context.
+- `app/server.py`: `retrieval_summary()`; job API returns `retrieval`.
+- `web/app.js`: `retrievalRows()` on the Progress page (bilingual).
+- Tests: `tests/test_embeddings.py` +7 (34).
+
 ## 2026-11-29 — Spacing-only quote fallback; headlines for media framing; header not quotable — D-053 (merged to `main` 2026-11-29 with owner approval; Render auto-deploy; new analysis version)
 - `app/validator.py`: `quote_in_passage` spacing fallback (≥ 15 characters); `HEADLINE_VARIABLES`, `headline_match`,
   `_check(..., headline_ok)` for media framing only (sources typed `media`), citations marked `location: headline`.

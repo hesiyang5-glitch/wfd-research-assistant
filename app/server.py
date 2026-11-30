@@ -514,7 +514,34 @@ def api_job(h, cid, **_):
     j["queued_after"] = db.q("SELECT id, kind, params_json FROM jobs WHERE case_id=? AND status='queued' AND id<>? ORDER BY id",
                              (int(cid), j["id"]))
     j["log"] = db.q("SELECT * FROM job_log WHERE job_id=? ORDER BY id DESC LIMIT 200", (j["id"],))[::-1]
+    j["retrieval"] = retrieval_summary(int(cid), j["id"])
     return j
+
+
+def retrieval_summary(case_id: int, job_id: int) -> dict:
+    """D-054: which retrieval method the case's evidence index uses, and what embeddings cost — this run, split into
+    the search phase (evidence-gap check, follow-up) and the coding phase, plus the whole case (all runs)."""
+    from .llm.embeddings import model_name
+    snap = db.q1("SELECT retrieval_json FROM evidence_snapshots WHERE case_id=? ORDER BY id DESC LIMIT 1", (case_id,))
+    used = None
+    if snap and snap.get("retrieval_json"):
+        try:
+            used = json.loads(snap["retrieval_json"]).get("semantic_method")
+        except ValueError:
+            used = None
+    rows = db.q("SELECT job_id, note, cost_usd FROM usage WHERE case_id=? AND kind='embedding'", (case_id,))
+    run = {"search": {"requests": 0, "usd": 0.0}, "coding": {"requests": 0, "usd": 0.0}, "other": {"requests": 0, "usd": 0.0}}
+    for r in rows:
+        if r["job_id"] != job_id:
+            continue
+        note = r["note"] or ""
+        ph = "search" if "phase search" in note else "coding" if "phase coding" in note else "other"
+        run[ph]["requests"] += 1
+        run[ph]["usd"] += float(r["cost_usd"] or 0)
+    return {"configured_model": model_name() or None,
+            "method_last_index": used,
+            "this_run": {k: {"requests": v["requests"], "usd": round(v["usd"], 6)} for k, v in run.items()},
+            "case_total": {"requests": len(rows), "usd": round(sum(float(r["cost_usd"] or 0) for r in rows), 6)}}
 
 
 @route("POST", "/api/jobs/{jid}/cancel")
