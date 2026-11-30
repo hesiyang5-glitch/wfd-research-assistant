@@ -115,6 +115,16 @@ def main():
     lk = batches.parse_rows("Fire A\tCA\t2018\thttps://example.org/a\nFire B\tOR\t2019\thttps://example.org/b\n")
     check("10f a links column is recognised as links", lk["rows"][0]["known_links"] == "https://example.org/a"
           and lk["rows"][0]["date_text"] == "2018", lk["rows"][0])
+    # D-060: tabs lost on the way (owner's second paste arrived as single spaces)
+    sp = batches.parse_rows("Campfire CA Butte County 11/8/2018\nTexas Hill Country Floods (Kerr County) TX Kerr County 7/4/2025\n")
+    check("10g one column only: the trailing date becomes the date, and a notice explains the lost tabs (not blocking)",
+          [x["date_text"] for x in sp["rows"]] == ["11/8/2018", "7/4/2025"] and sp["notices"] and "tab" in sp["notices"][0]
+          and not sp["issues"] and sp["n_ok"] == 2, sp)
+    sp2 = batches.parse_rows("Campfire    CA    Butte County    11/8/2018\nTubbs Fire   CA   Sonoma County   10/8/2017\n")
+    check("10h columns separated by several spaces are recognised like tabs",
+          sp2["rows"][0]["location"] == "Butte County, CA" and sp2["rows"][1]["date_text"] == "10/8/2017"
+          and not sp2["notices"], sp2["rows"])
+    check("10i ordinary CSV and tab pastes get no lost-tab notice", not own["notices"] and not r2["notices"])
     big = batches.parse_rows("\n".join(f"Case {i},Place,2020" for i in range(101)))
     check("10 more than 100 rows is reported", big["issues"] and "at most 100" in big["issues"][0])
     check("11 preview created nothing", db.q1("SELECT COUNT(*) n FROM cases")["n"] == 0
