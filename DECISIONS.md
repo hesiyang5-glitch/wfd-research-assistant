@@ -713,6 +713,12 @@ pages).**
   `2026-11-30-batches`). The confirmation shows the number of cases, per-case maximum estimate and cap, and the
   whole-batch hard ceiling (cases × cap); provider availability is checked once (free) before anything is created.
   The worker still runs one job at a time (about 8–16 hours for 50 cases).
+- **Owner decision 2026-11-30: keep one job at a time (a queue).** Cases in a batch search and analyse one after
+  another. Parallel runs were discussed and deferred: memory on the 0.5 CPU / 512 MB plan, search-provider and model
+  rate limits (a 429 is retried a few times, then the batch fails and needs Resume), less time to notice a cost
+  problem (the total ceiling is unchanged), and several cases pausing for approval at once. Revisit with measured
+  times from a first small batch: option A = a "jobs at the same time" setting (default 1; search/reading only, or
+  analysis with rate-limit tier checked), option B = a larger compute plan (paid; owner approval needed).
 - **Cases page:** batches listed first as groups (status counts, spend); single cases below. **Batch page:** every
   case with status, sources, confirmed values, spent / cap; links to the usual case pages, which link back.
 - **Analyze whole batch:** one provider choice for all (checked once, free); queues an ordinary re-analysis for each
