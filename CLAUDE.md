@@ -108,6 +108,7 @@ python3 -m tests.test_citation_correction # wrong passage ids re-attached only w
 python3 -m tests.test_headlines_spacing # spacing-only quote fallback; headlines for media framing only; source inventory for source-assessment variables (D-053)
 python3 -m tests.test_omitted_followup # one follow-up request for variables a complete reply left out; limits, stop, caching (D-055)
 python3 -m tests.test_form_draft      # New-research form keeps unsent entries across pages; Clear form; defaults not hidden (D-056)
+python3 -m tests.test_batches         # batch entry: paste/CSV/XLSX parsing, creation, batch page, Analyze whole batch, batch export, browser (D-057)
 python3 -m tools.claude_schema_live_check # ONE small PAID live request (asks first): does Anthropic accept Claude's fixed reply schema? (K-70)
 ```
 
@@ -130,6 +131,7 @@ Project under `WFD project/sources/20250704-TX01/`). Tests run fully offline.
 | `app/llm/openai_responses.py`, `app/llm/structured.py` | OpenAI (official SDK, Responses API) and the strict per-batch schema (OpenAI); Claude's fixed reply schema (D-048) |
 | `app/migrations.py` | additive DB migration; `rollback` / `restore` |
 | `app/export.py` | TSV / XLSX / workbook-aligned case row / JSON |
+| `app/batches.py` | batch entry (D-057): parse pasted / uploaded rows, batch overview, combined batch workbook |
 | `app/server.py`, `app/auth.py`, `app/jobs.py`, `app/db.py` | HTTP API, login, background jobs, SQLite |
 | `web/` | no-build HTML/JS interface (bilingual) |
 | `config/pricing.json` | editable model and search prices (shipped defaults) |

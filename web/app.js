@@ -207,13 +207,14 @@ async function route() {
   clearInterval(POLL); POLL = null;
   const h = location.hash.replace(/^#/, "") || "/";
   const parts = h.split("/").filter(Boolean);
-  $$("header nav a").forEach((a) => a.classList.toggle("active", a.dataset.nav === (parts[0] === "case" ? "cases" : parts[0] || "home")));
+  $$("header nav a").forEach((a) => a.classList.toggle("active", a.dataset.nav === (["case", "batch"].includes(parts[0]) ? "cases" : parts[0] || "home")));
   try {
     STATUS = await api("GET", "/api/status");
     drawUser();
     if (!parts.length) return renderHome();
     if (parts[0] === "cases") return renderCases();
     if (parts[0] === "case") return renderCase(+parts[1], parts[2] || "progress");
+    if (parts[0] === "batch") return renderBatch(+parts[1]);
     if (parts[0] === "schema") return renderSchema();
     if (parts[0] === "settings") return renderSettings();
     renderHome();
@@ -324,19 +325,35 @@ async function renderHome() {
   const modes = STATUS.modes || [];
   const avail = modes.filter((m) => m.available);
   let rmode = "search_only";
-  const startLabel = () => L(RUN_MODES[rmode].start[0], RUN_MODES[rmode].start[1]);
+  let entry = "single";  // D-057: one case, or a batch of cases sharing the choices below
+  let parsed = null;     // last batch preview
+  const startLabel = () => entry === "batch"
+    ? `${L(RUN_MODES[rmode].start[0], RUN_MODES[rmode].start[1])} — ${parsed && parsed.n_ok ? parsed.n_ok : "…"} ${L("个案例", "cases")}`
+    : L(RUN_MODES[rmode].start[0], RUN_MODES[rmode].start[1]);
   // Safe default: Claude only when available; otherwise nothing is pre-selected (never silently a costlier option).
   let pmode = avail.some((m) => m.mode === "anthropic_only") ? "anthropic_only" : null;
   app.innerHTML = `<div class="hero">
     <div class="panel form">
       <h1>${t("hero_title")}</h1><p class="sub">${t("hero_sub")}</p>
-      <label for="f_name">${t("f_name")}</label><input id="f_name" placeholder="${esc(t("f_name_ph"))}">
-      <div class="grid2"><div><label for="f_location">${t("f_location")}</label><input id="f_location" placeholder="${esc(t("f_location_ph"))}"></div>
+      <div class="tabs" id="entryTabs" role="tablist" style="margin-top:6px">
+        <a href="#/" role="tab" data-entry="single" class="active">${L("单个案例", "Single case")}</a>
+        <a href="#/" role="tab" data-entry="batch">${L("批量输入", "Batch")}</a></div>
+      <label for="f_name" class="single-only">${t("f_name")}</label><input id="f_name" class="single-only" placeholder="${esc(t("f_name_ph"))}">
+      <div class="grid2 single-only"><div><label for="f_location">${t("f_location")}</label><input id="f_location" placeholder="${esc(t("f_location_ph"))}"></div>
       <div><label for="f_date">${t("f_date")}</label><input id="f_date" placeholder="${esc(t("f_date_ph"))}"></div></div>
-      <label for="f_aliases">${t("f_aliases")}</label><input id="f_aliases" placeholder="e.g. Kerr County flood; Camp Mystic flood">
-      <details style="margin-top:10px"><summary>${t("f_details")} / ${t("f_links")}</summary>
+      <label for="f_aliases" class="single-only">${t("f_aliases")}</label><input id="f_aliases" class="single-only" placeholder="e.g. Kerr County flood; Camp Mystic flood">
+      <details style="margin-top:10px" class="single-only"><summary>${t("f_details")} / ${t("f_links")}</summary>
         <label>${t("f_details")}</label><textarea id="f_details"></textarea>
         <label>${t("f_links")}</label><textarea id="f_links" placeholder="https://..."></textarea></details>
+      <div id="batchFields" hidden>
+        <label for="b_name">${L("批次名称", "Batch name")}</label><input id="b_name" placeholder="${esc(L("例如：2026 春季 50 个洪水案例", "e.g. Spring 2026 flood cases"))}">
+        <label for="b_text">${L("从 Excel 粘贴（每行一个案例）", "Paste from Excel (one case per row)")}</label>
+        <textarea id="b_text" rows="7" placeholder="${esc(L("事件名称\t地点\t日期\t别名\t详细信息\t链接\nMarshall Fire\tBoulder County, Colorado\t2021-12-30", "Incident\tLocation\tDate\tAliases\tDetails\tLinks\nMarshall Fire\tBoulder County, Colorado\t2021-12-30"))}"></textarea>
+        <p class="small muted" style="margin:4px 0">${L("第一行可以是列名（Incident / Location / Date / Aliases / Details / Links，或中文/常见写法）；没有列名时按“名称、地点、日期、别名、详细信息、链接”的顺序读取。最多 100 行。", "The first row may name the columns (Incident / Location / Date / Aliases / Details / Links, or common variants); without names, columns are read as name, location, date, aliases, details, links. Up to 100 rows.")}</p>
+        <div class="row" style="gap:8px;align-items:center"><label class="small" style="margin:0">${L("或上传文件", "Or upload a file")}</label><input id="b_file" type="file" accept=".xlsx,.xlsm,.csv,.tsv,.txt" style="width:auto">
+          <button id="b_previewBtn" class="small">${L("预览", "Preview")}</button></div>
+        <div id="b_previewBox" style="margin-top:8px"></div>
+      </div>
       <div id="analyzeOpts" hidden>
       ${avail.length ? providerChoiceHtml(modes, pmode) : `<div class="callout warn small" style="margin-top:12px"><b>${L("编码模型选择", "Coding-provider selection")}</b>: ${L("服务器没有配置任何模型密钥。研究照常进行，结果留给你手动编码。", "No model key is configured on the server. Research runs as usual and the results are left for manual coding.")}</div>`}
       ${avail.length ? `<label class="chk" style="margin-top:8px"><input type="checkbox" id="pauseChk" style="width:auto"> ${L("可选：研究完成后先暂停，等我批准再开始付费编码", "Optional: pause for my approval after research, before paid coding starts")}</label>` : ""}
@@ -396,11 +413,11 @@ async function renderHome() {
   // D-056: keep what was typed in this form when the researcher opens another page and comes back. Stored in this
   // browser only (localStorage, best effort); cleared when the case is created or with "Clear form". Limit fields are
   // restored only if they had been changed from the defaults, so a newer default (Settings) is never hidden by a draft.
-  const DRAFT_TEXT = ["f_name", "f_location", "f_date", "f_aliases", "f_details", "f_links"];
+  const DRAFT_TEXT = ["f_name", "f_location", "f_date", "f_aliases", "f_details", "f_links", "b_name", "b_text"];
   const DRAFT_NUM = ["s_rounds", "s_queries", "s_fetch", "s_pages", "s_time", "s_budget", "s_obudget"];
   const numDefaults = Object.fromEntries(DRAFT_NUM.map((id) => [id, $("#" + id).value]));
   const saveDraft = () => {
-    const d = { text: {}, num: {}, rmode, pmode, pause: !!($("#pauseChk") && $("#pauseChk").checked) };
+    const d = { text: {}, num: {}, rmode, pmode, entry, pause: !!($("#pauseChk") && $("#pauseChk").checked) };
     DRAFT_TEXT.forEach((id) => { d.text[id] = $("#" + id).value; });
     DRAFT_NUM.forEach((id) => { if ($("#" + id).value !== numDefaults[id]) d.num[id] = $("#" + id).value; });
     const empty = DRAFT_TEXT.every((id) => !d.text[id].trim()) && !Object.keys(d.num).length;
@@ -418,6 +435,7 @@ async function renderHome() {
     const pm = draft.pmode && $(`input[name=pmode][value="${draft.pmode}"]`);
     if (pm && !pm.checked) { pm.checked = true; pm.onchange(); }
     if ($("#pauseChk")) $("#pauseChk").checked = !!draft.pause;
+    if (draft.entry === "batch") setEntry("batch");
     $("#draftNote").hidden = false;
     $("#clearDraftBtn").hidden = false;
   }
@@ -442,7 +460,84 @@ async function renderHome() {
     const done = (v) => { $("#modalRoot").innerHTML = ""; resolve(v); };
     $("#csOk").onclick = () => done(true); $("#csCancel").onclick = () => done(false); $("#csOk").focus();
   });
+  // ---- D-057: batch entry
+  const renderPreview = () => {
+    const box = $("#b_previewBox");
+    if (!parsed) { box.innerHTML = ""; return; }
+    const bad = parsed.rows.filter((r) => r.problems.length), warn = parsed.rows.filter((r) => r.warning);
+    box.innerHTML = `<div class="small"><b>${parsed.n_ok}</b> ${L("个案例可以创建", "cases ready")}${bad.length ? ` · <span class="badge bad">${bad.length} ${L("行有问题，将跳过", "rows with problems will be skipped")}</span>` : ""}${warn.length ? ` · <span class="badge warn">${warn.length} ${L("个与已有案例重名", "match existing cases")}</span>` : ""} · ${parsed.header_detected ? L("已识别列名", "column names recognised") : L("未识别列名：按默认顺序读取", "no column names: default order used")}</div>
+      ${(parsed.issues || []).map((x) => `<div class="callout bad small">${esc(x)}</div>`).join("")}
+      <div style="max-height:260px;overflow:auto;margin-top:6px"><table class="small"><thead><tr><th>${L("行", "Line")}</th><th>${t("f_name")}</th><th>${t("f_location")}</th><th>${t("f_date")}</th><th>${L("检查", "Check")}</th></tr></thead><tbody>
+      ${parsed.rows.map((r) => `<tr><td>${r.line}</td><td>${esc(r.name)}</td><td>${esc(r.location)}</td><td>${esc(r.date_text)}</td><td>${r.problems.length ? `<span class="badge bad">${esc(r.problems.join("; "))}</span>` : r.warning ? `<span class="badge warn">${esc(r.warning)}</span>` : "✓"}</td></tr>`).join("")}
+      </tbody></table></div>`;
+  };
+  const preview = async () => {
+    const f = $("#b_file").files[0];
+    try {
+      parsed = f ? await api("POST", "/api/batches/parse", { filename: f.name, data: await fileToB64(f) })
+        : await api("POST", "/api/batches/parse", { text: $("#b_text").value });
+    } catch (err) { parsed = null; toast(err.message, true); }
+    renderPreview();
+    $("#startBtn").textContent = startLabel();
+    return parsed;
+  };
+  $("#b_previewBtn").onclick = (ev) => { ev.preventDefault(); preview(); };
+  $("#b_file").onchange = () => preview();
+  $("#b_text").addEventListener("input", () => { if (parsed && !$("#b_file").files[0]) { parsed = null; renderPreview(); $("#startBtn").textContent = startLabel(); } });
+  function setEntry(e) {  // a declaration (hoisted): the saved-entries restore above may call it
+    entry = e;
+    $$("#entryTabs a").forEach((a) => a.classList.toggle("active", a.dataset.entry === e));
+    $$(".single-only").forEach((el) => { el.hidden = e !== "single"; });  // D-057: the single-case page keeps its structure
+    $("#batchFields").hidden = e !== "batch";
+    $("#startBtn").textContent = startLabel();
+  }
+  $$("#entryTabs a").forEach((a) => (a.onclick = (ev) => { ev.preventDefault(); setEntry(a.dataset.entry); saveDraft(); }));
+  const confirmBatch = (rows) => new Promise((resolve) => {
+    const n = rows.length, cap = +$("#s_budget").value || est?.budget_usd || 0;
+    const perHigh = rmode === "search_only" ? est?.search_cost_max : est?.combined_high;
+    $("#modalRoot").innerHTML = `<div class="modal-bg"><div class="modal" style="width:min(620px,100%)" role="dialog" aria-modal="true" aria-labelledby="cbTitle">
+      <header><b id="cbTitle">${L("确认开始批量研究", "Confirm and start the batch")}</b></header><div class="body">
+      <div class="kv"><div>${L("批次", "Batch")}</div><div><b>${esc($("#b_name").value.trim() || L("（自动命名）", "(automatic name)"))}</b></div>
+        <div>${L("案例数", "Cases")}</div><div><b>${n}</b>${parsed && parsed.n_bad ? ` <span class="small muted">(${parsed.n_bad} ${L("行有问题已跳过", "rows with problems skipped")})</span>` : ""}</div>
+        <div>${L("运行方式", "What to run")}</div><div>${esc(L(RUN_MODES[rmode].title[0], RUN_MODES[rmode].title[1]))}${rmode === "search_analyze" && pmode ? ` · ${esc(modeText(pmode))}` : ""}</div>
+        <div>${L("每个案例：最高估计费用", "Per case: maximum estimated cost")}</div><div>${perHigh != null ? money(perHigh) : "?"}</div>
+        <div>${L("每个案例的预算上限", "Per case: budget cap")}</div><div>${money(cap)}</div>
+        <div><b>${L("整批的硬性上限", "Whole batch: hard ceiling")}</b></div><div><b>${money(n * cap)}</b> <span class="small muted">(${n} × ${money(cap)})</span></div></div>
+      <ul class="small">
+        <li>${L("每个案例都是普通案例：有自己的预算、上限、来源、复核和导出；这里选的设置会复制到每个案例。", "Each case is an ordinary case with its own budget, limits, sources, review and export; the choices here are copied into every case.")}</li>
+        <li>${L("服务器一次只运行一个任务，案例会依次进行，50 个案例可能需要 8–16 小时。关闭浏览器也会继续运行。", "The server runs one job at a time, so the cases run one after another; 50 cases can take 8–16 hours. They keep running if you close the browser.")}</li>
+        ${rmode === "search_analyze" ? `<li>${L("如果某个案例的费用可能超过它的上限，那个案例会暂停等你批准，其他案例继续。", "If a case could exceed its own cap, that case pauses for your approval; the others continue.")}</li>` : `<li>${L("之后可以在批次页面点“分析整批”。", "Later you can choose Analyze whole batch on the batch page.")}</li>`}</ul>
+      <div class="row" style="margin-top:12px"><button class="primary" id="cbOk">${L("确认并开始", "Confirm and start")}</button><button id="cbCancel">${L("取消", "Cancel")}</button></div></div></div></div>`;
+    const done = (v) => { $("#modalRoot").innerHTML = ""; resolve(v); };
+    $("#cbOk").onclick = () => done(true); $("#cbCancel").onclick = () => done(false); $("#cbOk").focus();
+  });
+  const startBatch = async () => {
+    const p = await preview();
+    const rows = p ? p.rows.filter((r) => !r.problems.length) : [];
+    if (!rows.length) { toast(L("没有可以创建的案例：请粘贴或上传带事件名称的行。", "No cases to create: paste or upload rows with an incident name."), true); return; }
+    if ((p.issues || []).length) { toast(p.issues.join("; "), true); return; }
+    const analyze = rmode === "search_analyze";
+    if (analyze && pmode) {
+      const checks = (await api("POST", "/api/providers/check", { mode: pmode })).providers || {};
+      const bad = Object.entries(checks).filter(([, v]) => !v.ok);
+      if (bad.length) { toast(bad.map(([pp, v]) => `${provApi(pp)}: ${v.reason}`).join(" · "), true); return; }
+    }
+    if (!(await confirmBatch(rows))) return;
+    $("#startBtn").disabled = true; $("#startBtn").textContent = t("starting");
+    try {
+      const r = await api("POST", "/api/batches", {
+        name: $("#b_name").value.trim(), rows, start: true, run_mode: rmode,
+        ...(analyze && pmode ? { mode: pmode, pause_before_coding: $("#pauseChk").checked } : {}),
+        settings: { max_search_rounds: +$("#s_rounds").value, max_queries: +$("#s_queries").value, max_fetch: +$("#s_fetch").value,
+          pages_per_query: +$("#s_pages").value, time_limit_minutes: +$("#s_time").value, budget_usd: +$("#s_budget").value,
+          openai_budget_usd: +$("#s_obudget").value },
+      });
+      draftStore(null);
+      location.hash = `#/batch/${r.id}`;
+    } catch (e) { toast(e.message, true); $("#startBtn").disabled = false; $("#startBtn").textContent = startLabel(); }
+  };
   $("#startBtn").onclick = async () => {
+    if (entry === "batch") return startBatch();
     const name = $("#f_name").value.trim();
     if (!name) { toast(t("f_name"), true); $("#f_name").focus(); return; }
     $("#startBtn").disabled = true; $("#startBtn").textContent = t("starting");
@@ -489,21 +584,89 @@ function statusBadge(job, caseStatus) {
   return `<span class="badge ${cls}" title="${esc(job.status)}">${esc(stText(JOB_TEXT, job.status))}${job.status === "running" ? " · " + esc(t("st_" + job.stage) || job.stage) : ""}</span>`;
 }
 async function renderCases() {
-  const rows = await api("GET", "/api/cases");
-  app.innerHTML = `<h1>${t("cases_title")}</h1><div class="panel" style="padding:0">
+  const [rows, batches] = await Promise.all([api("GET", "/api/cases"), api("GET", "/api/batches").catch(() => [])]);
+  const single = rows.filter((c) => !c.batch_id);
+  const caseRow = (c) => `<tr class="click" data-id="${c.id}"><td>${c.id}</td><td><b>${esc(c.name)}</b><div class="small muted">${esc(c.location)} · ${esc(c.date_text)}</div></td>
+    <td>${statusBadge(c.job, c.status)}<div class="small" style="margin-top:4px">${statusPills(c.statuses)}</div></td><td>${c.n_sources}</td><td>${c.n_confirmed}</td><td class="small">${fmtTime(c.created_at)}</td></tr>`;
+  app.innerHTML = `<h1>${t("cases_title")}</h1>
+    ${batches.length ? `<h3>${L("批次", "Batches")}</h3><div class="panel" style="padding:0"><table><thead><tr><th>${L("批次", "Batch")}</th><th>${L("案例", "Cases")}</th><th>${L("状态", "Status")}</th><th>${L("已花费", "Spent")}</th><th>${t("c_created")}</th></tr></thead>
+      <tbody>${batches.map((b) => `<tr class="click" data-batch="${b.id}"><td><b>📁 ${esc(b.name)}</b><div class="small muted">${esc(L(RUN_MODES[b.run_mode]?.title[0] || "", RUN_MODES[b.run_mode]?.title[1] || ""))}${b.mode ? ` · ${esc(modeText(b.mode))}` : ""}</div></td>
+        <td>${b.n_cases}</td><td class="small">${batchCounts(b.counts)}</td><td>${money(b.spent_usd)}</td><td class="small">${fmtTime(b.created_at)}</td></tr>`).join("")}</tbody></table></div>
+      <h3>${L("单个案例", "Single cases")}</h3>` : ""}
+    <div class="panel" style="padding:0">
     <table><thead><tr><th>#</th><th>${t("c_name")}</th><th>${t("c_status")}</th><th>${t("c_sources")}</th><th>${t("c_confirmed")}</th><th>${t("c_created")}</th></tr></thead>
-    <tbody>${rows.map((c) => `<tr class="click" data-id="${c.id}"><td>${c.id}</td><td><b>${esc(c.name)}</b><div class="small muted">${esc(c.location)} · ${esc(c.date_text)}</div></td>
-    <td>${statusBadge(c.job, c.status)}<div class="small" style="margin-top:4px">${statusPills(c.statuses)}</div></td><td>${c.n_sources}</td><td>${c.n_confirmed}</td><td class="small">${fmtTime(c.created_at)}</td></tr>`).join("") ||
-    `<tr><td colspan="6" class="muted">${t("none")}</td></tr>`}</tbody></table></div>`;
-  $$("tr.click").forEach((tr) => (tr.onclick = () => (location.hash = `#/case/${tr.dataset.id}/progress`)));
+    <tbody>${single.map(caseRow).join("") || `<tr><td colspan="6" class="muted">${t("none")}</td></tr>`}</tbody></table></div>`;
+  $$("tr.click[data-id]").forEach((tr) => (tr.onclick = () => (location.hash = `#/case/${tr.dataset.id}/progress`)));
+  $$("tr.click[data-batch]").forEach((tr) => (tr.onclick = () => (location.hash = `#/batch/${tr.dataset.batch}`)));
   if (rows.some((c) => c.job && ["running", "queued"].includes(c.job.status))) POLL = setInterval(() => location.hash === "#/cases" && renderCases(), 4000);
+}
+
+// D-057: status counts of a batch, e.g. "3 done · 1 running · 46 queued"
+const BATCH_STATUS = { done: ["完成", "done"], running: ["运行中", "running"], queued: ["排队中", "queued"],
+  needs_input: ["等待批准", "waiting for approval"], failed: ["失败", "failed"], cancelled: ["已取消", "cancelled"], new: ["未开始", "not started"] };
+function batchCounts(counts) {
+  const order = ["running", "needs_input", "failed", "queued", "done", "cancelled", "new"];
+  return order.filter((k) => (counts || {})[k]).map((k) => `<span class="badge ${k === "failed" ? "bad" : k === "needs_input" ? "warn" : k === "done" ? "ok" : ""}">${counts[k]} ${esc(L(...(BATCH_STATUS[k] || [k, k])))}</span>`).join(" ") || "—";
+}
+
+async function renderBatch(id) {
+  const b = await api("GET", `/api/batches/${id}`);
+  const active = b.cases.some((c) => c.job && ["running", "queued"].includes(c.job.status));
+  app.innerHTML = `<div class="row"><div><a href="#/cases" class="small">← ${t("cases_title")}</a><h1>📁 ${esc(b.name)}</h1>
+      <div class="muted">${L("批次", "Batch")} #${b.id} · ${b.n_cases} ${L("个案例", "cases")} · ${esc(L(RUN_MODES[b.run_mode]?.title[0] || "", RUN_MODES[b.run_mode]?.title[1] || ""))}${b.mode ? ` · ${esc(modeText(b.mode))}` : ""} · ${fmtTime(b.created_at)}</div></div></div>
+    <div class="panel"><div class="kv"><div>${L("状态", "Status")}</div><div>${batchCounts(b.counts)}</div>
+      <div>${L("整批已花费", "Spent (whole batch)")}</div><div>${money(b.spent_usd)}</div></div>
+      <p class="small muted">${L("服务器一次运行一个任务，案例依次进行。每个案例有自己的预算和上限；某个案例暂停等你批准时，其他案例继续。", "The server runs one job at a time, so cases run one after another. Each case has its own budget and limits; if one case pauses for approval, the others continue.")}</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="primary" id="batchAnalyzeBtn">${L("分析整批", "Analyze whole batch")}</button>
+        <a href="/api/batches/${b.id}/export"><button>${L("导出整批 Excel（仅已复核的值）", "Export batch Excel (reviewed values)")}</button></a>
+        <a href="/api/batches/${b.id}/export?unreviewed=1"><button>${L("导出整批 Excel（含未复核建议，已标记）", "Export batch Excel (incl. unreviewed, marked)")}</button></a></div></div>
+    <div class="panel" style="padding:0"><table><thead><tr><th>#</th><th>${t("c_name")}</th><th>${t("c_status")}</th><th>${t("c_sources")}</th><th>${t("c_confirmed")}</th><th>${L("已花费 / 上限", "Spent / cap")}</th></tr></thead>
+    <tbody>${b.cases.map((c) => `<tr class="click" data-id="${c.id}"><td>${c.id}</td><td><b>${esc(c.name)}</b><div class="small muted">${esc(c.location)} · ${esc(c.date_text)}</div></td>
+      <td>${statusBadge(c.job, "")}<div class="small" style="margin-top:4px">${statusPills(c.statuses)}</div></td><td>${c.n_sources}</td><td>${c.n_confirmed}</td><td class="small">${money(c.spent_usd)} / ${money(c.budget_usd)}</td></tr>`).join("") || `<tr><td colspan="6" class="muted">${t("none")}</td></tr>`}</tbody></table></div>`;
+  $$("tr.click[data-id]").forEach((tr) => (tr.onclick = () => (location.hash = `#/case/${tr.dataset.id}/progress`)));
+  $("#batchAnalyzeBtn").onclick = () => analyzeBatch(b);
+  if (active) POLL = setInterval(() => location.hash === `#/batch/${id}` && renderBatch(id), 5000);
+}
+
+async function analyzeBatch(b) {
+  const modes = availModes();
+  if (!modes.length) { toast(t("svc_none_model"), true); return; }
+  let mode = (modes.find((m) => m.mode === b.mode) || modes[0]).mode;
+  const eligible = b.cases.filter((c) => !c.analyzed && c.n_sources > 0 && !(c.job && ["running", "queued"].includes(c.job.status)));
+  const est = await api("GET", `/api/estimate_preview?mode=${encodeURIComponent(mode)}`).catch(() => null);
+  $("#modalRoot").innerHTML = `<div class="modal-bg"><div class="modal" style="width:min(620px,100%)" role="dialog" aria-modal="true" aria-labelledby="baTitle">
+    <header><b id="baTitle">${L("分析整批", "Analyze whole batch")}</b></header><div class="body">
+    <label for="baMode">${L("编码模型选择（整批相同）", "Coding-provider selection (same for the whole batch)")}</label>
+    <select id="baMode">${modes.map((m) => `<option value="${esc(m.mode)}" ${m.mode === mode ? "selected" : ""}>${esc(modeText(m.mode))}</option>`).join("")}</select>
+    <div class="kv" style="margin-top:10px"><div>${L("将开始分析的案例", "Cases to analyze")}</div><div><b>${eligible.length}</b> / ${b.cases.length} <span class="small muted">${L("（已分析、没有来源或正在运行的会跳过）", "(already analyzed, without sources, or running are skipped)")}</span></div>
+      <div>${L("每个案例：模型费用（预计 – 最高）", "Per case: model cost (expected – maximum)")}</div><div id="baEst">${est ? costPair(est.cost_low, est.cost_high) : "?"}</div>
+      <div>${L("整批：最高估计", "Whole batch: maximum estimate")}</div><div id="baTotal"><b>${est && est.cost_high != null ? money(eligible.length * est.cost_high) : "?"}</b></div></div>
+    <ul class="small"><li>${L("每个案例仍受自己的预算和请求上限约束；可能超出的案例会暂停等你批准，其他案例继续。", "Each case stays within its own budget and request caps; a case that could exceed them pauses for approval while the others continue.")}</li>
+      <li>${L("只使用已读取的来源，不会产生新的搜索费用。服务器依次运行这些案例。", "Uses the sources already read, with no new search cost. The server runs the cases one after another.")}</li></ul>
+    <div class="row" style="margin-top:12px"><button class="primary" id="baOk" ${eligible.length ? "" : "disabled"}>${L("确认并开始", "Confirm and start")}</button><button id="baCancel">${L("取消", "Cancel")}</button></div></div></div></div>`;
+  $("#baMode").onchange = async () => {
+    mode = $("#baMode").value;
+    const e2 = await api("GET", `/api/estimate_preview?mode=${encodeURIComponent(mode)}`).catch(() => null);
+    $("#baEst").innerHTML = e2 ? costPair(e2.cost_low, e2.cost_high) : "?";
+    $("#baTotal").innerHTML = `<b>${e2 && e2.cost_high != null ? money(eligible.length * e2.cost_high) : "?"}</b>`;
+  };
+  $("#baCancel").onclick = () => ($("#modalRoot").innerHTML = "");
+  $("#baOk").onclick = async () => {
+    $("#baOk").disabled = true;
+    try {
+      const r = await api("POST", `/api/batches/${b.id}/analyze`, { mode, case_ids: eligible.map((c) => c.id) });
+      $("#modalRoot").innerHTML = "";
+      toast(`${r.started.length} ${L("个案例已开始分析", "cases queued for analysis")}${r.skipped.length ? ` · ${r.skipped.length} ${L("个跳过", "skipped")}` : ""}`);
+      renderBatch(b.id);
+    } catch (e) { toast(e.message, true); $("#baOk").disabled = false; }
+  };
 }
 
 // ------------------------------------------------------------------ case shell
 async function renderCase(id, tab) {
   const c = await api("GET", `/api/cases/${id}`);
   const tabs = ["progress", "review", "sources", "searches", "export"];
-  app.innerHTML = `<div class="row"><div><h1>${esc(c.name)}</h1><div class="muted">${esc(c.location)} · ${esc(c.date_text)} · case #${c.id}</div></div></div>
+  app.innerHTML = `<div class="row"><div>${c.batch ? `<a href="#/batch/${c.batch.id}" class="small">← 📁 ${esc(c.batch.name)}</a>` : ""}<h1>${esc(c.name)}</h1><div class="muted">${esc(c.location)} · ${esc(c.date_text)} · case #${c.id}</div></div></div>
     <div class="tabs">${tabs.map((x) => `<a href="#/case/${id}/${x}" class="${x === tab ? "active" : ""}">${t("tab_" + x)}</a>`).join("")}</div>
     <div id="tabBody"><div class="muted">${t("loading")}</div></div>`;
   const body = $("#tabBody");

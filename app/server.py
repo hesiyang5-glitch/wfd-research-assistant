@@ -370,7 +370,13 @@ def api_providers_check(h, body, **_):
 def api_new_case(h, body, **_):
     if not body.get("name", "").strip():
         raise ApiError(400, "incident name is required")
-    act = db.q1("SELECT id FROM schema_versions WHERE active=1")
+    overrides, mode, run_mode = case_options(body)
+    return create_case(body, overrides, mode, run_mode, start=body.get("start", True))
+
+
+def case_options(body: dict) -> tuple[dict, str | None, str]:
+    """The shared choices of the New-research form (single case or batch, D-057): validated limits, run mode, coding
+    providers. Checked BEFORE anything is created or searched."""
     overrides = {k: v for k, v in (body.get("settings") or {}).items() if k in DEFAULT_SETTINGS}
     for k in list(overrides):
         overrides[k] = check_limit_value(k, overrides[k])
@@ -393,16 +399,109 @@ def api_new_case(h, body, **_):
             raise ApiError(400, short + " Raise the limit or choose another mode. Nothing was created or searched.")
     if "pause_before_coding" in body and run_mode == "search_analyze":
         overrides["pause_before_coding"] = bool(body["pause_before_coding"])
-    cid = db.insert("cases", {"name": body["name"].strip(), "location": body.get("location", "").strip(),
-                              "date_text": body.get("date_text", "").strip(), "date_start": body.get("date_start", ""),
-                              "date_end": body.get("date_end", ""), "details": body.get("details", ""),
-                              "known_links": body.get("known_links", ""), "aliases": body.get("aliases", ""),
+    return overrides, mode, run_mode
+
+
+def create_case(row: dict, overrides: dict, mode, run_mode: str, start=True, batch_id: int | None = None) -> dict:
+    act = db.q1("SELECT id FROM schema_versions WHERE active=1")
+    cid = db.insert("cases", {"name": row["name"].strip(), "location": row.get("location", "").strip(),
+                              "date_text": row.get("date_text", "").strip(), "date_start": row.get("date_start", ""),
+                              "date_end": row.get("date_end", ""), "details": row.get("details", ""),
+                              "known_links": row.get("known_links", ""), "aliases": row.get("aliases", ""),
                               "schema_version_id": act["id"] if act else None, "status": "new", "identity_json": "{}",
                               "settings_json": json.dumps({**global_settings(), **overrides}), "created_at": time.time(),
-                              "updated_at": time.time()})
+                              "updated_at": time.time(), "batch_id": batch_id})
     params = {**({"mode": mode} if mode else {}), **({"search_only": True} if run_mode == "search_only" else {})}
-    jid = jobs.enqueue(cid, "research", params or None) if body.get("start", True) else None
+    jid = jobs.enqueue(cid, "research", params or None) if start else None
     return {"id": cid, "job_id": jid, "mode": mode, "run_mode": run_mode}
+
+
+# ----------------------------------------------------------------------------- batches (D-057)
+@route("POST", "/api/batches/parse")
+def api_batch_parse(h, body, **_):
+    """Preview only: read pasted text or an uploaded CSV/XLSX into rows. Creates nothing."""
+    from .batches import parse_rows
+    try:
+        return parse_rows(body.get("text"), body.get("filename"), body.get("data"))
+    except ValueError as e:
+        raise ApiError(400, str(e))
+    except Exception as e:  # noqa: BLE001 — a malformed file must give a message, not a server error
+        raise ApiError(400, f"could not read the file ({type(e).__name__})")
+
+
+@route("POST", "/api/batches")
+def api_new_batch(h, body, **_):
+    """Create one case per row with the form's shared choices and queue them (the worker runs one job at a time)."""
+    from .batches import MAX_ROWS
+    rows = [r for r in (body.get("rows") or []) if isinstance(r, dict) and str(r.get("name") or "").strip()]
+    if not rows:
+        raise ApiError(400, "no rows with an incident name; nothing was created")
+    if len(rows) > MAX_ROWS:
+        raise ApiError(400, f"{len(rows)} rows: at most {MAX_ROWS} cases per batch; nothing was created")
+    overrides, mode, run_mode = case_options(body)
+    name = (body.get("name") or "").strip() or f"Batch {time.strftime('%Y-%m-%d %H:%M')}"
+    bid = db.insert("batches", {"name": name[:120], "created_at": time.time(), "created_by": getattr(h, "user", None),
+                                "run_mode": run_mode, "mode": mode,
+                                "settings_json": json.dumps({**global_settings(), **overrides}), "n_cases": len(rows)})
+    made = [create_case({k: str(r.get(k) or "") for k in ("name", "location", "date_text", "aliases", "details",
+                                                           "known_links")}, overrides, mode, run_mode,
+                        start=body.get("start", True), batch_id=bid) for r in rows]
+    return {"id": bid, "case_ids": [m["id"] for m in made], "n_cases": len(made), "run_mode": run_mode, "mode": mode}
+
+
+@route("GET", "/api/batches")
+def api_batches(h, **_):
+    from .batches import batch_overview
+    out = []
+    for b in db.q("SELECT * FROM batches ORDER BY id DESC"):
+        ov = batch_overview(b)
+        ov.pop("cases", None)
+        out.append(ov)
+    return out
+
+
+@route("GET", "/api/batches/{bid}")
+def api_batch(h, bid, **_):
+    from .batches import batch_overview
+    b = db.q1("SELECT * FROM batches WHERE id=?", (int(bid),))
+    if not b:
+        raise ApiError(404, "batch not found")
+    return batch_overview(b)
+
+
+@route("POST", "/api/batches/{bid}/analyze")
+def api_batch_analyze(h, bid, body, **_):
+    """Start analysis for every case of the batch that has usable source text and no active job, with ONE provider
+    choice for all (checked once, free). Each case keeps its own budget and limits; nothing is sent here."""
+    from .research import usable_passage_count
+    b = db.q1("SELECT * FROM batches WHERE id=?", (int(bid),))
+    if not b:
+        raise ApiError(404, "batch not found")
+    cases = db.q("SELECT * FROM cases WHERE batch_id=? ORDER BY id", (int(bid),))
+    gs = global_settings()
+    mode = check_mode(body.get("mode"), gs)
+    if mode and mode != "single":
+        checks = provider_checks(mode, gs)
+        bad = [v["reason"] for v in checks.values() if not v["ok"]]
+        if bad:
+            raise ApiError(400, "; ".join(bad) + ". Nothing was started.")
+    only = set(int(x) for x in (body.get("case_ids") or []))
+    started, skipped = [], []
+    for c in cases:
+        if only and c["id"] not in only:
+            continue
+        if db.q1("SELECT id FROM jobs WHERE case_id=? AND status IN ('queued','running')", (c["id"],)):
+            skipped.append({"id": c["id"], "name": c["name"], "why": "a job is already queued or running"})
+            continue
+        if usable_passage_count(c["id"]) == 0:
+            skipped.append({"id": c["id"], "name": c["name"], "why": "no usable source text yet"})
+            continue
+        if body.get("skip_analyzed", True) and db.q1("SELECT 1 FROM runs WHERE case_id=? AND mode='model' LIMIT 1", (c["id"],)):
+            skipped.append({"id": c["id"], "name": c["name"], "why": "already analyzed (use Re-analyze on the case)"})
+            continue
+        jid = jobs.enqueue(c["id"], "recode", {"variables": None, "approve_over_budget": False, "mode": mode})
+        started.append({"id": c["id"], "name": c["name"], "job_id": jid})
+    return {"started": started, "skipped": skipped, "mode": mode}
 
 
 def check_run_mode(v) -> str:
@@ -418,6 +517,7 @@ def api_case(h, cid, **_):
     c = db.q1("SELECT * FROM cases WHERE id=?", (int(cid),))
     if not c:
         raise ApiError(404, "case not found")
+    c["batch"] = db.q1("SELECT id, name FROM batches WHERE id=?", (c["batch_id"],)) if c.get("batch_id") else None  # D-057
     c["identity"] = json.loads(c.pop("identity_json") or "{}")
     c["settings"] = json.loads(c.pop("settings_json") or "{}")
     # pages already read for this case (all runs); the fetch limit counts these (same rule as research.fetch_candidates)
@@ -1135,6 +1235,16 @@ class Handler(BaseHTTPRequestHandler):
                 m = re.match(r"^/api/cases/(\d+)/export$", path)
                 if m and method == "GET":
                     return export_response(self, m.group(1), query)
+                m = re.match(r"^/api/batches/(\d+)/export$", path)
+                if m and method == "GET":  # D-057: one workbook for the whole batch
+                    from .batches import batch_xlsx
+                    b = db.q1("SELECT name FROM batches WHERE id=?", (int(m.group(1)),))
+                    if not b:
+                        raise ApiError(404, "batch not found")
+                    unrev = (query.get("unreviewed") or ["0"])[0] == "1"
+                    fn = re.sub(r"[^\w\-]+", "_", b["name"])[:40] + ("_UNREVIEWED" if unrev else "_reviewed") + ".xlsx"
+                    return self.send_bytes(batch_xlsx(int(m.group(1)), unrev),
+                                           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fn)
                 body = {}
                 if method in ("POST", "PUT", "PATCH"):
                     n = int(self.headers.get("Content-Length") or 0)
