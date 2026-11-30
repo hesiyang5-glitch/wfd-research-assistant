@@ -669,3 +669,20 @@ shows "Retrieval method" and, when embeddings are configured or were used, "Embe
 (case total)" — in Research coverage, or on their own for re-analysis runs. Display only: no cost, prompt, version
 or data change. Embedding rows recorded before this change have no job id: they count in the case total only.
 
+## D-055 · 2026-11-29 · One follow-up request for variables a complete reply left out — Proposed (branch `feature/omitted-topup`, not merged)
+**Context (owner, Marshall Fire run 40, 2026-11-29).** All 14 Claude requests were answered normally, but one reply
+(batch 8: 3,875 output tokens of which 3,467 thinking) returned only about 400 tokens of answer and left out 11 of its
+variables ("Model reply omitted this variable"). The same batch in run 37 was complete. Model replies vary from run to
+run; Claude's fixed reply schema (D-048) guarantees well-formed JSON but cannot list which variables must be present.
+**Decision (owner, 2026-11-29: "做1").** When a readable, complete reply (not cut off, not refused, valid JSON) omits
+variables, the app sends ONE follow-up request containing only those variables, with the same rules and the passages
+retrieved for them (`coding.run_coding`: appended to this provider's own batch list; the shared prepared batches used
+by the other provider are not changed — D-036). It goes through the same path as every batch: budget and attempt
+limits checked first, ledger row, usage row labelled "follow-up for variables omitted by batch N", validation,
+caching only if complete and valid. The reply already received is kept (this is not a re-send of a failed request).
+At most one follow-up per batch: a variable omitted again is recorded as a model error ("also in the follow-up
+request"). No follow-up for cut-off, refused, unreadable or failed replies, when Stop was pressed, or when a limit is
+reached (the variable is then "not coded (limit)"). The reply that omitted variables is not cached, as before.
+**Effect.** Typically one extra small request (a few cents) when it happens; no prompt, analysis-version or cache-key
+change.
+

@@ -6,6 +6,12 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 
 
 
+## 2026-11-29 — One follow-up request for omitted variables (branch `feature/omitted-topup`, NOT merged) — D-055
+- `app/coding.py` (`run_coding`): per-provider copy of the batch list; omitted variables of a complete reply are coded
+  by one appended follow-up batch; usage note and run-log line; report `omitted_followups`; a second omission is a
+  model error.
+- Tests: new `tests/test_omitted_followup.py` (14). `tests/test_providers.py` not run here (no `openai` package).
+
 ## 2026-11-29 — Progress page: retrieval method and embedding cost by phase — D-054 (merged to `main` 2026-11-29 with owner approval; Render auto-deploy)
 - `app/llm/embeddings.py`: `set_context` / `current_context`; usage rows carry job id and phase/stage.
 - `app/research.py`: `Ctx.stage` and job start set the context.

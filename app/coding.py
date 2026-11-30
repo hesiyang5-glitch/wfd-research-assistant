@@ -843,6 +843,10 @@ def run_coding(case: dict, settings: dict, client, job_id: int | None, log, budg
                                 "analysis_spec_id": prep.get("analysis_spec_id")})
     targets, model_fields = prep["targets"], prep["model_fields"]
     batches, pmap, index, per_var, smeta = prep["batches"], prep["pmap"], prep["index"], prep["per_var"], prep["smeta"]
+    # D-055: this provider's own list — a follow-up request for omitted variables is appended to it; the shared
+    # prepared batches (used by the other provider) are never changed
+    batches = list(batches)
+    topup_of: dict[int, int] = {}  # index of a follow-up batch -> index of the batch whose reply omitted variables
     if budget_cap is None and budget_left is not None:
         budget_cap = case_spent(case["id"]) + budget_left
     limits = CaseLimits(case["id"], settings, budget_cap)
@@ -851,7 +855,7 @@ def run_coding(case: dict, settings: dict, client, job_id: int | None, log, budg
             "interpretation": interp, "generated_at": time.time(), **vmeta}
     report = {"run_id": run_id, "provider": provider, "model": getattr(client, "model", None), "role": role,
               "group_id": group_id, "calls": 0, "failed_calls": 0, "cache_hits": 0, "not_coded_budget": [],
-              "stopped": False, "stopped_variables": [], "config_error": None,
+              "stopped": False, "stopped_variables": [], "config_error": None, "omitted_followups": 0,
               "semantic_method": index.semantic_method, "n_passages_indexed": len(pmap), "spent_usd": 0.0}
 
     if store_system_rows:
@@ -995,7 +999,9 @@ def run_coding(case: dict, settings: dict, client, job_id: int | None, log, budg
                                         "estimated": 0 if resp.get("input_tokens") else 1, "at": time.time(),
                                         "call_id": call_id, "reasoning_tokens": resp.get("reasoning_tokens"),
                                         "cached_input_tokens": resp.get("cached_input_tokens"),
-                                        "request_id": resp.get("request_id"), "note": f"coding batch {bi+1}"})
+                                        "request_id": resp.get("request_id"),
+                                        "note": f"coding batch {bi+1}" + (f" (follow-up for variables omitted by batch "
+                                                                          f"{topup_of[bi]+1})" if bi in topup_of else "")})
                     report["calls"] += 1
                     sr = str(resp.get("stop_reason") or "")
                     if sr in ("max_tokens", "length", "max_output_tokens"):
@@ -1052,11 +1058,32 @@ def run_coding(case: dict, settings: dict, client, job_id: int | None, log, budg
             allowed = {i: {**pmap[i], "source_title": (smeta.get(pmap[i]["source_id"]) or {}).get("title") or "",
                            "source_type": (smeta.get(pmap[i]["source_id"]) or {}).get("source_type") or ""} for i in ids}
             all_valid = True
+            missing = [f for f in fs if by_name.get(f["name"]) is None]
+            followup = bool(missing) and bi not in topup_of and stop_reason is None and abort_reason is None
+            if followup:
+                # D-055 (owner decision 2026-11-29): a complete, readable reply that left variables out gets ONE
+                # follow-up request for just those variables (same evidence and rules), sent through the same budget,
+                # attempt-limit, ledger and validation path as every batch. The reply received is kept; this is not a
+                # re-send of a failed request. A follow-up that again omits a variable records it as a model error.
+                mids = set()
+                for f in missing:
+                    mids.update(per_var.get(f["name"], []))
+                fids = [i for i in ids if i in mids] or list(ids)
+                batches.append((missing, fids))
+                topup_of[len(batches) - 1] = bi
+                report["omitted_followups"] += 1
+                log("warn", f"batch {bi+1} [{PROVIDER_DISPLAY.get(provider, provider)}]: reply omitted "
+                            f"{len(missing)} of {len(fs)} variables ({', '.join(f['name'] for f in missing)[:200]}); "
+                            f"sending one follow-up request for them only (batch {len(batches)})")
             for f in fs:
                 item = by_name.get(f["name"])
                 if item is None:
                     all_valid = False
-                    _store(case["id"], run_id, f["name"], "", "model_error", "Model reply omitted this variable.",
+                    if followup:
+                        continue  # coded by the follow-up batch
+                    why = ("Model reply omitted this variable (also in the follow-up request for omitted variables)."
+                           if bi in topup_of else "Model reply omitted this variable.")
+                    _store(case["id"], run_id, f["name"], "", "model_error", why,
                            basis="none", meta={**meta, **bmeta, "call_id": call_id, "cache_status": cache_status})
                     continue
                 v = validate(f, item, allowed)
