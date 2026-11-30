@@ -97,6 +97,15 @@ def main():
             ok &= pg.locator(".passage.hl").count() == 1
             print("citation opens source at highlighted passage:", pg.locator(".passage.hl").count() == 1)
             pg.click("#mClose")
+            # D-058: a system (derived) value spans both provider columns and says it is the same for both
+            srow = pg.locator("tr[data-v='SOURCE_COUNT_PRIMARY']")
+            stxt = srow.inner_text() if srow.count() else ""
+            sys_ok = (srow.count() == 1 and srow.locator("td.sys-cell[colspan='2']").count() == 1
+                      and ("same for both" in stxt or "两个模型共用" in stxt) and srow.locator(".sys-val").count() == 1)
+            print("derived value shown once for both providers:", sys_ok, "|", " ".join(stxt.split())[:120])
+            ok &= sys_ok
+            srow.scroll_into_view_if_needed() if srow.count() else None
+            pg.screenshot(path=str(TMP / "ui_review_system.png"))
             pg.screenshot(path=str(TMP / "ui_review.png"))
             pg.goto(pg.url.replace("/review", "/export"))
             pg.wait_for_timeout(1000)

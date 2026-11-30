@@ -954,6 +954,15 @@ function codeLabel(row, v) {
   const m = {}; (row.codes || []).forEach((c) => (m[String(c.code).toUpperCase()] = c.label));
   return v.split(/[;,]/).map((p) => p.trim()).filter(Boolean).map((p) => m[p.toUpperCase()] ? `${p} = ${m[p.toUpperCase()]}` : p).join("; ");
 }
+// D-058: a system value (derived / generated) spans both provider columns. It is calculated by the program from the
+// case's sources or dates, not by Claude or GPT, so it is the same for both; say so, and put the value on its own line
+// so it does not look like it sits in the GPT column only.
+function sysBoth(r, sys) {
+  if (!sys || !sys.value) return "";
+  const v = sys.value.length > 90 ? sys.value.slice(0, 90) + "…" : sys.value;
+  const who = sys.basis === "retrieval_only" ? "" : `<span class="small muted sys-both">${L("两个模型共用 · 程序计算，非 Claude / GPT 编码", "same for both · calculated by the program, not by Claude or GPT")}</span>`;
+  return `${who}<div class="mono sys-val">${esc(v)}</div>`;
+}
 async function tabReview(c, body) {
   WB.data = await api("GET", `/api/cases/${c.id}/results`);
   WB.srcMap = Object.fromEntries(WB.data.sources.map((s) => [s.id, s]));
@@ -978,9 +987,9 @@ async function tabReview(c, body) {
       const sys = r.system && !(r.providers || []).length ? r.system : null;
       const notModel = !["sourced", "judgment"].includes(r.field_class) || r.rule_missing;
       const provCells = notModel && !(r.providers || []).length
-        ? `<td colspan="2" class="val"><span class="cell-tag st-system">${esc(r.rule_missing ? L("无编码规则", "no codebook rule") : r.field_class === "analyst_note" ? L("分析员填写", "analyst note") : r.field_class === "derived" ? L("计算得出（非模型）", "derived (not model-coded)") : r.field_class === "admin" ? L("系统生成（非模型）", "generated (not model-coded)") : L("非模型编码", "not model-coded"))}</span>${sys && sys.value ? ` <span class="mono">${esc(sys.value.slice(0, 50))}</span>` : ""}</td>`
+        ? `<td colspan="2" class="val sys-cell"><span class="cell-tag st-system">${esc(r.rule_missing ? L("无编码规则", "no codebook rule") : r.field_class === "analyst_note" ? L("分析员填写", "analyst note") : r.field_class === "derived" ? L("计算得出（非模型）", "derived (not model-coded)") : r.field_class === "admin" ? L("系统生成（非模型）", "generated (not model-coded)") : L("非模型编码", "not model-coded"))}</span>${sysBoth(r, sys)}</td>`
         : sys
-        ? `<td colspan="2" class="val"><span class="cell-tag st-system">${esc(sys.basis === "retrieval_only" ? L("仅候选证据（人工编码）", "candidates only (manual coding)") : sys.basis === "derived" ? L("计算得出", "derived") : sys.basis === "generated" ? L("系统生成", "generated") : sys.status)}</span> <span class="mono">${esc((sys.value || "").slice(0, 60))}</span></td>`
+        ? `<td colspan="2" class="val sys-cell"><span class="cell-tag st-system">${esc(sys.basis === "retrieval_only" ? L("仅候选证据（人工编码）", "candidates only (manual coding)") : sys.basis === "derived" ? L("计算得出", "derived") : sys.basis === "generated" ? L("系统生成", "generated") : sys.status)}</span>${sysBoth(r, sys)}</td>`
         : `<td class="val pc-anthropic">${cellHtml((r.cells || {}).anthropic, r)}</td><td class="val pc-openai">${cellHtml((r.cells || {}).openai, r)}</td>`;
       return `<tr class="click ${WB.sel === r.name ? "sel" : ""}" data-v="${esc(r.name)}"><td class="small muted">${r.position}</td>
         <td><b class="var-name">${varName(r.name)}</b>${r.issues.length ? ` <span class="badge warn" title="${esc(r.issues.join("\n"))}">!</span>` : ""}${s.stale ? ` <span class="badge bad">stale</span>` : ""}</td>
