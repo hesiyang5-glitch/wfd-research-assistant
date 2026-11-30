@@ -294,3 +294,131 @@ def batch_xlsx(batch_id: int, include_unreviewed: bool = False) -> bytes:
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
+
+
+# ---------------------------------------------------------------------------------------------------------------- D-062
+# "Model rows" export: the workbook's own columns, one row per model per case (Claude, then GPT), a blank row between
+# cases. Owner choices 2026-11-30: everything each model said (values that failed validation are written as
+# "INVALID: <proposed value>"), an extra first column "Model", program-calculated variables filled in both rows, and
+# only cases whose research has finished with an analysis (others are listed as skipped).
+MODEL_ROW_PROVIDERS = (("anthropic", "Claude"), ("openai", "GPT"))
+MODEL_ROW_STATE = {"suggested": "Suggested", "disputed": "Suggested (disputed)", "partially_valid": "Partially valid",
+                   "no_supported_value": "No supported value", "invalid_output": "INVALID output",
+                   "failed": "Failed (no reply)", "stopped": "Stopped", "limit_reached": "Not coded (limit)",
+                   "not_run": "Not run"}
+
+
+def case_done(case_id: int) -> tuple[bool, str]:
+    """Done = the latest job finished ('done') and at least one model analysis exists. Reason text otherwise."""
+    j = db.q1("SELECT status FROM jobs WHERE case_id=? ORDER BY id DESC LIMIT 1", (case_id,))
+    if not db.q1("SELECT 1 FROM runs WHERE case_id=? AND mode='model' LIMIT 1", (case_id,)):
+        return False, "not analysed yet"
+    if not j or j["status"] != "done":
+        return False, f"latest job is {(j or {}).get('status') or 'missing'}"
+    return True, ""
+
+
+def model_cell(cell: dict | None) -> tuple[str, str]:
+    """(value, status note) for one provider's cell: what the model said, with failed validation marked."""
+    cell = cell or {"state": "not_run", "row": None}
+    st, row = cell.get("state"), cell.get("row") or {}
+    note = MODEL_ROW_STATE.get(st, st or "")
+    if row.get("evidence_status") and st in ("suggested", "disputed", "partially_valid", "no_supported_value"):
+        note += f" · {row['evidence_status']}"
+    if cell.get("stopped_latest"):
+        note += " · latest run stopped (earlier value shown)"
+    if st in ("suggested", "disputed", "partially_valid", "no_supported_value"):
+        return str(row.get("value") or ""), note
+    if st == "invalid_output":
+        v = row.get("validation") if isinstance(row.get("validation"), dict) else {}
+        prop = str((v or {}).get("proposed_value") or row.get("value") or "")
+        return (f"INVALID: {prop}" if prop else ""), note
+    return "", note
+
+
+def model_rows_xlsx(batch_id: int, case_ids: list[int] | None = None) -> tuple[bytes, dict]:
+    import openpyxl
+    from openpyxl.styles import Font, PatternFill
+    from .coding import schema_for_case, suggestion_sets
+    from .export import _cell_value
+    b = db.q1("SELECT * FROM batches WHERE id=?", (batch_id,))
+    cases = db.q("SELECT * FROM cases WHERE batch_id=? ORDER BY id", (batch_id,))
+    if case_ids:
+        wanted = set(case_ids)
+        cases = [c for c in cases if c["id"] in wanted]
+    included, skipped = [], []
+    for c in cases:
+        ok, why = case_done(c["id"])
+        (included if ok else skipped).append((c, why))
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Model_Rows"
+    wst = wb.create_sheet("Cell_Status")
+    header_fields = None
+    written = []
+    grey = PatternFill("solid", fgColor="EDEDED")
+    for c, _ in included:
+        fields = schema_for_case(c)["fields"]
+        if header_fields is None:
+            header_fields = [f["raw_header"] for f in fields]
+            for sh in (ws, wst):
+                sh.append(["Model"] + header_fields)
+                for cell in sh[1]:
+                    cell.font = Font(bold=True)
+        elif [f["raw_header"] for f in fields] != header_fields:
+            skipped.append((c, "uses a different workbook version from the first case"))
+            continue
+        if written:
+            ws.append([])
+            wst.append([])
+        written.append(c["id"])
+        sets = suggestion_sets(c["id"])
+        for col, label in MODEL_ROW_PROVIDERS:
+            vals, notes = [label], [f"{label} · case #{c['id']} {c['name']}"]
+            for f in fields:
+                ss = sets.get(f["name"]) or {}
+                has_prov = any(m.get("provider") for m in ss.get("members", []))
+                if not has_prov and ss.get("system") and (ss["system"].get("value") or "") != "":
+                    v, note = str(ss["system"]["value"]), "Calculated by the program (same for both models)"
+                elif not has_prov:
+                    v, note = "", ("No codebook rule" if f.get("rule_missing") else "Not model-coded")
+                else:
+                    v, note = model_cell((ss.get("cells") or {}).get(col))
+                vals.append(v if v.startswith("INVALID: ") else _cell_value(v, f["type"]))
+                notes.append(note)
+            ws.append(vals)
+            wst.append(notes)
+            for cell in ws[ws.max_row]:
+                if isinstance(cell.value, dt.date):
+                    cell.number_format = "yyyy-mm-dd"
+            ws.cell(ws.max_row, 1).font = Font(bold=True)
+    if header_fields is None:
+        ws.append(["Model", "No finished, analysed case was selected."])
+    for sh in (ws, wst):
+        sh.freeze_panes = "B2"
+        sh.column_dimensions["A"].width = 10
+    rd = wb.create_sheet("README", 0)
+    for r in [["WFD Coding Assistant — model rows export (D-062)"], ["Batch", b["name"] if b else ""],
+              ["Exported at", dt.datetime.now().isoformat(timespec="seconds")],
+              ["Layout", "Model_Rows: column A = model, then the workbook's own columns in order. For each case one "
+                         "Claude row and one GPT row; a blank row between cases."],
+              ["Values", "Everything each model suggested, NOT human-reviewed. Values that failed server validation are "
+                         "written as 'INVALID: <proposed value>'. Blank = no value (no supported value without a code, "
+                         "not run, failed, stopped). Program-calculated variables (source counts, URLs, dates, record "
+                         "status) are the same in both rows. See Cell_Status for the state of every cell."],
+              ["Warning", "Model suggestions are not verified data. Do not paste them into the master workbook as final "
+                          "values without human review."],
+              ["Cases included", len(written)],
+              ["Cases skipped", len(skipped)]] + [[f"  #{c['id']} {c['name']}", w] for c, w in skipped]:
+        rd.append(r)
+    rd["A1"].font = Font(bold=True, size=13)
+    rd.column_dimensions["A"].width = 40
+    rd.column_dimensions["B"].width = 110
+    for row in wst.iter_rows(min_row=2):
+        for cell in row[1:]:
+            if cell.value and str(cell.value).startswith(("INVALID", "Failed", "Not run", "Stopped")):
+                cell.fill = grey
+    import io as _io
+    buf = _io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue(), {"included": written, "skipped": [{"id": c["id"], "reason": w} for c, w in skipped]}

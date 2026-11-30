@@ -6,6 +6,16 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 
 
 
+## 2026-11-30 — Model-rows export of selected batch cases (branch `feature/model-rows-export`, NOT merged) — D-062
+- `app/batches.py`: `model_rows_xlsx` — README, Model_Rows (column A "Model", then the workbook's own columns; per
+  case a Claude row and a GPT row; a blank row between cases), Cell_Status (same grid: state and evidence status of
+  every cell). Everything each model said; failed validation written as "INVALID: <proposed value>"; program-
+  calculated values in both rows; only finished (latest job done) and analysed cases, others listed as skipped.
+- `app/server.py`: `GET /api/batches/{id}/export_models?cases=…`.
+- `web/app.js`: batch page tick boxes (finished cases only, select all) and "Export model answers (selected)"; the
+  selection survives the auto-refresh; the page no longer starts a second refresh timer on each redraw.
+- `tests/test_model_rows.py` (24 checks, offline + browser).
+
 ## 2026-11-30 — Batch entry: pastes whose tabs were lost (merged to main 2026-11-30, owner approval) — D-060
 - `app/batches.py`: pasted text with no tabs and no commas is split on runs of 2+ spaces; if each line is still one
   column, a date at the end of the line becomes the date and a (non-blocking) notice explains that the tabs were

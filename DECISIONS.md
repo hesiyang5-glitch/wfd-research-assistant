@@ -759,3 +759,15 @@ pages).**
   straight from Excel / Google Sheets or uploading the file gives correct columns. Not blocking; nothing else changes.
 - Placeholder place cells ("-", "n/a", "none") are dropped from the location: they carry no place and would
   only add noise to search queries. Words such as "Multi-County" or "Statewide" are kept (they carry information).
+
+## D-062 · 2026-11-30 · Model-rows export of selected batch cases — Proposed (branch `feature/model-rows-export`, not merged)
+- **Owner request:** export chosen batch cases as variable columns matching the master workbook, one row per model's
+  answers per case, a blank row between cases; only cases that have finished.
+- **Owner choices (2026-11-30):** everything each model said (values that failed validation are written, marked
+  "INVALID: …"); an extra first column "Model"; program-calculated variables filled in both rows.
+- **Rules kept:** read-only (no review, value or status changes); model suggestions are labelled as unreviewed and
+  never become final values; failed/not-run/stopped cells are blank and explained in Cell_Status. "Finished" = latest
+  job `done` and at least one model analysis.
+- **Open:** the columns are the workbook the app currently uses (`MASTER_WFD_Pilot_Workbook_v1.7`). The owner's
+  sheet is v1.9; adopting v1.9 needs the file and a schema check (see K-76).
+
