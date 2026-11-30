@@ -99,7 +99,8 @@ def _infer_columns(table: list[list[str]]) -> dict:
 
 def _join_location(parts: list[str]) -> str:
     """Place parts in sheet order, with bare 2-letter state/country codes moved last: TX + Kerr County → 'Kerr County, TX'."""
-    parts = [p for p in parts if p]
+    # a lone dash / n/a is a "nothing here" placeholder, not a place (D-060)
+    parts = [p for p in parts if p and not re.fullmatch(r"[-–—?]+|n/?a|none", p.strip(), re.I)]
     short = [p for p in parts if re.fullmatch(r"[A-Z]{2}", p)]
     return ", ".join([p for p in parts if p not in short] + short)
 

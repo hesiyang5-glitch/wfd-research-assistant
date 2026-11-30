@@ -124,6 +124,9 @@ def main():
     check("10h columns separated by several spaces are recognised like tabs",
           sp2["rows"][0]["location"] == "Butte County, CA" and sp2["rows"][1]["date_text"] == "10/8/2017"
           and not sp2["notices"], sp2["rows"])
+    da = batches.parse_rows("Texas Blue Alert\tTX\t-\t-\t10/4/2024\nTsunami warning\t-\t-\t-\t2/6/2018\n")
+    check("10j placeholder dashes are not kept as places", da["rows"][0]["location"] == "TX" and da["rows"][1]["location"] == "",
+          [x["location"] for x in da["rows"]])
     check("10i ordinary CSV and tab pastes get no lost-tab notice", not own["notices"] and not r2["notices"])
     big = batches.parse_rows("\n".join(f"Case {i},Place,2020" for i in range(101)))
     check("10 more than 100 rows is reported", big["issues"] and "at most 100" in big["issues"][0])

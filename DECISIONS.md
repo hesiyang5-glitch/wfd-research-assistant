@@ -757,3 +757,5 @@ pages).**
 - **Decision:** split on 2+ spaces when there are no tabs or commas; if a line is still one column, take a trailing
   date as the date (so the year is known) and show a notice that place could not be separated and that copying
   straight from Excel / Google Sheets or uploading the file gives correct columns. Not blocking; nothing else changes.
+- Placeholder place cells ("-", "n/a", "none") are dropped from the location: they carry no place and would
+  only add noise to search queries. Words such as "Multi-County" or "Statewide" are kept (they carry information).
