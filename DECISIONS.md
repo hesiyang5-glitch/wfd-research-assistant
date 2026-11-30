@@ -602,3 +602,28 @@ part of the evidence version, so switching on embeddings gives re-analysed cases
 **Not done.** Not switched on: that needs `EMBEDDING_MODEL=text-embedding-3-small` in Render → Environment (owner
 approval; restarts the service). Not checked live. Retrieval quality vs LSA not measured.
 
+## D-052 · 2026-11-29 · Wrong passage ids re-attached when the exact quote is in exactly one batch passage; rejected and corrected citations in the export — Proposed (branch `feature/citation-id-correction`, not merged)
+**Context (owner check 2026-11-29, Marshall Fire case, runs 37/38).** Three results were partially valid (D-049). The
+owner's Render-shell queries showed: Claude cited `S752-P22` for a sentence that is in `S762-P22` (one digit off;
+S752-P22 was not in that batch); Claude quoted an article's headline, which the app prints in the passage header, not
+the passage text; GPT quoted "Communications Center" where the AAR table cell reads "Communicatio ns Center". The
+prompt already says "Cite only ids that appear in the evidence list"; GPT's reply schema enforces the ids, Claude's
+fixed schema cannot (D-048).
+**Decision (owner, 2026-11-29: "1 C").**
+1. **Re-attach, never guess** (`app/validator.py`, `_check` / `relocate_quote`): when a citation's id was not sent in
+   the batch, or its quote is not in the cited passage, the server looks for the exact quote (same normalisation as
+   the verbatim check) in the passages of THAT batch. Found in exactly one passage and at least 30 characters long →
+   the citation is moved there, marked `corrected_from`, listed in `corrected_citations`, reason code
+   `citation_id_corrected`, a message "citation id corrected: A → B". A value that relies on a corrected citation is
+   never plain `valid`: it is `partially_valid` (human review, never exported unreviewed, never bulk-confirmed, batch
+   not cached). Found nowhere, in several passages (e.g. syndicated copies), or shorter than 30 characters → rejected
+   exactly as before. Codes, numbers, dates and every other rule are unchanged.
+2. **Export** (`app/export.py`, Provider_Suggestions): new column "Rejected / corrected citations" — each rejected
+   citation with its reason, the id and the exact quote the model wrote, and each correction (wrong id → right id,
+   quote). Rejected-citation records now store the id and quote.
+**Not done (owner's choice).** "A" (space-insensitive quote matching for words split inside PDF table cells) and the
+prompt change (quote only passage text, not the header; ids at both ends of a passage) — the latter would be a new
+analysis version.
+**Unchanged:** prompts, `PROMPT_VERSION`, analysis version, cache keys, request formats. Stored results are not
+re-validated.
+

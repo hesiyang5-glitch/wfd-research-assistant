@@ -103,7 +103,8 @@ def main():
          "S2-P1": {"text": ex["pages"][0]["paragraphs"][0], "source_id": 2, "page": 1, "para": 1}}
     good = {"id": "S1-P1", "quote": "One dispatcher and one dispatch supervisor sent the alerts", "stance": "supports"}
     bad = {"id": "S2-P1", "quote": "this sentence is not in the passage at all", "stance": "supports"}
-    unknown_id = {"id": "S9-P9", "quote": "One dispatcher and one dispatch supervisor", "stance": "supports"}
+    # D-052: a real quote under a wrong id is re-attached; this one is in no passage, so it is dropped and reported
+    unknown_id = {"id": "S9-P9", "quote": "A sentence that appears in no passage of this batch", "stance": "supports"}
 
     def run(name, item):
         v = validate(F[name], item, P)
@@ -189,7 +190,7 @@ def main():
         check("28 failed row: proposed value, reason code and message are shown",
               hl["Proposed value (before validation)"] == ">1000" and "not_a_number" in (hl["Validation reason codes"] or "")
               and "is not a number" in (hl["Validation errors"] or ""), hl)
-    check("29 rows without a validation record give empty cells", export.validation_detail({}) == ["", "", ""])
+    check("29 rows without a validation record give empty cells", export.validation_detail({}) == ["", "", "", ""])
     check("30 Case_Row still has one column per workbook header",
           len([c.value for c in wb["Case_Row"][1]]) == len(schema["fields"]))
     check("31 no network access attempted", not NET, NET)

@@ -1020,6 +1020,7 @@ def run_coding(case: dict, settings: dict, client, job_id: int | None, log, budg
                         "outcome": "invalid" if r["validation_status"] == "invalid" else v.get("outcome"),
                         "reason_codes": sorted(set(v.get("reason_codes", []) + r["reason_codes"])),
                         "selections": v.get("selections", []), "rejected_citations": v.get("rejected_citations", []),
+                        "corrected_citations": v.get("corrected_citations", []),
                         "evidence_status": r["evidence_status"], "missing_reason": v.get("missing_reason", "")},
                        item, basis="model",
                        meta={**meta, **bmeta, "call_id": call_id, "cache_status": cache_status,

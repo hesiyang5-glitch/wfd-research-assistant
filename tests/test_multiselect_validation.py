@@ -87,7 +87,8 @@ def main():
     check("4b only an invalid code → invalid (validation_failed), nothing kept",
           not v["ok"] and v["outcome"] == "invalid" and v["value"] == "" and "invalid_code" in v["reason_codes"])
     v = validate(f_si, {"value": "WEA, LOCAL", "evidence": [], "options": [
-        opt("WEA", sup("S1-P1", WEA_Q)), opt("LOCAL", sup("S9-P9", LOCAL_Q))]}, P)
+        opt("WEA", sup("S1-P1", WEA_Q)), opt("LOCAL", sup("S9-P9", "a sentence that appears in no passage of this batch"))]}, P)
+    # (D-052: a real quote under a wrong id would now be re-attached; this check is about an id whose quote is nowhere)
     check("5 evidence id not supplied → that selection rejected (evidence_id_not_supplied)",
           v["outcome"] == "partially_valid" and "evidence_id_not_supplied" in v["reason_codes"] and v["value"] == "WEA")
     v = validate(f_si, {"value": "WEA, LOCAL", "evidence": [], "options": [

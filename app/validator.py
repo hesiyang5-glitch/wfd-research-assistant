@@ -122,24 +122,69 @@ def special_missing_form(v: str) -> str | None:
     return m.group(1) if m and m.group(1) in SPECIAL_MISSING else None
 
 
+# D-052: a quote this long that appears verbatim in exactly ONE passage of the batch can be re-attached to that
+# passage when the model gave the wrong passage id (owner check 2026-11-29: Claude wrote S752-P22 for S762-P22).
+RELOCATE_MIN_CHARS = 30
+
+
+class _Bad(tuple):
+    """(reason_code, message) of a rejected citation; also carries .id and .quote for the record (D-052)."""
+    id = ""
+    quote = ""
+
+
+def _bad(code: str, msg: str, pid: str, quote: str) -> "_Bad":
+    b = _Bad((code, msg))
+    b.id, b.quote = pid, quote[:600]
+    return b
+
+
+def _rec(b) -> dict:
+    """Stored record of a rejected citation: reason, message, and the id and quote the model wrote (D-052)."""
+    return {"reason": b[0], "message": b[1], "id": getattr(b, "id", ""), "quote": getattr(b, "quote", "")}
+
+
+def relocate_quote(quote: str, passages: dict) -> str | None:
+    """The one batch passage that contains `quote` verbatim, if the quote is long enough to be unambiguous and is found
+    in exactly one passage; otherwise None (not found, or found in several — e.g. syndicated copies)."""
+    q = _norm_q(quote).strip(" .\"'")
+    if len(q) < RELOCATE_MIN_CHARS:
+        return None
+    hits = [pid for pid, p in passages.items() if quote_in_passage(quote, p["text"])]
+    return hits[0] if len(hits) == 1 else None
+
+
 def _check(items, passages: dict, who: str) -> tuple[list[dict], list[tuple[str, str]]]:
-    """Check citations one by one. Returns (valid citations, [(reason_code, message)] for rejected ones)."""
+    """Check citations one by one. Returns (valid citations, [(reason_code, message)] for rejected ones).
+
+    D-052: when the passage id is wrong (not supplied, or the quote is not in that passage) but the exact quote is
+    found in exactly one passage of this batch, the citation is re-attached to that passage and marked
+    `corrected_from` (the value then goes to human review; validate() reports it). Nothing else is ever repaired."""
     good, bad = [], []
     for ev in items or []:
         pid = str(ev.get("id", "")).strip()
         quote = str(ev.get("quote", "")).strip()
         if pid not in passages:
-            bad.append(("evidence_id_not_supplied", f"{who}: evidence id '{pid}' was not among the passages provided"))
+            reason = ("evidence_id_not_supplied", f"{who}: evidence id '{pid}' was not among the passages provided")
+        elif not (QUOTE_MIN <= len(quote) <= QUOTE_MAX):
+            bad.append(_bad("quote_invalid_length", f"{who}: quote for {pid} has invalid length ({len(quote)} chars)",
+                            pid, quote))
             continue
-        if not (QUOTE_MIN <= len(quote) <= QUOTE_MAX):
-            bad.append(("quote_invalid_length", f"{who}: quote for {pid} has invalid length ({len(quote)} chars)"))
+        elif not quote_in_passage(quote, passages[pid]["text"]):
+            reason = ("quote_not_found", f"{who}: quote not found verbatim in {pid}")
+        else:
+            p = passages[pid]
+            good.append({"id": pid, "quote": quote, "stance": ev.get("stance", "supports"),
+                         "source_id": p["source_id"], "page": p.get("page"), "para": p.get("para")})
             continue
-        if not quote_in_passage(quote, passages[pid]["text"]):
-            bad.append(("quote_not_found", f"{who}: quote not found verbatim in {pid}"))
+        new = relocate_quote(quote, passages) if QUOTE_MIN <= len(quote) <= QUOTE_MAX else None
+        if new and new != pid:
+            p = passages[new]
+            good.append({"id": new, "quote": quote, "stance": ev.get("stance", "supports"),
+                         "source_id": p["source_id"], "page": p.get("page"), "para": p.get("para"),
+                         "corrected_from": pid, "correction_reason": reason[0]})
             continue
-        p = passages[pid]
-        good.append({"id": pid, "quote": quote, "stance": ev.get("stance", "supports"),
-                     "source_id": p["source_id"], "page": p.get("page"), "para": p.get("para")})
+        bad.append(_bad(reason[0], reason[1], pid, quote))
     return good, bad
 
 
@@ -235,9 +280,30 @@ def validate(field: dict, item: dict, passages: dict) -> dict:
     base = {"warnings": warnings, "counter": counter, "selections": [], "rejected_citations": [], "missing_reason": ""}
 
     def finish(ok, outcome, val, errs, reasons, evidence, options=None, selections=None, rejected_citations=None):
+        # D-052: citations re-attached to the right passage are listed, and a value that relies on any of them is
+        # never plain 'valid' — it becomes 'partially_valid' (human review, not exported unreviewed, not bulk-confirmed)
+        cites = list(evidence or []) + list(counter or [])
+        for o in options or []:
+            cites += o.get("evidence") or []
+        for sl in selections or []:
+            cites += sl.get("evidence") or []
+        corrected, seen = [], set()
+        for c in cites:
+            k = (c.get("corrected_from"), c.get("id"), c.get("quote"))
+            if c.get("corrected_from") and k not in seen:
+                seen.add(k)
+                corrected.append({"from": c["corrected_from"], "to": c["id"], "quote": c.get("quote", "")[:600],
+                                  "reason": c.get("correction_reason", "")})
+        errs, reasons = list(errs), list(reasons)
+        if corrected:
+            reasons.append("citation_id_corrected")
+            errs += [f"citation id corrected: {c['from']} → {c['to']} (quote found only in {c['to']})" for c in corrected]
+            if ok and outcome == "valid":
+                outcome = "partially_valid"
+        rc = list(rejected_citations or [])
         return {**base, "ok": ok, "outcome": outcome, "value": val, "errors": errs, "evidence": evidence,
                 "options": options or [], "selections": selections or [], "reason_codes": sorted(set(reasons)),
-                "rejected_citations": rejected_citations or []}
+                "rejected_citations": rc, "corrected_citations": corrected}
 
     if field.get("rule_missing"):
         if value:
@@ -371,7 +437,7 @@ def validate(field: dict, item: dict, passages: dict) -> dict:
                                     **({"evidence_status": sel["evidence_status"]} if "evidence_status" in sel else {})})
             reasons += sel["reasons"]
             selections.append(sel)
-        rejected_citations = [{"reason": c, "message": m} for c, m in top_bad]
+        rejected_citations = [_rec(b) for b in top_bad]
         errs += [m for _, m in top_bad]
         reasons += [c for c, _ in top_bad]
         if not kept:
@@ -389,6 +455,7 @@ def validate(field: dict, item: dict, passages: dict) -> dict:
     # supporting citation at all, an invalid code, a non-number, a bad date, an option without support.
     cite_errs = [m for _, m in top_bad]
     cite_reasons = [c for c, _ in top_bad]
+    cite_bad = list(top_bad)
     errs, reasons = [], []
     sr = _support_reason(top_good)
     if sr:
@@ -406,6 +473,7 @@ def validate(field: dict, item: dict, passages: dict) -> dict:
             good, bad = _check(o.get("evidence") or [], passages, f"option {p}")
             cite_errs += [m for _, m in bad]
             cite_reasons += [c for c, _ in bad]
+            cite_bad += bad
             osr = _support_reason(good)
             if osr:
                 errs.append(f"option {p}: {osr[1]}")
@@ -435,7 +503,7 @@ def validate(field: dict, item: dict, passages: dict) -> dict:
     elif t == "text":
         if len(value) > 4000:
             warnings.append("long text value")
-    rejected = [{"reason": c, "message": m} for c, m in zip(cite_reasons, cite_errs)]
+    rejected = [_rec(b) for b in cite_bad]
     if errs:
         return finish(False, "invalid", "", errs + cite_errs, reasons + cite_reasons, top_good, options_out,
                       rejected_citations=rejected)
