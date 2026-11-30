@@ -6,7 +6,7 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 
 
 
-## 2026-11-29 — One follow-up request for omitted variables (branch `feature/omitted-topup`, NOT merged) — D-055
+## 2026-11-29 — One follow-up request for omitted variables — D-055 (merged to `main` 2026-11-29 with owner approval; Render auto-deploy)
 - `app/coding.py` (`run_coding`): per-provider copy of the batch list; omitted variables of a complete reply are coded
   by one appended follow-up batch; usage note and run-log line; report `omitted_followups`; a second omission is a
   model error.

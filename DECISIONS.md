@@ -669,7 +669,7 @@ shows "Retrieval method" and, when embeddings are configured or were used, "Embe
 (case total)" — in Research coverage, or on their own for re-analysis runs. Display only: no cost, prompt, version
 or data change. Embedding rows recorded before this change have no job id: they count in the case total only.
 
-## D-055 · 2026-11-29 · One follow-up request for variables a complete reply left out — Proposed (branch `feature/omitted-topup`, not merged)
+## D-055 · 2026-11-29 · One follow-up request for variables a complete reply left out — Accepted, merged to `main` 2026-11-29 (owner approval)
 **Context (owner, Marshall Fire run 40, 2026-11-29).** All 14 Claude requests were answered normally, but one reply
 (batch 8: 3,875 output tokens of which 3,467 thinking) returned only about 400 tokens of answer and left out 11 of its
 variables ("Model reply omitted this variable"). The same batch in run 37 was complete. Model replies vary from run to
