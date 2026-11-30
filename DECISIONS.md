@@ -686,3 +686,14 @@ reached (the variable is then "not coded (limit)"). The reply that omitted varia
 **Effect.** Typically one extra small request (a few cents) when it happens; no prompt, analysis-version or cache-key
 change.
 
+## D-056 · 2026-11-29 · New-research form keeps unsent entries — Proposed (branch `feature/form-draft`, not merged)
+**Context (owner).** Typing an incident into the New-research form, opening a case to look something up and coming
+back lost everything typed.
+**Decision.** `web/app.js` (`renderHome`, `draftStore`): the form saves its entries as they are typed — name,
+location, date, aliases, details, links, run mode, coding-provider choice, the pause option, and any limit changed from
+its default — in this browser only (localStorage, best effort; memory if storage is unavailable). Returning to the
+form restores them with a note "Unsent entries restored" and a "Clear form" button. Limits left at their default are
+not stored, so a newer default from Settings (e.g. a higher budget) is shown instead of an old value. The saved
+entries are removed when a case is created or with Clear form. Nothing is sent to the server; no cost, data or
+version change.
+
