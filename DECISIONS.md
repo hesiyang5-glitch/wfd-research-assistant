@@ -771,3 +771,11 @@ pages).**
 - **Open:** the columns are the workbook the app currently uses (`MASTER_WFD_Pilot_Workbook_v1.7`). The owner's
   sheet is v1.9; adopting v1.9 needs the file and a schema check (see K-76).
 
+## D-063 · 2026-11-30 · Romanian and Estonian search queries — Proposed (branch `feature/ro-et-search`, not merged)
+- **Owner request:** extend the D-043 country/language queries to Romanian and Estonian.
+- **Decision:** add RO and EE profiles in the same form as the other countries (local hazard / warning / report /
+  inquiry words, official domain, national warning systems: RO-ALERT operated by IGSU; EE-ALARM operated by the
+  Rescue Board, Päästeamet). Queries only: nothing here is evidence, U.S. cases and other countries are unchanged.
+- Word choices were written by hand and checked only offline; a native speaker should review them, and they have not
+  been run against Tavily (K-59).
+

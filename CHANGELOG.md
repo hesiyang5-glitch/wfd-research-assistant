@@ -6,6 +6,13 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 
 
 
+## 2026-11-30 — Romanian and Estonian search (branch `feature/ro-et-search`, NOT merged) — D-063
+- `app/search/expansion.py`: language word lists `ro` and `et`; countries RO (Romania / România; `.ro`; RO-ALERT,
+  IGSU, "cod roșu") and EE (Estonia / Eesti; `.ee`; EE-ALARM, Päästeamet, ohuteavitus); Romanian and Estonian
+  function words excluded from keyword discovery; accented country names are removed from the place
+  case-insensitively ("Iași, România" → "Iași").
+- `tests/test_query_expansion.py`: 8 new checks.
+
 ## 2026-11-30 — Model-rows export of selected batch cases (merged to main 2026-11-30, owner approval) — D-062
 - `app/batches.py`: `model_rows_xlsx` — README, Model_Rows (column A "Model", then the workbook's own columns; per
   case a Claude row and a GPT row; a blank row between cases), Cell_Status (same grid: state and evidence status of

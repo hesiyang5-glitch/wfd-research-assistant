@@ -72,6 +72,15 @@ LANG = {
                       "landslide": "산사태", "heat": "폭염"},
            "disaster": "재난", "warning": "경보", "report": "보고서", "inquiry": "국정조사", "investigation": "조사",
            "sirens": "사이렌", "evacuation": "대피"},
+    # D-063: Romanian and Estonian
+    "ro": {"hazard": {"flood": "inundații", "wildfire": "incendiu de pădure", "storm": "furtună", "earthquake": "cutremur",
+                      "tsunami": "tsunami", "landslide": "alunecare de teren", "heat": "caniculă"},
+           "disaster": "dezastru", "warning": "avertizare", "report": "raport", "inquiry": "comisie de anchetă",
+           "investigation": "anchetă", "sirens": "sirene", "evacuation": "evacuare"},
+    "et": {"hazard": {"flood": "üleujutus", "wildfire": "metsatulekahju", "storm": "torm", "earthquake": "maavärin",
+                      "tsunami": "tsunami", "landslide": "maalihe", "heat": "kuumalaine"},
+           "disaster": "õnnetus", "warning": "hoiatus", "report": "aruanne", "inquiry": "uurimiskomisjon",
+           "investigation": "uurimine", "sirens": "sireenid", "evacuation": "evakueerimine"},
 }
 
 # --------------------------------------------------------------------------- countries
@@ -101,6 +110,9 @@ COUNTRIES = {
     "KR": {"names": ["south korea", "korea", "대한민국", "한국"], "lang": "ko", "site": ".go.kr", "systems": ["재난문자"]},
     "IN": {"names": ["india"], "lang": "en", "site": ".gov.in", "systems": ["Cell Broadcast"]},
     "PH": {"names": ["philippines"], "lang": "en", "site": ".gov.ph", "systems": ["ECBS"]},
+    # D-063: RO-ALERT (cell broadcast, IGSU) and EE-ALARM (Päästeamet / Rescue Board); official sites use .ro / .ee
+    "RO": {"names": ["romania", "românia", "romînia"], "lang": "ro", "site": ".ro", "systems": ["RO-ALERT", "IGSU", "cod roșu"]},
+    "EE": {"names": ["estonia", "eesti"], "lang": "et", "site": ".ee", "systems": ["EE-ALARM", "Päästeamet", "ohuteavitus"]},
 }
 
 US_HINTS = {"usa", "u.s.", "us", "united states", "america"}
@@ -131,7 +143,8 @@ def place_words(location: str, country: dict | None) -> str:
     s = location or ""
     if country:
         for n in country["names"]:
-            s = re.sub(rf"(?i)\b{re.escape(n)}\b" if n.isascii() else re.escape(n), " ", s)
+            # case-insensitive also for names with accents ("România" written with a capital letter, D-063)
+            s = re.sub(rf"(?i)\b{re.escape(n)}\b" if n.isascii() else rf"(?i){re.escape(n)}", " ", s)
     return re.sub(r"\s+", " ", re.sub(r"[,;]", " ", s)).strip()
 
 
@@ -169,6 +182,8 @@ le la les un une des du de et ou en au aux est sont pour par sur dans avec
 el los las y o en del al es son por con para una uno
 il lo gli i e di da nel nella con per su
 het een van en op voor met aan
+și sau un una unei unui din la cu pe pentru prin după care este sunt fost fi au mai nu ce cum anul azi
+ja või on oli ning ei see seda kui kus mis kes ka aga pärast eest aasta täna
 www com org net html https http pdf
 """.split())
 

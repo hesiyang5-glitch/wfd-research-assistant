@@ -77,6 +77,25 @@ def main():
         {"name": "Marshall Fire", "location": "Boulder County, Colorado"}, None, "2021") == [])
     check("every local query is labelled as such in the search log",
           all(x[0].startswith("local") for x in q))
+    # D-063: Romanian and Estonian
+    ro = ex.detect_country("Galați, Romania")
+    check("Romania recognised (Romanian, .ro, RO-ALERT)", ro and ro["code"] == "RO" and ro["lang"] == "ro"
+          and "RO-ALERT" in ro["systems"], ro)
+    check("native name with accent and capitals recognised (ROMÂNIA, România)",
+          (ex.detect_country("Constanța, ROMÂNIA") or {}).get("code") == "RO" and ex.place_words("Iași, România", ro) == "Iași")
+    qro = " | ".join(x[1] for x in ex.localized_templates({"name": "Galati flood", "location": "Galați, Romania"}, ro, "2023"))
+    check("Romanian queries: inundații + avertizare, raport, site:.ro, RO-ALERT",
+          all(w in qro for w in ("inundații", "avertizare", "raport", "site:.ro", "RO-ALERT")), qro)
+    ee = ex.detect_country("Tallinn, Estonia")
+    check("Estonia recognised (Estonian, .ee, EE-ALARM)", ee and ee["code"] == "EE" and ee["lang"] == "et"
+          and "EE-ALARM" in ee["systems"], ee)
+    check("native name recognised (Eesti)", (ex.detect_country("Ida-Viru, Eesti") or {}).get("code") == "EE")
+    qee = " | ".join(x[1] for x in ex.localized_templates({"name": "Narva wildfire", "location": "Narva, Estonia"}, ee, "2024"))
+    check("Estonian queries: metsatulekahju + hoiatus, aruanne, site:.ee, EE-ALARM",
+          all(w in qee for w in ("metsatulekahju", "hoiatus", "aruanne", "site:.ee", "EE-ALARM")), qee)
+    check("Eesti counts as Estonia for relevance", "eesti" in research.case_terms(
+        {"name": "Tallinn storm", "location": "Tallinn, Estonia", "date_text": "2023"})["loc_alt"].get("estonia", []))
+    check("Romanian / Estonian function words are not keywords", {"și", "pentru", "ja", "aasta"} <= ex._STOP)
 
     print("\n[3] Exact-phrase rule")
     check("long descriptive name is not quoted", '"' not in research.core_query(AHR), research.core_query(AHR))
