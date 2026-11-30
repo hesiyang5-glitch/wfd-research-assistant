@@ -697,7 +697,7 @@ not stored, so a newer default from Settings (e.g. a higher budget) is shown ins
 entries are removed when a case is created or with Clear form. Nothing is sent to the server; no cost, data or
 version change.
 
-## D-057 · 2026-11-30 · Batch entry of cases; batch groups on the Cases page; Analyze whole batch; batch export — Proposed (branch `feature/batch-cases`, not merged)
+## D-057 · 2026-11-30 · Batch entry of cases; batch groups on the Cases page; Analyze whole batch; batch export — Accepted (owner approval 2026-11-30; merged to main)
 **Context (owner).** A study needs about 50 incidents entered at once; all their details are known.
 **Decision (owner answers 2026-11-30: paste AND file upload; run mode chosen each time; batch progress list,
 Analyze whole batch, combined Excel; Cases page shows each batch as one group, then its cases, then the usual case

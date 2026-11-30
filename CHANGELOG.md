@@ -6,7 +6,7 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 
 
 
-## 2026-11-30 — Batch entry of cases (branch `feature/batch-cases`, NOT merged) — D-057
+## 2026-11-30 — Batch entry of cases (merged to main 2026-11-30, owner approval) — D-057
 - `app/batches.py` (new): parse pasted rows / CSV / XLSX, batch overview, combined batch workbook.
 - `app/server.py`: `case_options` / `create_case` (shared by single and batch creation), `/api/batches/parse`,
   `/api/batches` (create, list), `/api/batches/{id}`, `/api/batches/{id}/analyze`, `/api/batches/{id}/export`;
