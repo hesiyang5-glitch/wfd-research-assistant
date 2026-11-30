@@ -340,7 +340,8 @@ def xlsx(case_id: int, include_unreviewed=False) -> bytes:
             for ev in s.get("evidence", []) + s.get("counter", []):
                 src = res["sources"].get(ev.get("source_id"), {})
                 we.append([row["name"], ev.get("stance"), ev.get("id"), f"S{ev.get('source_id')}", ev.get("page"), ev.get("para"),
-                           ev.get("quote"), src.get("final_url") or src.get("url"), src.get("source_type"),
+                           ("HEADLINE: " if ev.get("location") == "headline" else "") + str(ev.get("quote") or ""),
+                           src.get("final_url") or src.get("url"), src.get("source_type"),
                            provider_api(s.get("provider")), interpretation_display(s.get("interpretation"), s.get("role"))])
 
     wp = wb.create_sheet("Provider_Suggestions")

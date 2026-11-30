@@ -627,3 +627,23 @@ analysis version.
 **Unchanged:** prompts, `PROMPT_VERSION`, analysis version, cache keys, request formats. Stored results are not
 re-validated.
 
+## D-053 · 2026-11-29 · Spacing-only quote fallback; news headlines citable for media framing only; header not quotable — Proposed (branch `feature/headlines-and-spacing`, not merged)
+**Context (owner check 2026-11-29, Marshall Fire runs 37/38; D-052).** GPT quoted "Boulder County Communications
+Center" where the AAR table cell reads "Communicatio ns Center" (word split over two lines in a narrow PDF column).
+Claude quoted the Colorado Sun headline "Marshall fire evacuation alerts only reached 1 in 5 people", which the app
+prints in the passage header but is not passage text — and which differs from the article body ("as few as 1 in 10").
+**Decision (owner, 2026-11-29: "do B, and A").**
+- **A — spacing only** (`validator.quote_in_passage`): when the normal check fails, compare once more with all spaces
+  removed; requires at least 15 non-space characters. Every letter, digit and mark must still match in order.
+- **B — headlines for media framing only** (`validator.HEADLINE_VARIABLES = {MEDIA_FRAMING_AND_PUBLIC_RESPONSE}`):
+  for that variable a quote may come from the stored title of a source typed `media`, cited with any passage id of
+  that source; it is stored as location `headline`, shown with a HEADLINE badge in review and prefixed
+  "HEADLINE: " in the Excel Evidence sheet. Every other variable rejects headline quotes (example: DELIVERY_COVERAGE
+  must not take "1 in 5" from a headline whose article says 1 in 10). A non-media source's title is not a headline.
+  Rationale: for media framing the headline is what is being measured; for factual variables it can mislead.
+- **Prompt** (`coding.PROMPT_RULES` rule 2; `field_spec_text`; `passage_block`): the [id] header is not passage text
+  and may not be quoted unless a variable's rules say so; media framing's rules say headlines may be quoted (media
+  sources only); the header shows titles up to 200 characters (was 90). `PROMPT_VERSION` → `wfd-prompt-2026-11-29b`:
+  a new analysis version (earlier results stay visible as cross-version); cache keys change.
+**Not done:** passage ids at both ends of each passage (proposed alongside; not approved).
+

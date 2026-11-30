@@ -161,7 +161,7 @@ def main():
           all("EACH selected code" in x and "no stronger than its weakest selected code" in x for x in (sp, ssp))
           and '"evidence_status": "SUPPORTED" | "INFERRED" | "CONFLICTING"' in sp
           and "its own evidence status (SUPPORTED | INFERRED | CONFLICTING" in ssp
-          and coding.PROMPT_VERSION == "wfd-prompt-2026-11-29")
+          and coding.PROMPT_VERSION == "wfd-prompt-2026-11-29b")
     sch = build_batch_schema([F["SYSTEM_LEVEL"], f], ["S1-P1"])
     opt_schema = sch["properties"]["results"]["properties"][prop_key(1, VAR)]["properties"]["options"]["items"]
     check("14 schema v3: every option requires evidence_status ∈ {SUPPORTED, INFERRED, CONFLICTING}",

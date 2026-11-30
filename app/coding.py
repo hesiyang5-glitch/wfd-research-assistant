@@ -29,8 +29,9 @@ Rules you must follow:
    renumber or combine codes. For single-select variables give exactly one code.
 2. Evidence first. Every non-blank value needs at least one supporting passage, cited by its exact passage id (e.g. S3-P12)
    with a short VERBATIM quote copied character-for-character from that passage (8-300 characters). Do not paraphrase inside
-   "quote". Cite only ids that appear in the evidence list. For multi-select variables, justify EACH selected code separately
-   in "options".
+   "quote". Cite only ids that appear in the evidence list. Quote only the passage TEXT (the lines below a passage's
+   [id] header); the header itself (source title, type, date) is not passage text and may not be quoted unless a
+   variable's rules say so. For multi-select variables, justify EACH selected code separately in "options".
 3. Classify every variable with exactly one "evidence_status" — be honest rather than complete; never upgrade one status to
    another to produce a value:
    - SUPPORTED: the supplied case evidence directly satisfies the codebook definition for "value", without a material
@@ -107,7 +108,7 @@ evidence to the codebook definition. "unresolved": open questions, conflicts or 
 STRUCTURED_SYSTEM_PROMPT = PROMPT_RULES + STRUCTURED_REPLY_FORMAT
 
 # Bump when the prompt text, prompt assembly or reply handling changes; part of every cache key.
-PROMPT_VERSION = "wfd-prompt-2026-11-29"  # 2026-11-29: ACCESSIBILITY_ATTRIBUTES absence code 0 (D-050); 2026-11-24: per-code evidence status (D-047); 2026-11-13: PI-M4 absence codes; 2026-11-12: -9 Unknown / Not applicable (D-039)
+PROMPT_VERSION = "wfd-prompt-2026-11-29b"  # 2026-11-29b: header not quotable, titles to 200 chars, headlines for media framing (D-053); 2026-11-29: ACCESSIBILITY_ATTRIBUTES absence code 0 (D-050); 2026-11-24: per-code evidence status (D-047); 2026-11-13: PI-M4 absence codes; 2026-11-12: -9 Unknown / Not applicable (D-039)
 EVIDENCE_STATUS_SINCE = "wfd-prompt-2026-10-06"  # results from earlier prompt versions have no evidence status
 EVIDENCE_STATUSES = ("SUPPORTED", "INFERRED", "AMBIGUOUS", "INSUFFICIENT", "CONFLICTING")
 
@@ -179,6 +180,11 @@ def field_spec_text(f: dict) -> str:
         label = next((c["label"] for c in f.get("codes") or [] if str(c["code"]) == ab), "")
         lines.append(f"Absence code: {ab} = {label}. Only if no passage discusses this variable, give \"{ab}\" alone with "
                      f"evidence_status INSUFFICIENT, no citation, and a rationale beginning 'Not documented:'.")
+    from .validator import HEADLINE_VARIABLES
+    if f["name"] in HEADLINE_VARIABLES:  # D-053
+        lines.append("Headlines: for THIS variable you may also quote a news article's headline exactly as it appears in "
+                     "the header of one of that article's passages (sources of type 'media' only); cite that passage id. "
+                     "It is recorded as a HEADLINE citation for the reviewer.")
     if f.get("format"):
         lines.append(f"Format: {f['format']}")
     if f.get("notes"):
@@ -197,7 +203,7 @@ def passage_block(p: dict, src_meta: dict) -> str:
         flags.append(f"NEAR-DUPLICATE/SYNDICATED COPY of source S{m['near_duplicate_of']}")
     if m.get("relevance_status") == "uncertain":
         flags.append("RELEVANCE UNCERTAIN")
-    return (f"[{p['id']}] (source S{p['source_id']}: {m.get('source_type','?')}; \"{(m.get('title') or '')[:90]}\"; "
+    return (f"[{p['id']}] (source S{p['source_id']}: {m.get('source_type','?')}; \"{(m.get('title') or '')[:200]}\"; "
             f"{m.get('published_date') or 'date unknown'}; {loc}{'; ' + '; '.join(flags) if flags else ''})\n{p['text']}")
 
 
@@ -996,7 +1002,9 @@ def run_coding(case: dict, settings: dict, client, job_id: int | None, log, budg
                            basis="none", meta={**meta, "call_id": call_id})
                 continue
             by_name = {str(r.get("variable", "")).strip(): r for r in results if isinstance(r, dict)}
-            allowed = {i: pmap[i] for i in ids}
+            # D-053: each passage carries its source's title and type so a headline can be checked where allowed
+            allowed = {i: {**pmap[i], "source_title": (smeta.get(pmap[i]["source_id"]) or {}).get("title") or "",
+                           "source_type": (smeta.get(pmap[i]["source_id"]) or {}).get("source_type") or ""} for i in ids}
             all_valid = True
             for f in fs:
                 item = by_name.get(f["name"])

@@ -6,6 +6,16 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 
 
 
+## 2026-11-29 — Spacing-only quote fallback; headlines for media framing; header not quotable (branch `feature/headlines-and-spacing`, NOT merged, NOT deployed) — D-053
+- `app/validator.py`: `quote_in_passage` spacing fallback (≥ 15 characters); `HEADLINE_VARIABLES`, `headline_match`,
+  `_check(..., headline_ok)` for media framing only (sources typed `media`), citations marked `location: headline`.
+- `app/coding.py`: rule 2 (header not quotable unless a variable allows it), headline line in media framing's rules,
+  titles to 200 characters in passage headers, batch passages carry source title/type for the check;
+  `PROMPT_VERSION` `wfd-prompt-2026-11-29b`.
+- `app/export.py`: Evidence sheet "HEADLINE: " prefix. `web/app.js`, `web/i18n.js`: HEADLINE badge.
+- Tests: new `tests/test_headlines_spacing.py` (23). Re-pinned system-prompt hash and cache keys
+  (`test_ui_labels`, `test_export_labels`, `test_providers` — the last not run here) and prompt-version checks.
+
 ## 2026-11-29 — Wrong passage ids re-attached (review-only); rejected/corrected citations in Excel — D-052 (merged to `main` 2026-11-29 with owner approval; Render auto-deploy)
 - `app/validator.py`: `relocate_quote()`, `_check()` re-attaches a citation whose exact quote (≥ 30 characters) is in
   exactly one batch passage; `finish()` reports `corrected_citations` / `citation_id_corrected` and makes such values

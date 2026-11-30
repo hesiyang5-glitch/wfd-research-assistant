@@ -6,6 +6,11 @@ import re
 from datetime import date
 
 QUOTE_MIN, QUOTE_MAX = 8, 500
+SPACING_MIN_CHARS = 15  # D-053: the space-insensitive fallback needs at least this many non-space characters
+# D-053 (owner decision 2026-11-29): a news article's HEADLINE may be cited only for these variables, and only from a
+# source typed 'media'; it is recorded as location 'headline' and shown as HEADLINE in review and Excel.
+HEADLINE_VARIABLES = {"MEDIA_FRAMING_AND_PUBLIC_RESPONSE"}
+HEADLINE_SOURCE_TYPES = {"media"}
 
 
 def _norm_q(s: str) -> str:
@@ -25,7 +30,12 @@ def quote_in_passage(quote: str, text: str) -> bool:
         return True
     # tolerate an ellipsis joining two exact fragments from the same passage
     parts = [p.strip(" .\"'") for p in re.split(r"\s*(?:\.\.\.|…)\s*", q) if p.strip(" .\"'")]
-    return len(parts) > 1 and all(len(p) >= 6 and p in t for p in parts)
+    if len(parts) > 1 and all(len(p) >= 6 and p in t for p in parts):
+        return True
+    # D-053: spacing only. PDF table cells can split a word over two lines with no hyphen ("Communicatio ns Center");
+    # compare once more with all spaces removed. Every letter, digit and mark must still match in order.
+    q2, t2 = re.sub(r"\s+", "", q), re.sub(r"\s+", "", t)
+    return len(q2) >= SPACING_MIN_CHARS and q2 in t2
 
 
 def split_values(value: str) -> list[str]:
@@ -154,7 +164,14 @@ def relocate_quote(quote: str, passages: dict) -> str | None:
     return hits[0] if len(hits) == 1 else None
 
 
-def _check(items, passages: dict, who: str) -> tuple[list[dict], list[tuple[str, str]]]:
+def headline_match(quote: str, p: dict) -> bool:
+    """True when `quote` is (part of) the stored title of a news source the passage belongs to (D-053)."""
+    title = str(p.get("source_title") or "")
+    return (str(p.get("source_type") or "") in HEADLINE_SOURCE_TYPES and len(title) >= QUOTE_MIN
+            and quote_in_passage(quote, title))
+
+
+def _check(items, passages: dict, who: str, headline_ok: bool = False) -> tuple[list[dict], list[tuple[str, str]]]:
     """Check citations one by one. Returns (valid citations, [(reason_code, message)] for rejected ones).
 
     D-052: when the passage id is wrong (not supplied, or the quote is not in that passage) but the exact quote is
@@ -169,6 +186,12 @@ def _check(items, passages: dict, who: str) -> tuple[list[dict], list[tuple[str,
         elif not (QUOTE_MIN <= len(quote) <= QUOTE_MAX):
             bad.append(_bad("quote_invalid_length", f"{who}: quote for {pid} has invalid length ({len(quote)} chars)",
                             pid, quote))
+            continue
+        elif headline_ok and not quote_in_passage(quote, passages[pid]["text"]) and headline_match(quote, passages[pid]):
+            p = passages[pid]  # D-053: the article's headline, allowed for this variable only
+            good.append({"id": pid, "quote": quote, "stance": ev.get("stance", "supports"),
+                         "source_id": p["source_id"], "page": p.get("page"), "para": p.get("para"),
+                         "location": "headline"})
             continue
         elif not quote_in_passage(quote, passages[pid]["text"]):
             reason = ("quote_not_found", f"{who}: quote not found verbatim in {pid}")
@@ -273,9 +296,10 @@ def validate(field: dict, item: dict, passages: dict) -> dict:
             warnings.append(f"model wrote '{value}' — treated as blank (not a codebook code)")
         value = ""
     sup_raw = [e for e in ev_raw if e.get("stance", "supports") == "supports"]
-    top_good, top_bad = _check(sup_raw, passages, "value")
+    hl = str(field.get("name") or "") in HEADLINE_VARIABLES  # D-053
+    top_good, top_bad = _check(sup_raw, passages, "value", hl)
     counter, ctr_bad = _check([e for e in ev_raw if e.get("stance") in ("contradicts", "alternative")], passages,
-                              "counter-evidence")
+                              "counter-evidence", hl)
     warnings.extend(m for _, m in ctr_bad)
     base = {"warnings": warnings, "counter": counter, "selections": [], "rejected_citations": [], "missing_reason": ""}
 
@@ -410,7 +434,7 @@ def validate(field: dict, item: dict, passages: dict) -> dict:
                     sel["evidence_status"], raw_bad = read_code_evidence_status(o)
                     if raw_bad is not None:
                         sel["evidence_status_raw"] = raw_bad
-                    good, bad = _check(o.get("evidence") or [], passages, f"option {code}")
+                    good, bad = _check(o.get("evidence") or [], passages, f"option {code}", hl)
                     sr = _support_reason(good)
                     sel["evidence"] = [g for g in good if g["stance"] == "supports"]
                     if bad:
@@ -470,7 +494,7 @@ def validate(field: dict, item: dict, passages: dict) -> dict:
             reasons.append("invalid_code")
         o = next((o for o in opts_raw if str(o.get("code", "")).strip().upper() == p.upper()), None)
         if o is not None:
-            good, bad = _check(o.get("evidence") or [], passages, f"option {p}")
+            good, bad = _check(o.get("evidence") or [], passages, f"option {p}", hl)
             cite_errs += [m for _, m in bad]
             cite_reasons += [c for c, _ in bad]
             cite_bad += bad
