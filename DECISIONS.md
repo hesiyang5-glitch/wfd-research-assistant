@@ -728,7 +728,7 @@ pages).**
   case, same value rule as each case's Case_Row — reviewed only unless unreviewed is asked for, marked),
   Results_Long (case × variable with origin and review status).
 
-## D-058 · 2026-11-30 · System values in the review table are shown as shared by both providers — Proposed (branch `fix/system-value-cell`, not merged)
+## D-058 · 2026-11-30 · System values in the review table are shown as shared by both providers — Accepted (owner approval 2026-11-30; merged to main)
 - **Problem (owner screenshot):** derived and generated values were drawn in one cell across the Claude and GPT columns,
   but the label filled the Claude half and the value landed under "GPT suggestion", so it looked as if GPT had coded
   the variable and Claude had not.

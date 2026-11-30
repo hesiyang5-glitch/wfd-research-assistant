@@ -6,7 +6,7 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 
 
 
-## 2026-11-30 — Review table: system values shown as shared by both providers (branch `fix/system-value-cell`, NOT merged) — D-058
+## 2026-11-30 — Review table: system values shown as shared by both providers (merged to main 2026-11-30, owner approval) — D-058
 - `web/app.js`, `web/styles.css`: derived / generated values (e.g. SOURCE_COUNT_PRIMARY, SOURCE_TYPE_SUMMARY,
   SOURCE_URLS_OR_DOIS, RECORD_STATUS) still span the Claude and GPT columns, now centred, with the note "same for both ·
   calculated by the program, not by Claude or GPT" and the value on its own line (up to 90 characters). Display only:
