@@ -728,3 +728,15 @@ pages).**
   case, same value rule as each case's Case_Row — reviewed only unless unreviewed is asked for, marked),
   Results_Long (case × variable with origin and review status).
 
+## D-058 · 2026-11-30 · System values in the review table are shown as shared by both providers — Proposed (branch `fix/system-value-cell`, not merged)
+- **Problem (owner screenshot):** derived and generated values were drawn in one cell across the Claude and GPT columns,
+  but the label filled the Claude half and the value landed under "GPT suggestion", so it looked as if GPT had coded
+  the variable and Claude had not.
+- **Fact:** these variables are not coded by either model. The program calculates them from the case's included,
+  non-duplicate sources (counts, type summary, URL list) or generates them (dates, record status, extraction method).
+  Both providers therefore have the same value by construction.
+- **Decision:** display only — the cell is centred across both columns, says "same for both · calculated by the
+  program, not by Claude or GPT", and shows the value on its own line. Having Claude (or GPT) code these variables
+  instead was not chosen: the codebook classes them as derived/administrative, and model counts of sources would be
+  less reliable than counting them.
+

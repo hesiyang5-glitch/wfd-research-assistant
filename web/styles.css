@@ -210,6 +210,9 @@ td.actions { white-space: nowrap; width: 1%; }
 .cell-tag.st-limit_reached { color: var(--warn); background: var(--panel); border: 1px solid var(--warn); }
 .cell-tag.st-disputed { color: var(--dispute); background: var(--dispute-soft); }
 .cell-tag.st-system { color: var(--accent); background: var(--accent-soft); }
+td.sys-cell { text-align: center; }
+td.sys-cell .sys-both { margin-left: 6px; }
+td.sys-cell .sys-val { margin-top: 4px; word-break: break-all; }
 .cell-val.st-suggested .mono { font-weight: 650; color: var(--ink); }
 td.human-final { background: var(--final-bg); }
 .final-val { font-weight: 700; color: var(--ok); }
