@@ -136,7 +136,43 @@ def main():
     src = (ROOT / "app" / "export.py").read_text()
     check("22 Excel Evidence sheet prefixes such quotes with 'HEADLINE: '",
           '"HEADLINE: " if ev.get("location") == "headline"' in src)
-    check("23 no network access attempted", not NET, NET)
+
+    print("\n[D] Source inventory for the source-assessment variables")
+    inv_vars = coding.SOURCE_INVENTORY_VARIABLES
+    check("23 inventory variables: SOURCE_VALIDITY_ASSESSMENT and FAILURE_VERIFICATION_SOURCE",
+          inv_vars == {"SOURCE_VALIDITY_ASSESSMENT", "FAILURE_VERIFICATION_SOURCE"} and all(n in F for n in inv_vars))
+    sm = {10: {"source_type": "aar", "title": "Operational AAR", "published_date": "2025-03"},
+          11: {"source_type": "academic", "title": "Pet Loss in an Urban Firestorm", "near_duplicate_of": 12},
+          12: {"source_type": "academic", "title": "Tracking the effects", "relevance_status": "uncertain"},
+          13: {"source_type": "media", "title": HL}}
+    pm = {f"S{sid}-P1": {"id": f"S{sid}-P1", "source_id": sid, "text": f"Passage text {sid}.", "page": 1} for sid in sm}
+    inv = coding.source_inventory(pm, sm)
+    check("24 inventory lists every source with id, type and title, primary types first",
+          inv.splitlines()[1].startswith("S10 | aar") and "S13 | media" in inv and "Pet Loss in an Urban Firestorm" in inv, inv)
+    check("25 duplicate and relevance flags are shown; counts summarised",
+          "S11 | academic | date unknown | Pet Loss in an Urban Firestorm | NEAR-DUPLICATE/SYNDICATED COPY of S12" in inv
+          and "RELEVANCE UNCERTAIN" in inv and inv.startswith("4 sources: aar 1, academic 2, media 1; flagged as "
+                                                               "near-duplicate/syndicated copies: 1"), inv)
+    fs_inv = [F["SOURCE_VALIDITY_ASSESSMENT"], F["SYSTEM_LEVEL"]]
+    pr = coding.make_prompt({"name": "x", "location": "y", "date_text": "z"}, fs_inv, ["S10-P1"], pm, sm)
+    check("26 a batch containing a source-assessment variable gets the SOURCE INVENTORY section (not quotable)",
+          "## SOURCE INVENTORY" in pr and "not quotable evidence" in pr and "S13 | media" in pr)
+    pr2 = coding.make_prompt({"name": "x", "location": "y", "date_text": "z"}, [F["SYSTEM_LEVEL"]], ["S10-P1"], pm, sm)
+    check("27 other batches get no inventory (prompt unchanged for them apart from the version)", "SOURCE INVENTORY" not in pr2)
+    check("28 the variable's rules say how to use it (independence; context, not evidence)",
+          "NOT independent confirmations" in coding.field_spec_text(F["SOURCE_VALIDITY_ASSESSMENT"])
+          and "Source inventory:" in coding.field_spec_text(F["FAILURE_VERIFICATION_SOURCE"])
+          and "Source inventory:" not in coding.field_spec_text(F["SYSTEM_LEVEL"]))
+    big = {i: {"source_type": "media", "title": f"T{i}"} for i in range(1, 131)}
+    bpm = {f"S{i}-P1": {"source_id": i, "text": "x"} for i in big}
+    binv = coding.source_inventory(bpm, big)
+    check("29 long inventories are capped (120 listed, the rest counted)",
+          len([l for l in binv.splitlines() if l.startswith("S")]) == 120 and "10 more not listed" in binv)
+    cid2 = db.insert("cases", {"name": "Snap", "location": "x", "date_text": "2021", "details": ""})
+    s1 = coding.evidence_snapshot(cid2, pm, sm, "cb", {}, None)
+    s2 = coding.evidence_snapshot(cid2, pm, {**sm, 11: {**sm[11], "source_type": "media"}}, "cb", {}, None)
+    check("30 retyping a source gives a new evidence version (type is shown to the models)", s1 != s2)
+    check("31 no network access attempted", not NET, NET)
     print(f"\n{len(PASS)} passed, {len(FAIL)} failed")
     if FAIL:
         print("FAILED:", FAIL)

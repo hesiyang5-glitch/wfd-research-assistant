@@ -13,7 +13,10 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
   titles to 200 characters in passage headers, batch passages carry source title/type for the check;
   `PROMPT_VERSION` `wfd-prompt-2026-11-29b`.
 - `app/export.py`: Evidence sheet "HEADLINE: " prefix. `web/app.js`, `web/i18n.js`: HEADLINE badge.
-- Tests: new `tests/test_headlines_spacing.py` (23). Re-pinned system-prompt hash and cache keys
+- `app/coding.py`: `SOURCE_INVENTORY_VARIABLES`, `source_inventory()`; `make_prompt` adds the SOURCE INVENTORY section
+  to batches with those variables; their rules explain it; evidence fingerprint includes source type, title and
+  near-duplicate flag.
+- Tests: new `tests/test_headlines_spacing.py` (31, incl. the source inventory). Re-pinned system-prompt hash and cache keys
   (`test_ui_labels`, `test_export_labels`, `test_providers` — the last not run here) and prompt-version checks.
 
 ## 2026-11-29 — Wrong passage ids re-attached (review-only); rejected/corrected citations in Excel — D-052 (merged to `main` 2026-11-29 with owner approval; Render auto-deploy)

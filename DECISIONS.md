@@ -645,5 +645,14 @@ prints in the passage header but is not passage text — and which differs from 
   and may not be quoted unless a variable's rules say so; media framing's rules say headlines may be quoted (media
   sources only); the header shows titles up to 200 characters (was 90). `PROMPT_VERSION` → `wfd-prompt-2026-11-29b`:
   a new analysis version (earlier results stay visible as cross-version); cache keys change.
+- **Source inventory** (owner, 2026-11-29: "加", after comparing Marshall run 37/38: both models coded
+  SOURCE_VALIDITY_ASSESSMENT = 2, Claude INFERRED / GPT SUPPORTED; Claude cited the same "54 of 215" sentence from two
+  sources as two supports, GPT flagged them as not independent). For `SOURCE_INVENTORY_VARIABLES` =
+  {SOURCE_VALIDITY_ASSESSMENT, FAILURE_VERIFICATION_SOURCE}, the batch that contains them gets a SOURCE INVENTORY
+  section: every eligible source of the evidence version (id, type, date, title, near-duplicate/syndicated and
+  relevance flags; counts; at most 120 listed), identical for both providers. It is context, not quotable evidence:
+  codes still need cited passages. The variables' rules say near-duplicate copies and repeated sentences are not
+  independent confirmations. Source type, title and duplicate flag are now part of the evidence fingerprint (they are
+  shown to the models), so retyping a source gives a new evidence version.
 **Not done:** passage ids at both ends of each passage (proposed alongside; not approved).
 
