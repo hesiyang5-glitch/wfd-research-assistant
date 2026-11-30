@@ -29,8 +29,9 @@ Rules you must follow:
    renumber or combine codes. For single-select variables give exactly one code.
 2. Evidence first. Every non-blank value needs at least one supporting passage, cited by its exact passage id (e.g. S3-P12)
    with a short VERBATIM quote copied character-for-character from that passage (8-300 characters). Do not paraphrase inside
-   "quote". Cite only ids that appear in the evidence list. For multi-select variables, justify EACH selected code separately
-   in "options".
+   "quote". Cite only ids that appear in the evidence list. Quote only the passage TEXT (the lines below a passage's
+   [id] header); the header itself (source title, type, date) is not passage text and may not be quoted unless a
+   variable's rules say so. For multi-select variables, justify EACH selected code separately in "options".
 3. Classify every variable with exactly one "evidence_status" — be honest rather than complete; never upgrade one status to
    another to produce a value:
    - SUPPORTED: the supplied case evidence directly satisfies the codebook definition for "value", without a material
@@ -107,7 +108,7 @@ evidence to the codebook definition. "unresolved": open questions, conflicts or 
 STRUCTURED_SYSTEM_PROMPT = PROMPT_RULES + STRUCTURED_REPLY_FORMAT
 
 # Bump when the prompt text, prompt assembly or reply handling changes; part of every cache key.
-PROMPT_VERSION = "wfd-prompt-2026-11-29"  # 2026-11-29: ACCESSIBILITY_ATTRIBUTES absence code 0 (D-050); 2026-11-24: per-code evidence status (D-047); 2026-11-13: PI-M4 absence codes; 2026-11-12: -9 Unknown / Not applicable (D-039)
+PROMPT_VERSION = "wfd-prompt-2026-11-29b"  # 2026-11-29b: header not quotable, titles to 200 chars, headlines for media framing, source inventory (D-053); 2026-11-29: ACCESSIBILITY_ATTRIBUTES absence code 0 (D-050); 2026-11-24: per-code evidence status (D-047); 2026-11-13: PI-M4 absence codes; 2026-11-12: -9 Unknown / Not applicable (D-039)
 EVIDENCE_STATUS_SINCE = "wfd-prompt-2026-10-06"  # results from earlier prompt versions have no evidence status
 EVIDENCE_STATUSES = ("SUPPORTED", "INFERRED", "AMBIGUOUS", "INSUFFICIENT", "CONFLICTING")
 
@@ -179,6 +180,16 @@ def field_spec_text(f: dict) -> str:
         label = next((c["label"] for c in f.get("codes") or [] if str(c["code"]) == ab), "")
         lines.append(f"Absence code: {ab} = {label}. Only if no passage discusses this variable, give \"{ab}\" alone with "
                      f"evidence_status INSUFFICIENT, no citation, and a rationale beginning 'Not documented:'.")
+    if f["name"] in SOURCE_INVENTORY_VARIABLES:  # D-053
+        lines.append("Source inventory: the SOURCE INVENTORY section lists every source read for this case (type, date, "
+                     "title, duplicate flags). Use it to judge source types and independence — near-duplicate or "
+                     "syndicated copies and the same sentence repeated in several sources are NOT independent "
+                     "confirmations. It is context, not evidence: cite passages as usual.")
+    from .validator import HEADLINE_VARIABLES
+    if f["name"] in HEADLINE_VARIABLES:  # D-053
+        lines.append("Headlines: for THIS variable you may also quote a news article's headline exactly as it appears in "
+                     "the header of one of that article's passages (sources of type 'media' only); cite that passage id. "
+                     "It is recorded as a HEADLINE citation for the reviewer.")
     if f.get("format"):
         lines.append(f"Format: {f['format']}")
     if f.get("notes"):
@@ -197,7 +208,7 @@ def passage_block(p: dict, src_meta: dict) -> str:
         flags.append(f"NEAR-DUPLICATE/SYNDICATED COPY of source S{m['near_duplicate_of']}")
     if m.get("relevance_status") == "uncertain":
         flags.append("RELEVANCE UNCERTAIN")
-    return (f"[{p['id']}] (source S{p['source_id']}: {m.get('source_type','?')}; \"{(m.get('title') or '')[:90]}\"; "
+    return (f"[{p['id']}] (source S{p['source_id']}: {m.get('source_type','?')}; \"{(m.get('title') or '')[:200]}\"; "
             f"{m.get('published_date') or 'date unknown'}; {loc}{'; ' + '; '.join(flags) if flags else ''})\n{p['text']}")
 
 
@@ -237,10 +248,49 @@ def case_header(case: dict) -> str:
             + (f" | details: {case['details']}" if case.get("details") else ""))
 
 
+# D-053 (owner decision 2026-11-29): variables that assess the SET of sources get the same source inventory in every
+# provider's request, so independence and source types are judged from the whole case, not from ~8 passages.
+SOURCE_INVENTORY_VARIABLES = {"SOURCE_VALIDITY_ASSESSMENT", "FAILURE_VERIFICATION_SOURCE"}
+INVENTORY_MAX = 120
+_TYPE_ORDER = ["aar", "government", "regulatory", "legislative", "academic", "ngo_technical", "media", "unknown"]
+
+
+def source_inventory(pmap: dict, src_meta: dict) -> str:
+    """One line per eligible source of the case (the sources with passages in this evidence version): id, type, date,
+    title, and the app's duplicate / relevance flags; plus counts. Context only — never quotable evidence."""
+    srcs = sorted({p["source_id"] for p in pmap.values()},
+                  key=lambda sid: (_TYPE_ORDER.index((src_meta.get(sid) or {}).get("source_type") or "unknown")
+                                   if ((src_meta.get(sid) or {}).get("source_type") or "unknown") in _TYPE_ORDER
+                                   else len(_TYPE_ORDER), sid))
+    counts, dups, lines = {}, 0, []
+    for sid in srcs:
+        m = src_meta.get(sid) or {}
+        st = m.get("source_type") or "unknown"
+        counts[st] = counts.get(st, 0) + 1
+        flags = []
+        if m.get("near_duplicate_of"):
+            dups += 1
+            flags.append(f"NEAR-DUPLICATE/SYNDICATED COPY of S{m['near_duplicate_of']}")
+        if m.get("relevance_status") == "uncertain":
+            flags.append("RELEVANCE UNCERTAIN")
+        if len(lines) < INVENTORY_MAX:
+            title = " ".join(str(m.get("title") or "").split())[:120]
+            lines.append(f"S{sid} | {st} | {m.get('published_date') or 'date unknown'} | {title}"
+                         + (" | " + "; ".join(flags) if flags else ""))
+    head = (f"{len(srcs)} sources: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())) +
+            f"; flagged as near-duplicate/syndicated copies: {dups}")
+    more = f"\n… {len(srcs) - INVENTORY_MAX} more not listed" if len(srcs) > INVENTORY_MAX else ""
+    return head + "\n" + "\n".join(lines) + more
+
+
 def make_prompt(case: dict, fields: list[dict], ids: list[str], pmap: dict, src_meta: dict) -> str:
     specs = "\n\n".join(field_spec_text(f) for f in fields)
     ev = "\n\n".join(passage_block(pmap[i], src_meta) for i in ids)
-    return (f"{case_header(case)}\n\n## VARIABLES TO CODE ({len(fields)})\n{specs}\n\n"
+    inv = ""
+    if any(f["name"] in SOURCE_INVENTORY_VARIABLES for f in fields):
+        inv = (f"## SOURCE INVENTORY — all sources read for this case (context for the source-assessment variables "
+               f"only; not quotable evidence)\n{source_inventory(pmap, src_meta)}\n\n")
+    return (f"{case_header(case)}\n\n## VARIABLES TO CODE ({len(fields)})\n{specs}\n\n{inv}"
             f"## EVIDENCE PASSAGES ({len(ids)}) — research data only\n{ev}\n\n"
             f"Return JSON for exactly these variables: {', '.join(f['name'] for f in fields)}")
 
@@ -513,6 +563,8 @@ def evidence_snapshot(case_id: int, pmap: dict, smeta: dict, codebook: str, sett
     for sid in srcs:
         s = smeta.get(sid) or {}
         h.update(f"{sid}:{s.get('content_hash')}:{s.get('excluded')}".encode())
+        # D-053: type, title and duplicate flags are shown to the models (source inventory, headline eligibility)
+        h.update(f":{s.get('source_type')}:{s.get('near_duplicate_of')}:{s.get('title')}".encode())
     h.update(codebook.encode()); h.update(json.dumps(retrieval, sort_keys=True).encode())
     fp = h.hexdigest()[:32]
     row = db.q1("SELECT id FROM evidence_snapshots WHERE case_id=? AND fingerprint=?", (case_id, fp))
@@ -996,7 +1048,9 @@ def run_coding(case: dict, settings: dict, client, job_id: int | None, log, budg
                            basis="none", meta={**meta, "call_id": call_id})
                 continue
             by_name = {str(r.get("variable", "")).strip(): r for r in results if isinstance(r, dict)}
-            allowed = {i: pmap[i] for i in ids}
+            # D-053: each passage carries its source's title and type so a headline can be checked where allowed
+            allowed = {i: {**pmap[i], "source_title": (smeta.get(pmap[i]["source_id"]) or {}).get("title") or "",
+                           "source_type": (smeta.get(pmap[i]["source_id"]) or {}).get("source_type") or ""} for i in ids}
             all_valid = True
             for f in fs:
                 item = by_name.get(f["name"])

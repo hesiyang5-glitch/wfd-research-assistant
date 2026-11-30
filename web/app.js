@@ -843,7 +843,7 @@ function evHtml(ev) {
   return `<div class="ev ${esc(ev.stance || "supports")}"><div class="row"><span class="mono small">${esc(ev.id)}</span>
     <span class="badge">${esc(ev.stance || "")}</span><span class="loc">S${ev.source_id} · ${esc(src.source_type || "")} · ${loc}</span><span class="spacer"></span>
     <button class="small" data-open="${ev.source_id}" data-pid="${esc(ev.id)}">${t("view")}</button></div>
-    <div><q>${esc(ev.quote)}</q></div><div class="loc">${esc((src.title || "").slice(0, 100))} ${src.excluded ? `<span class="badge bad">${t("excluded")}</span>` : ""}</div></div>`;
+    <div>${ev.location === "headline" ? `<span class="badge warn">${t("headline")}</span> ` : ""}<q>${esc(ev.quote)}</q></div><div class="loc">${esc((src.title || "").slice(0, 100))} ${src.excluded ? `<span class="badge bad">${t("excluded")}</span>` : ""}</div></div>`;
 }
 function drawDetail(c) {
   const r = WB.data.rows.find((x) => x.name === WB.sel); if (!r) return;

@@ -45,10 +45,10 @@ socket.socket.connect = _guard
 PIN_SCHEMA = "b07a226b09013245"  # D-045 (2026-11-13): + sources.language, sources.job_id (additive). Was 5f231bf5a2af2aad
 # Re-pinned 2026-11-24 (D-047 per-code evidence status: prompt + OpenAI schema v3), 2026-11-13 and 2026-11-12: the prompt changed DELIBERATELY for D-039 owner decisions (wfd-prompt-2026-11-13); a label-only
 # change must still leave these values identical.
-# Re-pinned 2026-11-29 (PROMPT_VERSION wfd-prompt-2026-11-29, D-050; only the version differs)
-PIN_CACHE = {"anthropic": "llm3:992388a2f0f293b73cde46de76f39a249eb0862d0ac51e6cc60ac8fa0ca5ec9c",
-             "openai": "llm3:038db96d0d1008458bd3805f04c7e837035a0b45d17c7b33756067720e27c8ff"}
-PIN_PROMPT = "6d43c4283532b418"  # re-pinned 2026-11-24: D-047 per-code evidence status (was 744365c359877c0d)
+# Re-pinned 2026-11-29 (D-053: prompt version 2026-11-29b + rule-2 text; before: llm3:992388a2… / llm3:038db96d…)
+PIN_CACHE = {"anthropic": "llm3:0d65c8d222c920467f12f1b9e69396efb8642745588164775d26a65afaa4fd1c",
+             "openai": "llm3:c20a6bcbee9f3e103c241ce3b08588efed03dda56500363e6885d9bc6dc9eac1"}
+PIN_PROMPT = "e9d2dbdd5f549a31"  # re-pinned 2026-11-29: D-053 (header not quotable; was 6d43c4283532b418); re-pinned 2026-11-24: D-047 per-code evidence status (was 744365c359877c0d)
 NEUTRAL = "Neither provider is labeled as primary or secondary."
 
 
