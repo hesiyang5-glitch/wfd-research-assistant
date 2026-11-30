@@ -740,7 +740,7 @@ pages).**
   instead was not chosen: the codebook classes them as derived/administrative, and model counts of sources would be
   less reliable than counting them.
 
-## D-059 · 2026-11-30 · Batch entry recognises columns by content — Proposed (branch `fix/batch-columns`, not merged)
+## D-059 · 2026-11-30 · Batch entry recognises columns by content — Accepted (owner approval 2026-11-30; merged to main)
 - **Problem (owner's first real batch):** the pasted rows had no header and four columns, Incident | State | County |
   Date. D-057 read headerless columns strictly in the order name, location, date, aliases, so the County became the
   date and the real date became an alias. With no year in the date, Identify found several years and stopped to ask

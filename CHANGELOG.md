@@ -6,7 +6,7 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 
 
 
-## 2026-11-30 — Batch entry reads columns by content (branch `fix/batch-columns`, NOT merged) — D-059
+## 2026-11-30 — Batch entry reads columns by content (merged to main 2026-11-30, owner approval) — D-059
 - `app/batches.py`: without a header row, the date column is the first column whose cells look like dates; text
   columns between the incident and the date are place parts joined into one location (2-letter codes last, e.g.
   "Kerr County, TX"); link columns become links; other text after the date becomes aliases, then details. With no
