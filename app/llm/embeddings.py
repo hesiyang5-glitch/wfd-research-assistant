@@ -33,6 +33,23 @@ class EmbeddingError(RuntimeError):
     pass
 
 
+import threading
+
+_CTX = threading.local()  # which job and stage the current thread is working on (D-054, shown on the Progress page)
+
+
+def set_context(job_id: int | None, stage: str | None) -> None:
+    _CTX.job_id, _CTX.stage = job_id, stage
+
+
+def current_context() -> tuple[int | None, str]:
+    return getattr(_CTX, "job_id", None), getattr(_CTX, "stage", None) or ""
+
+
+STAGE_PHASE = {"gaps": "search", "followup": "search", "search": "search", "fetch": "search", "identify": "search",
+               "coding": "coding", "review": "coding"}
+
+
 def model_name() -> str:
     return env("EMBEDDING_MODEL")
 
@@ -66,9 +83,12 @@ def case_embedding_spent(case_id: int | None) -> float:
 
 
 def _record(case_id, model, tokens, cost, estimated, note, request_id=None):
-    db.insert("usage", {"case_id": case_id, "job_id": None, "kind": "embedding", "provider": "openai_embeddings",
+    job_id, stage = current_context()
+    phase = STAGE_PHASE.get(stage, stage or "other")
+    db.insert("usage", {"case_id": case_id, "job_id": job_id, "kind": "embedding", "provider": "openai_embeddings",
                         "model": model, "input_tokens": tokens, "output_tokens": 0, "units": 1, "cost_usd": cost,
-                        "estimated": 1 if estimated else 0, "at": time.time(), "request_id": request_id, "note": note})
+                        "estimated": 1 if estimated else 0, "at": time.time(), "request_id": request_id,
+                        "note": f"{note} · phase {phase}" + (f" (stage {stage})" if stage else "")})
 
 
 def embed_texts(texts: list[str], cache_ids: list[str] | None = None, case_id: int | None = None,

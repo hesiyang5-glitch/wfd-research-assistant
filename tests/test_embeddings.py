@@ -227,7 +227,49 @@ def main():
     b2 = coding.build_batches(cid, f, DEFAULT_SETTINGS)[3]
     check("20 retrieval is one shared step: identical passages per variable every time (both providers read the same)",
           b1 == b2)
-    check("21 no network access outside the local stand-in", not NET, NET)
+
+    print("\n[6] Progress page: which run and stage embeddings belong to (D-054)")
+    from app import research
+    cj = new_case(["Stage passage one about wireless emergency alerts in Kerr County.",
+                   "Stage passage two about outdoor sirens along the Guadalupe River."])
+    jid = db.insert("jobs", {"case_id": cj, "kind": "research", "status": "running", "stage": "", "params_json": "{}",
+                             "state_json": json.dumps({"done": []}), "created_at": 0, "updated_at": 0})
+    ctx = research.Ctx(db.q1("SELECT * FROM jobs WHERE id=?", (jid,)))
+    ctx.stage("gaps", 0.55, "gap check")
+    check("22 entering a stage tells the embeddings module which job and stage are running",
+          emb.current_context() == (jid, "gaps"))
+    retrieval.INDEX_CACHE.clear() if hasattr(retrieval, "INDEX_CACHE") else None
+    ix = retrieval.CorpusIndex(retrieval.load_case_passages(cj), case_id=cj)
+    ctx.stage("coding", 0.85, "coding")
+    ix.search("which sirens sounded along the river", k=1)
+    rows = db.q("SELECT job_id, note FROM usage WHERE case_id=? AND kind='embedding' ORDER BY id", (cj,))
+    check("23 each embedding cost row records its job and phase (passages in the search phase, query in coding)",
+          len(rows) == 2 and all(r["job_id"] == jid for r in rows) and "phase search (stage gaps)" in rows[0]["note"]
+          and "phase coding (stage coding)" in rows[1]["note"], rows)
+    summ = server.retrieval_summary(cj, jid)
+    check("24 Progress summary: method, this run split by phase, case total",
+          summ["configured_model"] == "text-embedding-3-small" and summ["this_run"]["search"]["requests"] == 1
+          and summ["this_run"]["coding"]["requests"] == 1 and summ["case_total"]["requests"] == 2
+          and summ["case_total"]["usd"] > 0, summ)
+    other = server.retrieval_summary(cj, jid + 999)
+    check("25 another run of the same case does not claim these costs (case total still counts them)",
+          other["this_run"]["search"]["requests"] == 0 and other["case_total"]["requests"] == 2)
+    snap = coding.evidence_snapshot(cj, {p["id"]: p for p in retrieval.load_case_passages(cj)}, coding.source_meta(cj),
+                                    "cb", DEFAULT_SETTINGS, ix)
+    check("26 the method actually used is read from the case's latest evidence version",
+          server.retrieval_summary(cj, jid)["method_last_index"] == "embeddings (text-embedding-3-small)", snap)
+    js = (ROOT / "web" / "app.js").read_text()
+    check("27 Progress page shows 'Retrieval method' and embeddings for this run and the case, bilingual",
+          "function retrievalRows" in js and "Retrieval method" in js and "检索方式" in js
+          and "Embeddings (this run)" in js and "向量检索（本案例合计）" in js and "${retrievalRows(j.retrieval)}" in js)
+    os.environ.pop("EMBEDDING_MODEL")
+    cl = new_case(["LSA passage one.", "LSA passage two."])
+    s_lsa = server.retrieval_summary(cl, 0)
+    check("28 embeddings not configured: no model, nothing counted (page shows BM25 + LSA)",
+          s_lsa["configured_model"] is None and s_lsa["case_total"]["requests"] == 0)
+    os.environ["EMBEDDING_MODEL"] = "text-embedding-3-small"
+    emb.set_context(None, None)
+    check("29 no network access outside the local stand-in", not NET, NET)
     srv.shutdown()
     print(f"\n{len(PASS)} passed, {len(FAIL)} failed")
     if FAIL:

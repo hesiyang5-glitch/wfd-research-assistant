@@ -161,6 +161,8 @@ class Ctx:
 
     def stage(self, name: str, progress: float, msg: str = ""):
         self.state["stage"] = name
+        from .llm.embeddings import set_context  # D-054: embedding costs record the job and stage they belong to
+        set_context(self.id, name)
         self.save(stage=name, progress=progress, message=msg)
 
     def check_cancel(self):
@@ -746,6 +748,8 @@ def coverage_report(ctx: Ctx) -> dict:
 
 def run_research(job: dict):
     ctx = Ctx(job)
+    from .llm.embeddings import set_context
+    set_context(ctx.id, ctx.state.get("stage"))  # D-054: also when a paused job resumes mid-stage
     ctx.save(status="running", error=None)
     done = ctx.state["done"]
     try:
