@@ -6,7 +6,7 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 
 
 
-## 2026-11-29 — Spacing-only quote fallback; headlines for media framing; header not quotable (branch `feature/headlines-and-spacing`, NOT merged, NOT deployed) — D-053
+## 2026-11-29 — Spacing-only quote fallback; headlines for media framing; header not quotable — D-053 (merged to `main` 2026-11-29 with owner approval; Render auto-deploy; new analysis version)
 - `app/validator.py`: `quote_in_passage` spacing fallback (≥ 15 characters); `HEADLINE_VARIABLES`, `headline_match`,
   `_check(..., headline_ok)` for media framing only (sources typed `media`), citations marked `location: headline`.
 - `app/coding.py`: rule 2 (header not quotable unless a variable allows it), headline line in media framing's rules,

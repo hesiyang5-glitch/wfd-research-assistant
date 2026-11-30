@@ -627,7 +627,7 @@ analysis version.
 **Unchanged:** prompts, `PROMPT_VERSION`, analysis version, cache keys, request formats. Stored results are not
 re-validated.
 
-## D-053 · 2026-11-29 · Spacing-only quote fallback; news headlines citable for media framing only; header not quotable — Proposed (branch `feature/headlines-and-spacing`, not merged)
+## D-053 · 2026-11-29 · Spacing-only quote fallback; news headlines citable for media framing only; header not quotable — Accepted, merged to `main` 2026-11-29 (owner approval)
 **Context (owner check 2026-11-29, Marshall Fire runs 37/38; D-052).** GPT quoted "Boulder County Communications
 Center" where the AAR table cell reads "Communicatio ns Center" (word split over two lines in a narrow PDF column).
 Claude quoted the Colorado Sun headline "Marshall fire evacuation alerts only reached 1 in 5 people", which the app
