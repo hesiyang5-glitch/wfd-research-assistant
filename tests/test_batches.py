@@ -127,6 +127,24 @@ def main():
     da = batches.parse_rows("Texas Blue Alert\tTX\t-\t-\t10/4/2024\nTsunami warning\t-\t-\t-\t2/6/2018\n")
     check("10j placeholder dashes are not kept as places", da["rows"][0]["location"] == "TX" and da["rows"][1]["location"] == "",
           [x["location"] for x in da["rows"]])
+    # D-061: the owner's standing layout Incident | State | County | City | Date
+    of = batches.parse_rows("Marshall Fire\tCO\tBoulder County\tSuperior, Louisville\t12/30/2021\n"
+                            "Mississippi Freeze\tMS\tMulti-County\tMulti-City\t1/23/2026\n"
+                            "Snowmageddon\tCA\tSan Bernardino County\tBig Bear Lake; Crestline; Wrightwood\t2/23/2023\n"
+                            "ShakeAlert False Alert\tNV\tCarson City\tCarson City\t12/4/2025\n"
+                            "2021 Texas Amber Alert (Chucky)\tTX\t-\t-\t1/29/2021\n")
+    ofr = of["rows"]
+    check("10k owner layout: places most specific first, state code last",
+          ofr[0]["location"] == "Superior, Louisville, Boulder County, CO" and ofr[0]["date_text"] == "12/30/2021", ofr[0])
+    check("10l extent words (Multi-County / Multi-City) leave the location and are kept as background details",
+          ofr[1]["location"] == "MS" and "Extent: Multi-County" in ofr[1]["details"] and "Multi-City" in ofr[1]["details"], ofr[1])
+    check("10m a list of 3+ places leaves the location and is kept as background details",
+          ofr[2]["location"] == "San Bernardino County, CA" and ofr[2]["details"].startswith("Places: Big Bear Lake"), ofr[2])
+    check("10n a repeated place is written once; dashes dropped",
+          ofr[3]["location"] == "Carson City, NV" and ofr[4]["location"] == "TX" and ofr[4]["details"] == "", ofr[3:5])
+    one = batches.parse_rows("Incident,Location,Date\nTexas floods,\"Kerr County, Texas, USA\",2025\n")
+    check("10o a single Location column is kept exactly as written", one["rows"][0]["location"] == "Kerr County, Texas, USA",
+          one["rows"][0])
     check("10i ordinary CSV and tab pastes get no lost-tab notice", not own["notices"] and not r2["notices"])
     big = batches.parse_rows("\n".join(f"Case {i},Place,2020" for i in range(101)))
     check("10 more than 100 rows is reported", big["issues"] and "at most 100" in big["issues"][0])

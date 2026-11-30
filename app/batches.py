@@ -97,12 +97,45 @@ def _infer_columns(table: list[list[str]]) -> dict:
     return m
 
 
-def _join_location(parts: list[str]) -> str:
-    """Place parts in sheet order, with bare 2-letter state/country codes moved last: TX + Kerr County → 'Kerr County, TX'."""
-    # a lone dash / n/a is a "nothing here" placeholder, not a place (D-060)
-    parts = [p for p in parts if p and not re.fullmatch(r"[-–—?]+|n/?a|none", p.strip(), re.I)]
-    short = [p for p in parts if re.fullmatch(r"[A-Z]{2}", p)]
-    return ", ".join([p for p in parts if p not in short] + short)
+_PLACEHOLDER_RX = re.compile(r"[-–—?]+|n/?a|none|unknown", re.I)
+# D-061: words that describe the extent of an incident rather than name a place
+_SCOPE_RX = re.compile(r"(multi|multiple|several|various)[\s-]*(county|counties|city|cities|state|states|town|towns|area|areas)"
+                       r"|statewide|state-wide|nationwide|countywide|county-wide|citywide|regional", re.I)
+MAX_PLACES_PER_CELL = 2
+
+
+def _place_cell(v: str) -> tuple[str, str]:
+    """One place cell of the owner's State | County | City layout → (place to keep, background note). Placeholders are
+    dropped, extent words ("Multi-County", "Statewide") and lists of 3+ places go to the note, because words that sources
+    rarely contain lower the location part of the relevance score and lengthen every search query (D-061)."""
+    v = (v or "").strip()
+    if not v or _PLACEHOLDER_RX.fullmatch(v):
+        return "", ""
+    if _SCOPE_RX.fullmatch(v):
+        return "", f"Extent: {v}"
+    places = [p.strip() for p in re.split(r"[;/&]|,(?!\s*(?:[A-Z]{2}|USA|U\.S\.)\s*$)", v) if p.strip(" ,&")]
+    if len(places) > MAX_PLACES_PER_CELL:
+        return "", f"Places: {v}"
+    return v, ""
+
+
+def _join_location(parts: list[str]) -> tuple[str, list[str]]:
+    """Place cells → (location, background notes). One place column (e.g. "Kerr County, Texas") is kept as written.
+    Several place columns (State | County | City, D-061) are cleaned cell by cell and joined most specific first, with
+    repeats removed and bare 2-letter codes last: TX | Kerr County | Kerrville → 'Kerrville, Kerr County, TX'."""
+    parts = [p for p in parts if p is not None]
+    if len([p for p in parts if p.strip()]) <= 1:
+        p = next((p.strip() for p in parts if p.strip()), "")
+        return ("" if _PLACEHOLDER_RX.fullmatch(p) else p), []
+    keep, notes = [], []
+    for v in reversed(parts):
+        place, note = _place_cell(v)
+        if note:
+            notes.append(note)
+        if place and place.lower() not in [k.lower() for k in keep]:
+            keep.append(place)
+    short = [p for p in keep if re.fullmatch(r"[A-Z]{2}", p)]
+    return ", ".join([p for p in keep if p not in short] + short), list(reversed(notes))
 
 
 def _table_from_text(text: str) -> list[list[str]]:
@@ -185,7 +218,9 @@ def parse_rows(text: str | None = None, filename: str | None = None, data_b64: s
                     loc_parts.append(v)
                 else:
                     r[f] = v
-        r["location"] = _join_location(loc_parts)
+        r["location"], notes = _join_location(loc_parts)
+        if notes:  # kept as background for the coding model; not used in search (D-061)
+            r["details"] = "; ".join([x for x in [r["details"]] + notes if x])
         if not any(r.values()):
             continue
         r["line"] = n

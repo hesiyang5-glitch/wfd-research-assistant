@@ -348,7 +348,7 @@ async function renderHome() {
       <div id="batchFields" hidden>
         <label for="b_name">${L("批次名称", "Batch name")}</label><input id="b_name" placeholder="${esc(L("例如：2026 春季 50 个洪水案例", "e.g. Spring 2026 flood cases"))}">
         <label for="b_text">${L("从 Excel 粘贴（每行一个案例）", "Paste from Excel (one case per row)")}</label>
-        <textarea id="b_text" rows="7" placeholder="${esc(L("事件名称\t地点\t日期\t别名\t详细信息\t链接\nMarshall Fire\tBoulder County, Colorado\t2021-12-30", "Incident\tLocation\tDate\tAliases\tDetails\tLinks\nMarshall Fire\tBoulder County, Colorado\t2021-12-30"))}"></textarea>
+        <textarea id="b_text" rows="7" placeholder="${esc(L("推荐格式（可不带标题行）：事件\t州\t县\t城市\t日期\nMarshall Fire\tCO\tBoulder County\tSuperior, Louisville\t12/30/2021", "Recommended (header row optional): Incident\tState\tCounty\tCity\tDate\nMarshall Fire\tCO\tBoulder County\tSuperior, Louisville\t12/30/2021"))}"></textarea>
         <p class="small muted" style="margin:4px 0">${L("第一行可以是列名（Incident / Location / Date / Aliases / Details / Links，或中文/常见写法）；没有列名时按“名称、地点、日期、别名、详细信息、链接”的顺序读取。最多 100 行。", "The first row may name the columns (Incident / Location / Date / Aliases / Details / Links, or common variants); without names, columns are read as name, location, date, aliases, details, links. Up to 100 rows.")}</p>
         <div class="row" style="gap:8px;align-items:center"><label class="small" style="margin:0">${L("或上传文件", "Or upload a file")}</label><input id="b_file" type="file" accept=".xlsx,.xlsm,.csv,.tsv,.txt" style="width:auto">
           <button id="b_previewBtn" class="small">${L("预览", "Preview")}</button></div>

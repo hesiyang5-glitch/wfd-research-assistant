@@ -6,6 +6,15 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 
 
 
+## 2026-11-30 — Batch entry understands the owner's Incident | State | County | City | Date layout (branch `feature/batch-owner-format`, NOT merged) — D-061
+- `app/batches.py`: when the place is spread over several columns, each cell is cleaned: placeholders ("-", "n/a",
+  "unknown") dropped; extent words ("Multi-County", "Multi-City", "Statewide", …) and lists of 3+ places moved to
+  the case's details ("Extent: …", "Places: …"; background for the coding model, not used in search); repeats
+  written once; joined most specific first with the state code last ("Kerrville, Kerr County, TX"). A single
+  Location column is kept exactly as written.
+- `web/app.js`: the paste box shows this layout as the recommended format.
+- `tests/test_batches.py`: 10k–10o.
+
 ## 2026-11-30 — Batch entry: pastes whose tabs were lost (merged to main 2026-11-30, owner approval) — D-060
 - `app/batches.py`: pasted text with no tabs and no commas is split on runs of 2+ spaces; if each line is still one
   column, a date at the end of the line becomes the date and a (non-blocking) notice explains that the tabs were

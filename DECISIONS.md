@@ -759,3 +759,14 @@ pages).**
   straight from Excel / Google Sheets or uploading the file gives correct columns. Not blocking; nothing else changes.
 - Placeholder place cells ("-", "n/a", "none") are dropped from the location: they carry no place and would
   only add noise to search queries. Words such as "Multi-County" or "Statewide" are kept (they carry information).
+
+## D-061 · 2026-11-30 · Batch entry: the owner's standing layout — Proposed (branch `feature/batch-owner-format`, not merged)
+- **Owner request:** future batches will use Incident | State | County | City | Date (with or without a header row);
+  read it well without manual clean-up.
+- **Decision:** place cells are cleaned one by one when the place spans several columns. Placeholders are dropped.
+  Extent words and lists of 3+ places do not go into the location (sources rarely contain them, so they lowered the
+  30 % location part of the relevance score and lengthened every query); they are kept in the case's details as
+  "Extent: …" / "Places: …", which the coding prompt shows as background and search does not use. Places are joined
+  most specific first, state code last, repeats once. One Location column is never rewritten. Incident names and
+  dates are not changed (spelling is the researcher's).
+
