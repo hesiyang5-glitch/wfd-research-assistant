@@ -740,3 +740,14 @@ pages).**
   instead was not chosen: the codebook classes them as derived/administrative, and model counts of sources would be
   less reliable than counting them.
 
+## D-059 · 2026-11-30 · Batch entry recognises columns by content — Proposed (branch `fix/batch-columns`, not merged)
+- **Problem (owner's first real batch):** the pasted rows had no header and four columns, Incident | State | County |
+  Date. D-057 read headerless columns strictly in the order name, location, date, aliases, so the County became the
+  date and the real date became an alias. With no year in the date, Identify found several years and stopped to ask
+  which incident was meant.
+- **Decision:** headerless columns are recognised by what they contain (date-like, link-like, text), place parts
+  before the date are joined into the location, and the preview names each column's field so a misread is visible
+  before any case is created. A row whose date has no year is warned about. Nothing about searching, coding or
+  budgets changes; the order rule remains the fallback when no column looks like dates.
+- Cases already created from a misread paste keep their stored fields (no automatic rewrite of existing cases).
+

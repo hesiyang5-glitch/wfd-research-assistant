@@ -465,10 +465,10 @@ async function renderHome() {
     const box = $("#b_previewBox");
     if (!parsed) { box.innerHTML = ""; return; }
     const bad = parsed.rows.filter((r) => r.problems.length), warn = parsed.rows.filter((r) => r.warning);
-    box.innerHTML = `<div class="small"><b>${parsed.n_ok}</b> ${L("个案例可以创建", "cases ready")}${bad.length ? ` · <span class="badge bad">${bad.length} ${L("行有问题，将跳过", "rows with problems will be skipped")}</span>` : ""}${warn.length ? ` · <span class="badge warn">${warn.length} ${L("个与已有案例重名", "match existing cases")}</span>` : ""} · ${parsed.header_detected ? L("已识别列名", "column names recognised") : L("未识别列名：按默认顺序读取", "no column names: default order used")}</div>
+    box.innerHTML = `<div class="small"><b>${parsed.n_ok}</b> ${L("个案例可以创建", "cases ready")}${bad.length ? ` · <span class="badge bad">${bad.length} ${L("行有问题，将跳过", "rows with problems will be skipped")}</span>` : ""}${warn.length ? ` · <span class="badge warn">${warn.length} ${L("行有提醒（见“检查”列）", "rows with warnings (see Check)")}</span>` : ""} · ${parsed.header_detected ? L("已识别列名", "column names recognised") : L("没有列名：按内容识别各列", "no column names: columns recognised by content")} — ${esc(colSummary(parsed))}</div>
       ${(parsed.issues || []).map((x) => `<div class="callout bad small">${esc(x)}</div>`).join("")}
-      <div style="max-height:260px;overflow:auto;margin-top:6px"><table class="small"><thead><tr><th>${L("行", "Line")}</th><th>${t("f_name")}</th><th>${t("f_location")}</th><th>${t("f_date")}</th><th>${L("检查", "Check")}</th></tr></thead><tbody>
-      ${parsed.rows.map((r) => `<tr><td>${r.line}</td><td>${esc(r.name)}</td><td>${esc(r.location)}</td><td>${esc(r.date_text)}</td><td>${r.problems.length ? `<span class="badge bad">${esc(r.problems.join("; "))}</span>` : r.warning ? `<span class="badge warn">${esc(r.warning)}</span>` : "✓"}</td></tr>`).join("")}
+      <div style="max-height:260px;overflow:auto;margin-top:6px"><table class="small"><thead><tr><th>${L("行", "Line")}</th><th>${t("f_name")}</th><th>${t("f_location")}</th><th>${t("f_date")}</th><th>${L("别名 / 说明", "Aliases / details")}</th><th>${L("检查", "Check")}</th></tr></thead><tbody>
+      ${parsed.rows.map((r) => `<tr><td>${r.line}</td><td>${esc(r.name)}</td><td>${esc(r.location)}</td><td>${esc(r.date_text)}</td><td>${esc([r.aliases, (r.details || "").slice(0, 60)].filter(Boolean).join(" · "))}</td><td>${r.problems.length ? `<span class="badge bad">${esc(r.problems.join("; "))}</span>` : r.warning ? `<span class="badge warn">${esc(r.warning)}</span>` : "✓"}</td></tr>`).join("")}
       </tbody></table></div>`;
   };
   const preview = async () => {
@@ -962,6 +962,11 @@ function sysBoth(r, sys) {
   const v = sys.value.length > 90 ? sys.value.slice(0, 90) + "…" : sys.value;
   const who = sys.basis === "retrieval_only" ? "" : `<span class="small muted sys-both">${L("两个模型共用 · 程序计算，非 Claude / GPT 编码", "same for both · calculated by the program, not by Claude or GPT")}</span>`;
   return `${who}<div class="mono sys-val">${esc(v)}</div>`;
+}
+// D-059: say which sheet column became which field, so a misread column is visible before anything is created
+function colSummary(parsed) {
+  const name = { name: L("事件", "incident"), location: L("地点", "place"), date_text: L("日期", "date"), aliases: L("别名", "aliases"), details: L("说明", "details"), known_links: L("链接", "links") };
+  return Object.entries(parsed.column_map || {}).map(([i, f]) => `${L("第", "col ")}${Number(i) + 1}${L("列", "")}=${name[f] || f}`).join(", ");
 }
 async function tabReview(c, body) {
   WB.data = await api("GET", `/api/cases/${c.id}/results`);
