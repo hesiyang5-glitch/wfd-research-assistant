@@ -106,6 +106,7 @@ python3 -m tools.codebook_probe <case ids> # PAID experiment (asks first): how C
 python3 -m tests.test_embeddings      # embeddings: cost recorded + capped, cache by text, no retry, no silent LSA fallback (D-051); Progress display by phase (D-054)
 python3 -m tests.test_citation_correction # wrong passage ids re-attached only when the exact quote is in one batch passage (review-only); citation export (D-052)
 python3 -m tests.test_headlines_spacing # spacing-only quote fallback; headlines for media framing only; source inventory for source-assessment variables (D-053)
+python3 -m tests.test_omitted_followup # one follow-up request for variables a complete reply left out; limits, stop, caching (D-055)
 python3 -m tools.claude_schema_live_check # ONE small PAID live request (asks first): does Anthropic accept Claude's fixed reply schema? (K-70)
 ```
 
