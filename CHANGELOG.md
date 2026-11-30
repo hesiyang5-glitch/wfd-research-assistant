@@ -6,6 +6,17 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 
 
 
+## 2026-11-30 — Batch entry of cases (branch `feature/batch-cases`, NOT merged) — D-057
+- `app/batches.py` (new): parse pasted rows / CSV / XLSX, batch overview, combined batch workbook.
+- `app/server.py`: `case_options` / `create_case` (shared by single and batch creation), `/api/batches/parse`,
+  `/api/batches` (create, list), `/api/batches/{id}`, `/api/batches/{id}/analyze`, `/api/batches/{id}/export`;
+  case API returns its batch.
+- `app/migrations.py`: `batches` table, `cases.batch_id` (migration `2026-11-30-batches`, additive).
+- `web/app.js`: Single case / Batch tabs, batch preview and confirmation, Cases page batch groups, batch page,
+  Analyze whole batch dialog, link back from a case to its batch; batch entries kept in the form draft (D-056).
+- Tests: new `tests/test_batches.py` (47 incl. browser). Schema fingerprint re-pinned in `test_ui_labels` and
+  `test_export_labels` (only the new table and column differ).
+
 ## 2026-11-29 — New-research form keeps unsent entries — D-056 (merged to `main` 2026-11-30 with owner approval; Render auto-deploy)
 - `web/app.js`: form entries saved in the browser while typing, restored on return, cleared on case creation or
   "Clear form"; limits stored only if changed from the default.

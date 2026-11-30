@@ -20,6 +20,8 @@ MIGRATION_ID_2 = "2026-10-05-independent-providers"  # D-036: equal providers, e
 MIGRATION_ID_3 = "2026-10-06-evidence-status"  # D-038: provider-neutral evidence status, separate validation status
 MIGRATION_ID_4 = "2026-11-13-search-only"  # D-045: source language (when declared) and the search run that found it
 ADD_COLUMNS_4 = {"sources": [("language", "TEXT"), ("job_id", "INTEGER")]}
+MIGRATION_ID_5 = "2026-11-30-batches"  # D-057: cases entered together as a batch
+ADD_COLUMNS_5 = {"cases": [("batch_id", "INTEGER")]}
 
 ADD_COLUMNS = {
     "runs": [("provider", "TEXT"), ("role", "TEXT"), ("group_id", "TEXT"), ("coding_mode", "TEXT"),
@@ -56,6 +58,9 @@ ADD_COLUMNS_2 = {
 
 NEW_TABLES = """
 CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT PRIMARY KEY, applied_at REAL, status TEXT, note TEXT);
+CREATE TABLE IF NOT EXISTS batches (
+  id INTEGER PRIMARY KEY, name TEXT, created_at REAL, created_by TEXT, run_mode TEXT, mode TEXT,
+  settings_json TEXT, n_cases INTEGER, note TEXT);
 CREATE TABLE IF NOT EXISTS model_calls (
   id INTEGER PRIMARY KEY, case_id INTEGER, job_id INTEGER, run_id INTEGER, group_id TEXT, provider TEXT, model TEXT,
   role TEXT, batch_no INTEGER, n_batches INTEGER, variables_json TEXT, evidence_ids_json TEXT, evidence_hash TEXT,
@@ -122,7 +127,15 @@ def migrate(c: sqlite3.Connection) -> list[str]:
             if name not in have:
                 c.execute(f"ALTER TABLE {table} ADD COLUMN {name} {typ}")
                 done.append(f"{table}.{name}")
-    for mid, n in ((MIGRATION_ID, n1), (MIGRATION_ID_2, n2 - n1), (MIGRATION_ID_3, n3 - n2), (MIGRATION_ID_4, len(done) - n3)):
+    n4 = len(done)
+    for table, cols in ADD_COLUMNS_5.items():
+        have = _cols(c, table)
+        for name, typ in cols:
+            if name not in have:
+                c.execute(f"ALTER TABLE {table} ADD COLUMN {name} {typ}")
+                done.append(f"{table}.{name}")
+    for mid, n in ((MIGRATION_ID, n1), (MIGRATION_ID_2, n2 - n1), (MIGRATION_ID_3, n3 - n2), (MIGRATION_ID_4, n4 - n3),
+                   (MIGRATION_ID_5, len(done) - n4)):
         row = c.execute("SELECT status FROM schema_migrations WHERE id=?", (mid,)).fetchone()
         if not row:
             c.execute("INSERT INTO schema_migrations (id, applied_at, status, note) VALUES (?,?,?,?)",

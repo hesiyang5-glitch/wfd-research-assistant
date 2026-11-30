@@ -697,3 +697,34 @@ not stored, so a newer default from Settings (e.g. a higher budget) is shown ins
 entries are removed when a case is created or with Clear form. Nothing is sent to the server; no cost, data or
 version change.
 
+## D-057 · 2026-11-30 · Batch entry of cases; batch groups on the Cases page; Analyze whole batch; batch export — Proposed (branch `feature/batch-cases`, not merged)
+**Context (owner).** A study needs about 50 incidents entered at once; all their details are known.
+**Decision (owner answers 2026-11-30: paste AND file upload; run mode chosen each time; batch progress list,
+Analyze whole batch, combined Excel; Cases page shows each batch as one group, then its cases, then the usual case
+pages).**
+- **New research** has two tabs, *Single case* (unchanged) and *Batch*. Batch: a name, a paste box (rows copied from
+  Excel / Google Sheets, or CSV) and/or a file (.xlsx, .xlsm, .csv, .tsv, .txt). A first row naming the columns is
+  recognised (Incident/Name/Event…, Location/Place…, Date/When…, Aliases, Details/Notes, Links/URLs); otherwise
+  columns are read as name, location, date, aliases, details, links. Preview shows each row; rows without a name or
+  repeating another row are skipped; rows matching an existing case are warned about; at most 100 rows. The form's
+  shared choices (Search only / Search & analyze, coding providers, pause, limits) apply to every case.
+- **Every case in a batch is an ordinary case** with its own settings, budget, limits, sources, jobs, review and
+  export (D-034/D-036 unchanged). The batch is a label (`batches` table, `cases.batch_id`, additive migration
+  `2026-11-30-batches`). The confirmation shows the number of cases, per-case maximum estimate and cap, and the
+  whole-batch hard ceiling (cases × cap); provider availability is checked once (free) before anything is created.
+  The worker still runs one job at a time (about 8–16 hours for 50 cases).
+- **Owner decision 2026-11-30: keep one job at a time (a queue).** Cases in a batch search and analyse one after
+  another. Parallel runs were discussed and deferred: memory on the 0.5 CPU / 512 MB plan, search-provider and model
+  rate limits (a 429 is retried a few times, then the batch fails and needs Resume), less time to notice a cost
+  problem (the total ceiling is unchanged), and several cases pausing for approval at once. Revisit with measured
+  times from a first small batch: option A = a "jobs at the same time" setting (default 1; search/reading only, or
+  analysis with rate-limit tier checked), option B = a larger compute plan (paid; owner approval needed).
+- **Cases page:** batches listed first as groups (status counts, spend); single cases below. **Batch page:** every
+  case with status, sources, confirmed values, spent / cap; links to the usual case pages, which link back.
+- **Analyze whole batch:** one provider choice for all (checked once, free); queues an ordinary re-analysis for each
+  case that has usable source text, no active job and no earlier analysis; skipped cases are named with the reason.
+  Each case keeps its own budget: a case that could exceed it pauses for approval while the others continue.
+- **Batch export** (`/api/batches/{id}/export`): README, Batch_Summary, Case_Rows (workbook headers once, one row per
+  case, same value rule as each case's Case_Row — reviewed only unless unreviewed is asked for, marked),
+  Results_Long (case × variable with origin and review status).
+
