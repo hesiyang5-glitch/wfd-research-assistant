@@ -99,7 +99,8 @@ def _infer_columns(table: list[list[str]]) -> dict:
 
 def _join_location(parts: list[str]) -> str:
     """Place parts in sheet order, with bare 2-letter state/country codes moved last: TX + Kerr County → 'Kerr County, TX'."""
-    parts = [p for p in parts if p]
+    # a lone dash / n/a is a "nothing here" placeholder, not a place (D-060)
+    parts = [p for p in parts if p and not re.fullmatch(r"[-–—?]+|n/?a|none", p.strip(), re.I)]
     short = [p for p in parts if re.fullmatch(r"[A-Z]{2}", p)]
     return ", ".join([p for p in parts if p not in short] + short)
 
@@ -110,7 +111,20 @@ def _table_from_text(text: str) -> list[list[str]]:
         return []
     if any("\t" in l for l in lines):  # pasted from Excel / Google Sheets
         return [l.split("\t") for l in lines]
-    return [r for r in csv.reader(io.StringIO("\n".join(lines)))]
+    rows = [r for r in csv.reader(io.StringIO("\n".join(lines)))]
+    if all(len(r) <= 1 for r in rows):
+        # D-060: tabs turned into spaces on the way (e.g. copied through a chat or a document); columns separated by
+        # two or more spaces are still recognised
+        spaced = [re.split(r"\s{2,}", l.strip()) for l in lines]
+        if any(len(r) > 1 for r in spaced):
+            return spaced
+    return rows
+
+
+# D-060: a date at the end of a one-column line ("... 7/4/2025", "... July 4, 2025", "... 2021-12-30")
+_TRAILING_DATE_RX = re.compile(
+    r"\s+(\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|\d{4}[/.-]\d{1,2}[/.-]\d{1,2}"
+    r"|(\d{1,2}\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?(\s+\d{1,2})?,?\s+\d{4})\s*$", re.I)
 
 
 def _table_from_file(filename: str, data_b64: str) -> list[list[str]]:
@@ -145,7 +159,22 @@ def parse_rows(text: str | None = None, filename: str | None = None, data_b64: s
     header = _map_header(table[0]) if table else None
     body = table[1:] if header else table
     colmap = header or _infer_columns(body)
-    rows, issues, seen = [], [], {}
+    rows, issues, seen, notices = [], [], {}, []
+    single = bool(body) and all(len([c for c in r if str(c or "").strip()]) <= 1 for r in body) and not header
+    if single:
+        # D-060: one column only — the separators were lost. Take a date at the end of each line as the date so the
+        # search knows the year; the place cannot be told apart from the name, so say so before anything is created.
+        moved = 0
+        for r in body:
+            m = _TRAILING_DATE_RX.search(r[0] if r else "")
+            if m and m.start() > 0:
+                r[:] = [r[0][:m.start()].strip(), "", m.group(1)]
+                moved += 1
+        colmap = {0: "name", 1: "location", 2: "date_text"}
+        notices.append("Only one column was found: the tab characters between columns were probably lost when copying "
+                       "(for example through a chat or a document). " + (f"The date at the end of {moved} line(s) was used "
+                       "as the date. " if moved else "") + "Place could not be separated from the incident name. For "
+                       "correct columns, copy the rows straight from Excel / Google Sheets, or upload the file.")
     for n, cells in enumerate(body, start=2 if header else 1):
         r = {f: "" for f in FIELDS}
         loc_parts = []
@@ -181,7 +210,7 @@ def parse_rows(text: str | None = None, filename: str | None = None, data_b64: s
         issues.append(f"{len(rows)} rows: at most {MAX_ROWS} cases per batch")
     return {"rows": rows, "header_detected": bool(header),
             "columns": [colmap[i] for i in sorted(colmap)], "column_map": {str(i): colmap[i] for i in sorted(colmap)},
-            "issues": issues,
+            "issues": issues, "notices": notices,
             "n_ok": sum(1 for r in rows if not r["problems"]), "n_bad": sum(1 for r in rows if r["problems"])}
 
 

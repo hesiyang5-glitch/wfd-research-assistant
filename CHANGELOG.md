@@ -6,6 +6,14 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 
 
 
+## 2026-11-30 — Batch entry: pastes whose tabs were lost (branch `fix/batch-lost-tabs`, NOT merged) — D-060
+- `app/batches.py`: pasted text with no tabs and no commas is split on runs of 2+ spaces; if each line is still one
+  column, a date at the end of the line becomes the date and a (non-blocking) notice explains that the tabs were
+  lost and the place could not be separated. Returns `notices`.
+- `app/batches.py`: a place cell that is only a dash / n/a / none is not kept in the location ("-, -, TX" → "TX").
+- `web/app.js`: notices shown above the preview table.
+- `tests/test_batches.py`: 10g–10i.
+
 ## 2026-11-30 — Batch entry reads columns by content (merged to main 2026-11-30, owner approval) — D-059
 - `app/batches.py`: without a header row, the date column is the first column whose cells look like dates; text
   columns between the incident and the date are place parts joined into one location (2-letter codes last, e.g.

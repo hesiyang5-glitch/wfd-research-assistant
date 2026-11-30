@@ -751,3 +751,11 @@ pages).**
   budgets changes; the order rule remains the fallback when no column looks like dates.
 - Cases already created from a misread paste keep their stored fields (no automatic rewrite of existing cases).
 
+## D-060 · 2026-11-30 · Batch pastes whose column separators were lost — Proposed (branch `fix/batch-lost-tabs`, not merged)
+- **Problem (owner's second batch, case #22):** the rows arrived with single spaces instead of tabs, so each whole
+  line became the incident name, place and date were empty, and Identify (no target year) asked which incident.
+- **Decision:** split on 2+ spaces when there are no tabs or commas; if a line is still one column, take a trailing
+  date as the date (so the year is known) and show a notice that place could not be separated and that copying
+  straight from Excel / Google Sheets or uploading the file gives correct columns. Not blocking; nothing else changes.
+- Placeholder place cells ("-", "n/a", "none") are dropped from the location: they carry no place and would
+  only add noise to search queries. Words such as "Multi-County" or "Statewide" are kept (they carry information).
