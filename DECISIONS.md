@@ -863,3 +863,20 @@ pages).**
   (disabled) always runs one after another.
 - **Not chosen:** running two cases at the same time (512 MB / 0.5 CPU, high risk); several batches of one provider at
   once (rate limits; no measured need).
+
+## D-074 · 2026-12-01 · Claude's follow-up for omitted variables requires each of them — Accepted (owner approval 2026-12-01: "修复 Claude 的补问请求"; branch, not merged)
+- **Evidence:** Northern California case: Claude left 5 variables out of a complete reply, and left them out again in
+  the D-055 follow-up (thinking used most of the output allowance). D-048's fixed reply schema guarantees well-formed
+  JSON but not which variables appear.
+- **Decision:** when Claude structured output is on, the follow-up request carries a small schema in which every
+  omitted variable is a REQUIRED entry (exact name; same item fields as the fixed schema; no code lists or passage ids,
+  which made the per-batch schema too large, D-048). A schema-valid reply cannot leave one out. Ordinary batches still
+  use the fixed schema; OpenAI is unchanged (it already has a strict per-batch schema).
+- **Safety net:** if Anthropic refuses the required-variable schema (HTTP 400 before any generation, not billed), the
+  same request is sent with the fixed schema, then without a schema — not retries of a possibly-billed call. A reply that
+  still lacks an entry is a schema error → model error, never cached, no third request (D-055 unchanged).
+- **Unchanged:** budget and attempt checks, ledger labels, validation of codes, quotes and passage ids, caching rules
+  (the schema is part of the cache key), setting `claude_structured_output` off = follow-up exactly as before.
+- **Limit:** a required entry can still be blank / INSUFFICIENT when the evidence is thin, and a reply cut off at the
+  output limit is still discarded (not cached); this guarantees an answer per variable, not a substantive one.
+

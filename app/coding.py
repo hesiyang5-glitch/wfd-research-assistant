@@ -878,7 +878,7 @@ def run_coding(case: dict, settings: dict, client, job_id: int | None, log, budg
     """Code one provider's suggestions. `budget_left` (remaining at start) or `budget_cap` (absolute case budget) bounds
     spend; every request is checked first against the case budget, the OpenAI budget and the attempt limits."""
     import uuid
-    from .llm.structured import SchemaViolation, build_batch_schema, normalize_structured
+    from .llm.structured import SchemaViolation, build_batch_schema, normalize_structured, required_reply_schema
     prep = prepared or prepare(case, settings, variables)
     schema = prep["schema"]
     group_id = group_id or uuid.uuid4().hex[:12]
@@ -966,6 +966,11 @@ def run_coding(case: dict, settings: dict, client, job_id: int | None, log, budg
             if role == "reviewer":
                 prompt += review_block(fs, primary_rows or {}, (primary_rows or {}).get("_label", "primary model"))
             rschema = build_batch_schema(fs, ids) if getattr(client, "supports_schema", False) else None
+            # D-074: Claude's follow-up for omitted variables requires an entry for each of them
+            claude_required = (rschema is None and bi in topup_of and provider == "anthropic"
+                               and getattr(client, "structured", False))
+            if claude_required:
+                rschema = required_reply_schema(fs)
             est_in = estimate_tokens(system + prompt + _schema_text(client, rschema))
             max_out = provider_max_tokens(client, len(fs), settings)
             # Worst case for this call: input estimate +25% and every allowed output token used.
@@ -1069,7 +1074,19 @@ def run_coding(case: dict, settings: dict, client, job_id: int | None, log, budg
                                                            "incomplete_reason": resp.get("incomplete_reason") or sr})
                         raise LLMError(f"reply not usable ({sr}{': ' + resp.get('refusal', '') if sr == 'refusal' else ''}); "
                                        f"results discarded and not cached")
-                if rschema is not None:
+                if claude_required:
+                    data = parse_json_block(resp["text"])
+                    results = data.get("results", data) if isinstance(data, dict) else data
+                    if isinstance(results, dict):  # required-variable shape (D-074)
+                        try:
+                            results = normalize_structured({"results": results}, fs)
+                        except SchemaViolation as e:
+                            if call_id:
+                                db.update("model_calls", call_id, {"status": "schema_error", "error": str(e)[:300]})
+                            raise LLMError(f"{e}; discarded and not cached")
+                    if not isinstance(results, list):  # list = Anthropic refused the schema and the reply is free JSON
+                        raise LLMError("model reply did not contain a list of results")
+                elif rschema is not None:
                     try:
                         results = normalize_structured(json.loads(resp["text"]), fs)
                     except json.JSONDecodeError:
