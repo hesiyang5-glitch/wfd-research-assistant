@@ -656,6 +656,32 @@ def retrieval_summary(case_id: int, job_id: int) -> dict:
             "case_total": {"requests": len(rows), "usd": round(sum(float(r["cost_usd"] or 0) for r in rows), 6)}}
 
 
+@route("GET", "/api/queue")
+def api_queue(h, **_):
+    """D-067: queue state for the banner: paused?, how many jobs wait, which one runs."""
+    p = jobs.queue_paused()
+    run = db.q1("SELECT j.id, j.case_id, c.name FROM jobs j JOIN cases c ON c.id=j.case_id WHERE j.status='running' LIMIT 1")
+    return {"paused": bool(p), "paused_by": (p or {}).get("by"), "paused_at": (p or {}).get("at"),
+            "queued": db.q1("SELECT COUNT(*) n FROM jobs WHERE status='queued'")["n"], "running": run}
+
+
+@route("POST", "/api/queue/pause")
+def api_queue_pause(h, body, **_):
+    """D-067: stop starting new jobs; with cancel_running also cancel the job that is running now (before its next
+    request; a request already sent may still finish and be billed). Queued jobs stay queued and are not lost."""
+    who = getattr(h, "user", None) or "user"
+    out = jobs.pause_queue(who, bool((body or {}).get("cancel_running")))
+    for jid in out["cancelled"]:
+        db.insert("job_log", {"job_id": jid, "at": time.time(), "stage": "", "level": "warn",
+                              "message": f"Queue paused and this job cancelled by {who}. Completed work is kept."})
+    return out
+
+
+@route("POST", "/api/queue/resume")
+def api_queue_resume(h, **_):
+    return jobs.resume_queue()
+
+
 @route("POST", "/api/jobs/{jid}/cancel")
 def api_cancel(h, jid, **_):
     jobs.cancel(int(jid))
