@@ -793,4 +793,8 @@ pages).**
 - **Decision:** reuse the single-case Excel export for each case (so content cannot drift between the two) and stack
   each sheet's rows in one workbook, with Case ID and Case as the first two columns. Reviewed-only by default; the
   researcher can include unreviewed suggestions (marked) exactly as in the single-case export. Read-only.
+## D-066 · 2026-11-30 · Previous / next case within a batch — Proposed (branch `feature/batch-case-nav`, not merged)
+- **Owner request:** move straight to the neighbouring case from a case page instead of going back to the batch.
+- **Decision:** Previous / Next buttons in the case header, in the batch page's order, staying on the same tab. Display
+  only; nothing is saved or changed by navigating.
 

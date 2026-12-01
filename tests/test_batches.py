@@ -180,7 +180,7 @@ def main():
     lst = server.api_batches(H())
     check("21 batch list for the Cases page (without per-case detail)", lst and lst[0]["id"] == out["id"] and "cases" not in lst[0])
     check("22 a case page knows its batch (for the link back)",
-          server.api_case(H(), str(cs[0]["id"]))["batch"] == {"id": out["id"], "name": "Spring fires"})
+          {k: server.api_case(H(), str(cs[0]["id"]))["batch"].get(k) for k in ("id", "name")} == {"id": out["id"], "name": "Spring fires"})
     for j in js:  # finish the search jobs without running them
         db.update("jobs", j["id"], {"status": "done"})
     research.ingest_manual(cs[0]["id"], "text", {"title": "Marshall Fire note",
