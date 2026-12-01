@@ -2,7 +2,7 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
-## 2026-12-01 — Claude's follow-up for omitted variables requires each of them (branch `fix/claude-followup-required`, not merged) — D-074
+## 2026-12-01 — Claude's follow-up for omitted variables requires each of them (merged to main 2026-12-01, owner approval) — D-074
 - `app/llm/structured.py`: `required_reply_schema(fields)` — `results` object with one required entry per omitted
   variable (exact name enum), same item fields as the fixed schema, no code lists / passage ids.
 - `app/llm/clients.py`: `AnthropicClient.complete(..., schema=None)`; refused schema (HTTP 400, not billed) → fixed

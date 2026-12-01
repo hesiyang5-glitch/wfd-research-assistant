@@ -864,7 +864,7 @@ pages).**
 - **Not chosen:** running two cases at the same time (512 MB / 0.5 CPU, high risk); several batches of one provider at
   once (rate limits; no measured need).
 
-## D-074 · 2026-12-01 · Claude's follow-up for omitted variables requires each of them — Accepted (owner approval 2026-12-01: "修复 Claude 的补问请求"; branch, not merged)
+## D-074 · 2026-12-01 · Claude's follow-up for omitted variables requires each of them — Accepted (owner approval 2026-12-01: "修复 Claude 的补问请求"; merged to main 2026-12-01, "批准合并 D-074")
 - **Evidence:** Northern California case: Claude left 5 variables out of a complete reply, and left them out again in
   the D-055 follow-up (thinking used most of the output allowance). D-048's fixed reply schema guarantees well-formed
   JSON but not which variables appear.
