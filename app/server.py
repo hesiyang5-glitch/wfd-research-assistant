@@ -519,6 +519,22 @@ def check_run_mode(v) -> str:
     return v
 
 
+@route("POST", "/api/cases/{cid}/leave_batch")
+def api_leave_batch(h, cid, body=None, **_):
+    """D-076: take a case out of its batch. The case and everything in it (sources, results, reviews, jobs, costs) stay
+    exactly as they are; it becomes a single case. The former batch is recorded in the case's settings."""
+    c = db.q1("SELECT id, batch_id, settings_json FROM cases WHERE id=?", (int(cid),))
+    if not c:
+        raise ApiError(404, "case not found")
+    if not c["batch_id"]:
+        raise ApiError(400, "this case is not in a batch")
+    st = json.loads(c["settings_json"] or "{}")
+    st.setdefault("_left_batches", []).append({"batch_id": c["batch_id"], "at": time.time(),
+                                               "by": getattr(h, "user", None)})
+    db.update("cases", int(cid), {"batch_id": None, "settings_json": json.dumps(st), "updated_at": time.time()})
+    return {"ok": True, "case_id": int(cid), "former_batch_id": c["batch_id"]}
+
+
 @route("GET", "/api/cases/{cid}")
 def api_case(h, cid, **_):
     c = db.q1("SELECT * FROM cases WHERE id=?", (int(cid),))

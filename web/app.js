@@ -704,10 +704,21 @@ async function renderCase(id, tab) {
       <span class="small muted">${L("批次中第", "Case")} ${c.batch.pos} / ${c.batch.n}${L(" 个", "")}</span>
       <button class="small" id="prevCase" ${c.batch.prev ? "" : "disabled"} title="${esc(L("上一个案例（同一页签）", "Previous case (same tab)"))}">← ${L("上一个", "Previous")}</button>
       <button class="small" id="nextCase" ${c.batch.next ? "" : "disabled"} title="${esc(L("下一个案例（同一页签）", "Next case (same tab)"))}">${L("下一个", "Next")} →</button></div>` : "";
-  app.innerHTML = `<div class="row"><div>${c.batch ? `<a href="#/batch/${c.batch.id}" class="small">← 📁 ${esc(c.batch.name)}</a>` : ""}<h1>${esc(c.name)}</h1><div class="muted">${esc(c.location)} · ${esc(c.date_text)} · case #${c.id}</div></div>${nav}</div>
+  app.innerHTML = `<div class="row"><div>${c.batch ? `<a href="#/batch/${c.batch.id}" class="small">← 📁 ${esc(c.batch.name)}</a> <button class="small" id="leaveBatch" title="${esc(L("把这个案例从批次中移出，作为单个案例保留（所有结果都保留）", "Take this case out of the batch and keep it as a single case (all results are kept)"))}">${L("移出批次", "Remove from batch")}</button>` : ""}<h1>${esc(c.name)}</h1><div class="muted">${esc(c.location)} · ${esc(c.date_text)} · case #${c.id}</div></div>${nav}</div>
     <div class="tabs">${tabs.map((x) => `<a href="#/case/${id}/${x}" class="${x === tab ? "active" : ""}">${t("tab_" + x)}</a>`).join("")}</div>
     <div id="tabBody"><div class="muted">${t("loading")}</div></div>`;
   if (c.batch) {
+    // D-076: take the case out of its batch (kept as a single case; nothing is deleted)
+    $("#leaveBatch").onclick = async () => {
+      const ok = await askDialog({ title: L("把这个案例移出批次？", "Remove this case from the batch?"),
+        body: `<p>${L(`“${esc(c.name)}”会从批次“${esc(c.batch.name)}”中移出，作为单个案例保留。来源、结果、审核、费用记录都不变，不会删除任何东西。之后“分析整个批次”和批次导出都不再包含它。`,
+          `“${esc(c.name)}” leaves the batch “${esc(c.batch.name)}” and stays as a single case. Its sources, results, reviews and cost records are unchanged; nothing is deleted. “Analyze whole batch” and batch exports will no longer include it.`)}</p>`,
+        okText: L("移出批次", "Remove from batch"), cancelText: L("取消", "Cancel") });
+      if (!ok) return;
+      await api("POST", `/api/cases/${c.id}/leave_batch`, {});
+      toast(L("已移出批次，作为单个案例保留", "Removed from the batch; kept as a single case"));
+      renderCase(c.id, tab);
+    };
     if (c.batch.prev) $("#prevCase").onclick = () => (location.hash = `#/case/${c.batch.prev}/${tab}`);
     if (c.batch.next) $("#nextCase").onclick = () => (location.hash = `#/case/${c.batch.next}/${tab}`);
   }
