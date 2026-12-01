@@ -7,6 +7,7 @@ Stopping because a limit was reached is reported as "research incomplete", never
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 from collections import Counter
@@ -82,6 +83,25 @@ def split_name_places(name: str) -> tuple[list[str], list[str]]:
     if len(words) < 2:
         return all_words, []
     return words, places
+
+
+def current_rss_mb() -> float | None:
+    """Resident memory of the server process now, in MB (Linux /proc; None elsewhere). Sampled at each saved step, so
+    a short spike between two samples can be missed (D-069)."""
+    try:
+        with open("/proc/self/statm") as f:
+            pages = int(f.read().split()[1])
+        return round(pages * os.sysconf("SC_PAGE_SIZE") / 1024 / 1024, 1)
+    except Exception:
+        return None
+
+
+def timing_summary(state: dict) -> dict:
+    """D-069: readable timing of one job: working seconds per stage, per coding provider, total, sampled memory."""
+    t = {k: v for k, v in (state.get("timings") or {}).items() if v}
+    return {"stages": t, "coding_by_provider": state.get("coding_seconds") or {},
+            "working_seconds": state.get("active_seconds"), "memory_mb": state.get("memory_mb") or {},
+            "memory_peak_mb": max((state.get("memory_mb") or {}).values(), default=None)}
 
 
 def case_terms(case: dict) -> dict:
@@ -198,12 +218,27 @@ class Ctx:
         # for a year choice hit the 20-minute limit right after the choice, before reading any source.
         self._run_start = time.time()
         self._prior_active = float(self.state.get("active_seconds", 0.0))
+        # D-069: working seconds per stage (paused time excluded) and sampled memory, for measuring where time goes
+        self._t_mark = time.time()
         self.provider = get_provider(self.settings.get("search_provider", "auto"))
         self.terms = case_terms(self.case)
         pr = load_pricing().get("search", {})
         self.search_unit = (pr.get(self.provider.name, {}) if self.provider else {}).get("usd_per_1000_queries")
 
+    def _tick(self):
+        """Add the working time since the last mark to the current stage (D-069) and sample the server's memory."""
+        now = time.time()
+        stg = self.state.get("stage") or "start"
+        t = self.state.setdefault("timings", {})
+        t[stg] = round(float(t.get(stg, 0.0)) + (now - self._t_mark), 1)
+        self._t_mark = now
+        rss = current_rss_mb()
+        if rss is not None:
+            mem = self.state.setdefault("memory_mb", {})
+            mem[stg] = max(float(mem.get(stg, 0.0)), rss)
+
     def save(self, **kw):
+        self._tick()
         self.state["active_seconds"] = round(self._prior_active + (time.time() - self._run_start), 1)
         kw.setdefault("state_json", json.dumps(self.state))
         kw["updated_at"] = time.time()
@@ -214,6 +249,7 @@ class Ctx:
                               "message": msg})
 
     def stage(self, name: str, progress: float, msg: str = ""):
+        self._tick()  # close the previous stage's time before switching (D-069)
         self.state["stage"] = name
         from .llm.embeddings import set_context  # D-054: embedding costs record the job and stage they belong to
         set_context(self.id, name)
@@ -771,7 +807,13 @@ def stage_coding(ctx: Ctx):
     # The cap always applies: approving raises the case budget to a set amount, it never removes the limit.
     def on_status(provider, status, **extra):
         r = ctx.state["provider_runs"].setdefault(provider, {})
-        r.update({"status": status, **extra, "updated_at": time.time()})
+        now = time.time()
+        if status == "running":
+            r["_t_start"] = now
+        elif r.get("_t_start"):  # D-069: working seconds of each provider's coding (summed over resumes)
+            ct = ctx.state.setdefault("coding_seconds", {})
+            ct[provider] = round(float(ct.get(provider, 0.0)) + (now - r.pop("_t_start")), 1)
+        r.update({"status": status, **extra, "updated_at": now})
         ctx.save()
 
     rep = run_coding_plan(ctx.case, ctx.settings, plan, ctx.id, ctx.log, (spent + remaining) if plan else None, variables,

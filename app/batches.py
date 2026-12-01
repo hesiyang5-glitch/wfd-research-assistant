@@ -218,11 +218,18 @@ def case_summary(c: dict) -> dict:
     """What the batch page shows for one case (read-only)."""
     from .server import case_statuses
     j = db.q1("SELECT id,status,stage,progress,message,kind FROM jobs WHERE case_id=? ORDER BY id DESC LIMIT 1", (c["id"],))
+    # D-069: working minutes over all of this case's jobs (paused time not counted)
+    work = 0.0
+    for r in db.q("SELECT state_json FROM jobs WHERE case_id=?", (c["id"],)):
+        try:
+            work += float(json.loads(r["state_json"] or "{}").get("active_seconds") or 0)
+        except Exception:
+            pass
     spent = db.q1("SELECT COALESCE(SUM(cost_usd),0) s FROM usage WHERE case_id=?", (c["id"],))["s"]
     settings = json.loads(c.get("settings_json") or "{}")
     return {"id": c["id"], "name": c["name"], "location": c["location"], "date_text": c["date_text"],
             "job": j, "statuses": case_statuses(c["id"]), "spent_usd": round(float(spent or 0), 4),
-            "budget_usd": settings.get("budget_usd"),
+            "budget_usd": settings.get("budget_usd"), "working_minutes": round(work / 60, 2),
             "n_sources": db.q1("SELECT COUNT(*) n FROM sources WHERE case_id=? AND fetch_status='ok'", (c["id"],))["n"],
             "n_confirmed": db.q1("SELECT COUNT(*) n FROM reviews WHERE case_id=? AND action IN ('accepted','edited','cleared')",
                                  (c["id"],))["n"],
@@ -262,11 +269,12 @@ def batch_xlsx(batch_id: int, include_unreviewed: bool = False) -> bytes:
     ws["A1"].font = Font(bold=True, size=13)
     wsum = wb.create_sheet("Batch_Summary")
     wsum.append(["Case #", "Incident", "Location", "Date", "Job status", "Stage", "Analyzed", "Sources read",
-                 "Values confirmed", "Spent (USD)", "Case budget (USD)"])
+                 "Values confirmed", "Spent (USD)", "Case budget (USD)", "Working minutes (all jobs)"])
     for r in ov["cases"]:
         j = r["job"] or {}
         wsum.append([r["id"], r["name"], r["location"], r["date_text"], j.get("status") or "new", j.get("stage") or "",
-                     "yes" if r["analyzed"] else "no", r["n_sources"], r["n_confirmed"], r["spent_usd"], r["budget_usd"]])
+                     "yes" if r["analyzed"] else "no", r["n_sources"], r["n_confirmed"], r["spent_usd"], r["budget_usd"],
+                     r.get("working_minutes")])
     wc = wb.create_sheet("Case_Rows")
     wl = wb.create_sheet("Results_Long")
     wl.append(["Case #", "Incident", "Variable", "Value", "Value origin", "Review status", "Source"])

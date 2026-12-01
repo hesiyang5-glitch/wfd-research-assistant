@@ -627,6 +627,8 @@ def api_job(h, cid, **_):
                              (int(cid), j["id"]))
     j["log"] = db.q("SELECT * FROM job_log WHERE job_id=? ORDER BY id DESC LIMIT 200", (j["id"],))[::-1]
     j["retrieval"] = retrieval_summary(int(cid), j["id"])
+    from .research import timing_summary
+    j["timing"] = timing_summary(j["state"])  # D-069
     return j
 
 
