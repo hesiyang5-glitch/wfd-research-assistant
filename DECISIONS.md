@@ -880,7 +880,7 @@ pages).**
 - **Limit:** a required entry can still be blank / INSUFFICIENT when the evidence is thin, and a reply cut off at the
   output limit is still discarded (not cached); this guarantees an answer per variable, not a substantive one.
 
-## D-076 · 2026-12-01 · Take a case out of its batch — Accepted (owner request 2026-12-01: #36, #39, #62, #66, #37 "从batch里移出，作为单个案例"; branch, not merged)
+## D-076 · 2026-12-01 · Take a case out of its batch — Accepted (owner request 2026-12-01: #36, #39, #62, #66, #37 "从batch里移出，作为单个案例"; merged to main 2026-12-01, "批准合并，移除")
 - **Decision:** a "Remove from batch" button next to the batch link on the case page (asks first) sets the case's
   batch to none. The case keeps everything (sources, results, reviews, jobs, cost records) and becomes a single case;
   the batch page, "Analyze whole batch", batch exports and previous / next no longer include it. The former batch,

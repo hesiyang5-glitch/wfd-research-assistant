@@ -2,7 +2,7 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
-## 2026-12-01 — Take a case out of its batch (branch `feature/leave-batch`, not merged) — D-076
+## 2026-12-01 — Take a case out of its batch (merged to main 2026-12-01, owner approval) — D-076
 - `app/server.py`: `POST /api/cases/{cid}/leave_batch` (case kept; former batch recorded in settings; 400 if not in a
   batch). `web/app.js`: "Remove from batch" button with an in-page confirmation on the case page.
 - `tests/test_leave_batch.py` (12 checks, API + browser).
