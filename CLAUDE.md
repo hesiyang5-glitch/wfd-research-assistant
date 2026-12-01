@@ -120,6 +120,7 @@ python3 -m tests.test_relevance_distinctive # "relevant" needs half the distinct
 python3 -m tests.test_queue_order     # choose which queued case runs next: worker order, run-next button (D-071)
 python3 -m tests.test_parallel_providers # both providers at the same time; reservations keep budget/attempts strict (D-073)
 python3 -m tests.test_claude_followup_required # Claude's follow-up for omitted variables requires each of them; schema fallback (D-074)
+python3 -m tests.test_leave_batch      # take a case out of its batch; case kept intact; batch page/exports/navigation exclude it (D-076)
 python3 -m tools.claude_schema_live_check # ONE small PAID live request (asks first): does Anthropic accept Claude's fixed reply schema? (K-70)
 ```
 

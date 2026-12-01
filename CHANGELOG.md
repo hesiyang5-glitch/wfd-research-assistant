@@ -2,6 +2,11 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
+## 2026-12-01 — Take a case out of its batch (branch `feature/leave-batch`, not merged) — D-076
+- `app/server.py`: `POST /api/cases/{cid}/leave_batch` (case kept; former batch recorded in settings; 400 if not in a
+  batch). `web/app.js`: "Remove from batch" button with an in-page confirmation on the case page.
+- `tests/test_leave_batch.py` (12 checks, API + browser).
+
 ## 2026-12-01 — Claude's follow-up for omitted variables requires each of them (merged to main 2026-12-01, owner approval) — D-074
 - `app/llm/structured.py`: `required_reply_schema(fields)` — `results` object with one required entry per omitted
   variable (exact name enum), same item fields as the fixed schema, no code lists / passage ids.
