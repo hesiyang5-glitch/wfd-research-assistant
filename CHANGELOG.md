@@ -2,6 +2,12 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
+## 2026-12-01 — Near-duplicate copies count as one source (branch `fix/near-duplicate-family`, not merged) — D-075
+- `app/coding.py`: `source_families(case_id)` (copy → original, chains followed, loops safe); `build_batches` applies
+  the 3-passage cap per family and skips passages with the same normalised text; `NEAR_DUPLICATE_FAMILY` recorded in
+  the evidence snapshot and analysis spec. `app/retrieval.py`: passages carry `near_duplicate_of`.
+- `tests/test_near_duplicate_family.py` (10 checks).
+
 ## 2026-12-01 — Claude's follow-up for omitted variables requires each of them (merged to main 2026-12-01, owner approval) — D-074
 - `app/llm/structured.py`: `required_reply_schema(fields)` — `results` object with one required entry per omitted
   variable (exact name enum), same item fields as the fixed schema, no code lists / passage ids.

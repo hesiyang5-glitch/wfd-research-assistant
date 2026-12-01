@@ -184,7 +184,8 @@ class CorpusIndex:
 
 
 def load_case_passages(case_id: int, include_excluded: bool = False) -> list[dict]:
-    sql = """SELECT p.id, p.source_id, p.seq, p.page, p.para, p.text, s.title, s.url, s.source_type
+    sql = """SELECT p.id, p.source_id, p.seq, p.page, p.para, p.text, s.title, s.url, s.source_type,
+                    s.near_duplicate_of
              FROM passages p JOIN sources s ON s.id=p.source_id
              WHERE p.case_id=? AND s.fetch_status='ok' AND s.duplicate_of IS NULL"""
     if not include_excluded:

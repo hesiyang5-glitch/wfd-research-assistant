@@ -880,3 +880,17 @@ pages).**
 - **Limit:** a required entry can still be blank / INSUFFICIENT when the evidence is thin, and a reply cut off at the
   output limit is still discarded (not cached); this guarantees an answer per variable, not a substantive one.
 
+## D-075 · 2026-12-01 · Near-duplicate copies of a document count as one source — Accepted (owner approval 2026-12-01: "同一份文件的近似重复副本要不要只算作一个来源：要"; branch, not merged)
+- **Evidence:** batch review 2026-12-01: in #28 the same FCC report (PDF and text, 92% shared) and two copies of one
+  congressional hearing (91%) were both used as evidence (22 + 67 citations from the copies); 36 quotes in the batch
+  were cited from two sources of the same case. The app already marked these copies (`near_duplicate_of`, ≥ 60% of
+  the copy's text found in the original) but evidence selection ignored the mark.
+- **Decision:** when passages are chosen for a variable, an original and all its near-duplicate copies (followed
+  through chains) share ONE D-064 allowance of 3 passages, and a passage whose text (case, spacing and punctuation
+  ignored) equals one already chosen is skipped. A copy's own text that is not in the original stays usable within
+  that allowance. Nothing is deleted, excluded or re-typed; the Sources page is unchanged.
+- **Versions:** recorded as `near_duplicate_family` in the evidence version and the analysis version, so results coded
+  with the rule are told apart from earlier results (cross-version comparison rules apply, D-035).
+- **Not chosen:** excluding copies outright (a news reprint can add facts of its own); changing the 60% detection
+  threshold (no evidence it is wrong).
+
