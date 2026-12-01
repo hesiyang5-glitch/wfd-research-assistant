@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+from pathlib import Path
 import re
 import time
 from collections import Counter
@@ -236,6 +237,8 @@ class Ctx:
     def __init__(self, job: dict):
         self.job = job
         self.id = job["id"]
+        self._search_prefetch: dict = {}  # D-079: search results fetched in parallel, used in order by run_query
+        self._downloads: dict = {}        # D-079: pages downloaded in parallel, read in ranked order by _fetch_one
         self.case = db.q1("SELECT * FROM cases WHERE id=?", (job["case_id"],))
         self.settings = {**DEFAULT_SETTINGS, **json.loads(self.case.get("settings_json") or "{}")}
         self.params = json.loads(job.get("params_json") or "{}")
@@ -344,7 +347,10 @@ def run_query(ctx: Ctx, query: str, purpose: str, round_no: int, page: int = 1, 
             results = cached
             ctx.log("info", f"search (cached, no charge): {query} [p{page}]")
         else:
-            results = prov.search(query, page=page, count=int(ctx.settings["results_per_query"]))
+            pre = ctx._search_prefetch.pop(key, None)  # D-079: already fetched in parallel (same request, same cost)
+            if isinstance(pre, Exception):
+                raise pre
+            results = pre if pre is not None else prov.search(query, page=page, count=int(ctx.settings["results_per_query"]))
             db.cache_put(key, results)
             cost = (ctx.search_unit / 1000.0) if ctx.search_unit is not None else None
             db.insert("usage", {"case_id": ctx.case["id"], "job_id": ctx.id, "kind": "search", "provider": prov.name,
@@ -411,17 +417,89 @@ def stage_identify(ctx: Ctx):
     ctx.log("info", f"identity check: {len(strong)} strong matches of {len(results)} results")
 
 
+SEARCH_PARALLEL = int(os.environ.get("WFD_SEARCH_PARALLEL", "4") or 4)  # D-079: 1 = one search at a time (earlier)
+FETCH_PARALLEL = int(os.environ.get("WFD_FETCH_PARALLEL", "4") or 4)    # D-079: 1 = one download at a time (earlier)
+FETCH_PER_HOST = 2
+
+
+def prefetch_searches(ctx: Ctx, specs: list[tuple[str, int]]) -> None:
+    """D-079: send a round's searches at the same time (up to SEARCH_PARALLEL), never more than the remaining query
+    limit and case budget allow. Results are used in the original order by run_query; anything a limit stops from being
+    used is still recorded (flush_prefetch), so the ledger never misses a paid search."""
+    prov = ctx.provider
+    if SEARCH_PARALLEL <= 1 or not prov or getattr(prov, "is_test", False):
+        return
+    unit = ctx.next_query_cost()
+    room = ctx.budget() - ctx.spent()
+    left = int(ctx.settings["max_queries"]) - ctx.queries_run()
+    todo, seen = [], set()
+    for q, page in specs:
+        if page > 1 and not prov.supports_paging:
+            continue
+        key = f"search:{prov.name}:{q}:{page}:{ctx.settings['results_per_query']}"
+        if key in seen or key in ctx._search_prefetch or db.cache_get(key) is not None:
+            continue
+        if len(todo) >= left or (unit and (len(todo) + 1) * unit > room + 1e-9):
+            break
+        seen.add(key)
+        todo.append((q, page, key))
+    if len(todo) < 2:
+        return
+    from concurrent.futures import ThreadPoolExecutor
+    n = int(ctx.settings["results_per_query"])
+
+    def one(item):
+        q, page, key = item
+        try:
+            return key, q, prov.search(q, page=page, count=n)
+        except Exception as e:  # noqa: BLE001 — handed to run_query, which records it exactly as before
+            return key, q, e
+    with ThreadPoolExecutor(max_workers=min(SEARCH_PARALLEL, len(todo))) as ex:
+        for key, q, res in ex.map(one, todo):
+            ctx._search_prefetch[key] = res
+            ctx._search_prefetch_q = {**getattr(ctx, "_search_prefetch_q", {}), key: q}
+
+
+def flush_prefetch(ctx: Ctx, round_no: int) -> None:
+    """Record searches that were sent in parallel but not used because a limit stopped the round: their cost goes into
+    the ledger and their results into the cache and the search log (status ok / error, purpose marked)."""
+    prov = ctx.provider
+    for key, res in list(ctx._search_prefetch.items()):
+        q = getattr(ctx, "_search_prefetch_q", {}).get(key, key)
+        qid = db.insert("search_queries", {"case_id": ctx.case["id"], "job_id": ctx.id, "round": round_no,
+                                           "purpose": "sent in parallel; not used (limit reached)", "query": q, "page": 1,
+                                           "provider": prov.name if prov else "", "status": "running", "result_count": 0,
+                                           "target_vars": "[]", "created_at": time.time()})
+        if isinstance(res, Exception):
+            db.update("search_queries", qid, {"status": "error", "error": str(res)[:300]})
+        else:
+            db.cache_put(key, res)
+            cost = (ctx.search_unit / 1000.0) if ctx.search_unit is not None else None
+            db.insert("usage", {"case_id": ctx.case["id"], "job_id": ctx.id, "kind": "search",
+                                "provider": prov.name if prov else "", "model": None, "input_tokens": None,
+                                "output_tokens": None, "units": 1, "cost_usd": cost, "estimated": 1, "at": time.time(),
+                                "note": f"{q[:100]} (sent in parallel; not used)"})
+            db.update("search_queries", qid, {"status": "ok", "result_count": len(res)})
+        ctx._search_prefetch.pop(key, None)
+
+
 def gather(ctx: Ctx, templates, round_no: int) -> list[dict]:
     found = []
     pages = int(ctx.settings.get("pages_per_query", 2))
-    for purpose, tmpl, *tv in templates:
-        q = tmpl.replace("{core}", core_query(ctx.case))
-        for page in range(1, pages + 1):
-            try:
-                found += run_query(ctx, q, purpose, round_no, page, tv[0] if tv else None)
-            except Budget:
-                return found
-    return found
+    specs = [(tmpl.replace("{core}", core_query(ctx.case)), page) for _p, tmpl, *_tv in templates
+             for page in range(1, pages + 1)]
+    prefetch_searches(ctx, specs)
+    try:
+        for purpose, tmpl, *tv in templates:
+            q = tmpl.replace("{core}", core_query(ctx.case))
+            for page in range(1, pages + 1):
+                try:
+                    found += run_query(ctx, q, purpose, round_no, page, tv[0] if tv else None)
+                except Budget:
+                    return found
+        return found
+    finally:
+        flush_prefetch(ctx, round_no)
 
 
 def stage_search(ctx: Ctx):
@@ -493,12 +571,16 @@ def expand_search(ctx: Ctx, found: list[dict]) -> list[dict]:
 
 def run_plain(ctx: Ctx, pairs: list[tuple[str, str]], round_no: int) -> list[dict]:
     out = []
-    for purpose, q in pairs:
-        try:
-            out += run_query(ctx, q, purpose, round_no)
-        except Budget:
-            break
-    return out
+    prefetch_searches(ctx, [(q, 1) for _p, q in pairs])
+    try:
+        for purpose, q in pairs:
+            try:
+                out += run_query(ctx, q, purpose, round_no)
+            except Budget:
+                break
+        return out
+    finally:
+        flush_prefetch(ctx, round_no)
 
 
 # ----------------------------------------------------------------------------- fetching
@@ -612,20 +694,72 @@ def fetch_candidates(ctx: Ctx, cands: list[dict], found_via: str = "search") -> 
     ranked = sorted(best.values(), key=lambda c: (-round(c["identity_score"], 1),
                                                   TYPE_PRIORITY.get(classify_source(c["url"], c.get("title", "")), 5)))
     n = 0
-    for c in ranked:
-        ctx.check_cancel()
-        fetched_so_far = db.q1("SELECT COUNT(*) n FROM sources WHERE case_id=? AND origin IN ('search','followed_link')",
-                               (ctx.case["id"],))["n"]
-        if fetched_so_far >= int(ctx.settings["max_fetch"]):
-            ctx.limit(f"fetch limit ({ctx.settings['max_fetch']} pages for this case, all runs; "
-                      f"can be raised in the Re-run research dialog)")
-        ctx.check_limits("fetch")
-        if c["identity_score"] < 0.3:
-            continue  # remains visible in the search log as "not fetched (weak identity match)"
-        n += fetch_one(ctx, c["url"], {"title": c.get("title", ""), "snippet": c.get("snippet", ""),
-                                       "published": c.get("published", ""), "origin": c.get("origin", "search"),
-                                       "found_via": c.get("found_via") or f"{found_via}: {c.get('purpose','')}"})
+    # D-079: download the next pages in parallel (never beyond the reading limit); reading, duplicate checks and saving
+    # stay one at a time in ranked order below, so the stored sources are the same as before.
+    room = int(ctx.settings["max_fetch"]) - db.q1(
+        "SELECT COUNT(*) n FROM sources WHERE case_id=? AND origin IN ('search','followed_link')", (ctx.case["id"],))["n"]
+    wanted = [c["url"] for c in ranked if c["identity_score"] >= 0.3][:max(0, room)]
+    try:
+        for c in ranked:
+            ctx.check_cancel()
+            if c["url"] in wanted and c["url"] not in ctx._downloads:
+                i = wanted.index(c["url"])
+                prefetch_downloads(ctx, wanted[i:i + FETCH_PARALLEL * 2])
+            n += _fetch_ranked(ctx, c, found_via)
+    finally:
+        discard_unused_downloads(ctx)
     return n
+
+
+def prefetch_downloads(ctx: Ctx, urls: list[str]) -> None:
+    """D-079: download several pages at the same time (up to FETCH_PARALLEL, at most FETCH_PER_HOST per website)."""
+    urls = [u for u in urls if u not in ctx._downloads]
+    if FETCH_PARALLEL <= 1 or len(urls) < 2:
+        return
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+    from urllib.parse import urlparse
+    hosts: dict = {}
+    lock = threading.Lock()
+
+    def one(u):
+        h = urlparse(u).netloc.lower()
+        with lock:
+            sem = hosts.setdefault(h, threading.Semaphore(FETCH_PER_HOST))
+        with sem:
+            try:
+                return u, fetch_url(u)
+            except Exception as e:  # noqa: BLE001 — recorded later by _fetch_one exactly as before
+                return u, e
+    with ThreadPoolExecutor(max_workers=min(FETCH_PARALLEL, len(urls))) as ex:
+        for u, res in ex.map(one, urls):
+            ctx._downloads[u] = res
+
+
+def discard_unused_downloads(ctx: Ctx) -> None:
+    """Pages downloaded in parallel but not read (a limit or Stop came first) never become sources: delete them."""
+    for u, res in list(ctx._downloads.items()):
+        if isinstance(res, dict) and res.get("path"):
+            try:
+                Path(res["path"]).unlink(missing_ok=True)
+            except OSError:
+                pass
+        ctx._downloads.pop(u, None)
+
+
+def _fetch_ranked(ctx: Ctx, c: dict, found_via: str) -> int:
+    """One ranked candidate: the reading-limit and time / budget checks, then read it (unchanged order, D-079)."""
+    fetched_so_far = db.q1("SELECT COUNT(*) n FROM sources WHERE case_id=? AND origin IN ('search','followed_link')",
+                           (ctx.case["id"],))["n"]
+    if fetched_so_far >= int(ctx.settings["max_fetch"]):
+        ctx.limit(f"fetch limit ({ctx.settings['max_fetch']} pages for this case, all runs; "
+                  f"can be raised in the Re-run research dialog)")
+    ctx.check_limits("fetch")
+    if c["identity_score"] < 0.3:
+        return 0  # remains visible in the search log as "not fetched (weak identity match)"
+    return fetch_one(ctx, c["url"], {"title": c.get("title", ""), "snippet": c.get("snippet", ""),
+                                     "published": c.get("published", ""), "origin": c.get("origin", "search"),
+                                     "found_via": c.get("found_via") or f"{found_via}: {c.get('purpose','')}"})
 
 
 CRASH_SKIP_REASON = ("skipped: the server restarted while reading this source (it may be too large or too complex "
@@ -647,7 +781,10 @@ def fetch_one(ctx: Ctx, url: str, meta: dict) -> int:
 
 def _fetch_one(ctx: Ctx, url: str, meta: dict) -> int:
     try:
-        res = fetch_url(url)
+        pre = ctx._downloads.pop(url, None)  # D-079: downloaded in parallel already
+        if isinstance(pre, Exception):
+            raise pre
+        res = pre if pre is not None else fetch_url(url)
         meta.update(res)
         if res["content_type"] == "application/pdf":
             ex = extract_file(res["path"])

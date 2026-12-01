@@ -908,3 +908,17 @@ pages).**
 - The combined rank score is a rank fusion (relative); keyword score and meaning similarity are the absolute scores
   a future threshold could use. Diagnostics are recorded only for analyses run after this change.
 
+## D-079 · 2026-12-01 · Faster reading and searching (speed-ups ② and ④) — Accepted (owner 2026-12-01: "前五项 执行"; branch, not merged)
+- **Why:** timing records (D-069) of the 2026-11-30 batch: reading ~2 min, searching ~1 min per case.
+- **② Reading:** the next pages (up to `WFD_FETCH_PARALLEL`=4, at most 2 per website) are downloaded at the same time,
+  never more than the reading limit allows; reading, duplicate checks, relevance and saving stay one at a time in the
+  original ranked order, so the stored sources are the same as before. Pages downloaded but not read (a limit or Stop
+  came first) are deleted. Replaces the unmerged `perf/stage-timing-parallel-fetch` (2026-11-13), rebuilt on current code.
+- **④ Searching:** the searches of one round are sent at the same time (up to `WFD_SEARCH_PARALLEL`=4), never more than
+  the remaining query limit and case budget allow; results are used and recorded in the original order. If a limit stops
+  the round, searches already sent are still recorded (ledger, cache and search log, marked "sent in parallel; not
+  used"), so no paid search goes unrecorded. Cached searches are not sent. The labelled test search provider is unchanged.
+- **Switches:** `WFD_FETCH_PARALLEL=1`, `WFD_SEARCH_PARALLEL=1` restore one at a time.
+- **① (several batches of one model at once):** not in this change — it touches the paid-request path and is done
+  separately with its own tests.
+

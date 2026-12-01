@@ -2,6 +2,12 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
+## 2026-12-01 — Faster reading and searching (branch `perf/parallel-fetch-search`, not merged) — D-079
+- `app/research.py`: `prefetch_downloads` / `discard_unused_downloads` (parallel downloads, ranked processing
+  unchanged); `prefetch_searches` / `flush_prefetch` (parallel searches, ordered recording, unused paid searches
+  recorded); `run_query` and `_fetch_one` use prefetched results.
+- `tests/test_parallel_fetch_search.py` (15 checks).
+
 ## 2026-12-01 — Take a case out of its batch (merged to main 2026-12-01, owner approval) — D-076
 - `app/server.py`: `POST /api/cases/{cid}/leave_batch` (case kept; former batch recorded in settings; 400 if not in a
   batch). `web/app.js`: "Remove from batch" button with an in-page confirmation on the case page.
