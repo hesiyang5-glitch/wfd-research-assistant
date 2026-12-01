@@ -832,6 +832,9 @@ pages).**
   (population, Wikipedia, council agendas, weather) as "name 100%" through automatic aliases "Anderson CA",
   "Anderson California", "Anderson City"; the incident itself appears to have almost no online coverage. Place words in
   the name and codes are not distinctive; place-only aliases are not created and do not count.
+- **Same rule, applied to the Anderson export (2026-11-30):** when the incident name contains its place ('Anderson,
+  CA …'), the place is not a distinctive word, and an automatic alias made only of place words ('Anderson California',
+  'Anderson City', 'Anderson Springs') is not created and cannot make a source relevant.
 - Thresholds (relevant ≥ 0.6, uncertain ≥ 0.4) and the fetch threshold (0.3) are unchanged. "Uncertain" sources are
   still read and still used in analysis (unchanged; flagged on the Sources tab).
 
