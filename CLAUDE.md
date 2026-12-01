@@ -114,6 +114,7 @@ python3 -m tests.test_relevance_aliases # name/place words, distinctive-only ali
 python3 -m tests.test_batch_full_export # full-detail export of selected batch cases = single-case sheets, Case ID/Case columns (D-065)
 python3 -m tests.test_case_nav        # previous / next case of the same batch on the case page, same tab (D-066)
 python3 -m tests.test_queue_pause     # queue pause: nothing new starts while paused, running job cancelled, survives restart, resume order (D-067)
+python3 -m tests.test_identity_discovery # query quoting and job-scoped recovery of identity leads (D-068)
 python3 -m tools.claude_schema_live_check # ONE small PAID live request (asks first): does Anthropic accept Claude's fixed reply schema? (K-70)
 ```
 

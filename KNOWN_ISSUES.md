@@ -12,6 +12,8 @@ Last reviewed: 2026-10-01 (commit `33a0c5e`). Severity: **High** (blocks correct
 
 ## Live verification gaps
 
+D-068 (branch only): the effect on incident-specific source coverage is unmeasured. After a separately approved rerun, compare the Denver case’s Search_Log and Sources against the original export, check which newly fetched pages actually concern the incident, and record the run version.
+
 | ID | Issue | Severity |
 |---|---|---|
 | K-03 | **Output headroom is modest.** Live re-analysis (2026-10-01, `c57214a`) coded all 16 batches, 0 failed. Heaviest batch used 4,811 of 7,500 output tokens for 5 variables (~960/variable vs 1,200 allowed). Watch the logged token counts; raise `OUT_TOKENS_PER_VAR` if a cut-off recurs. | Low |

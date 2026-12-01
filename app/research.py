@@ -162,7 +162,7 @@ def core_query(case: dict, with_year: bool = True) -> str:
     yr = f" {t['years'][0]}" if with_year and t["years"] else ""
     # Short names ("Marshall Fire") are searched as an exact phrase; long descriptive names ("Ahr valley disaster
     # flood") are not, because few sources use exactly that wording (D-043).
-    name = f"\"{case['name']}\"" if len(sig_tokens(case["name"])) <= 3 else case["name"]
+    name = f"\"{case['name']}\"" if len(WORD.findall(case["name"])) <= 3 else case["name"]
     return f"{name} {case['location']}{yr}".strip()
 
 
@@ -369,7 +369,18 @@ def stage_search(ctx: Ctx):
     for l in links:
         ctx.state.setdefault("seed_urls", []).append(l)
     found = gather(ctx, INITIAL_TEMPLATES, 0)
-    return expand_search(ctx, found)
+    found = expand_search(ctx, found)
+    # Identity checks already paid for these leads. Recover them from this job's
+    # log so a resume after identity confirmation also uses the current terms.
+    identity_results = db.q("""SELECT r.url, r.title, r.snippet, r.published, q.purpose
+                               FROM search_results r JOIN search_queries q ON q.id=r.query_id
+                               WHERE q.job_id=? AND q.case_id=? AND q.purpose='identity check'
+                                 AND q.status='ok' ORDER BY r.id""", (ctx.id, ctx.case["id"]))
+    for result in identity_results:
+        text = " ".join(result[key] or "" for key in ("title", "snippet", "url"))
+        result["identity_score"], result["identity_why"] = identity_score(text, ctx.terms, result["published"])
+    # fetch_candidates deduplicates all rounds together and enforces the fetch limit.
+    return found + identity_results
 
 
 def expand_search(ctx: Ctx, found: list[dict]) -> list[dict]:
