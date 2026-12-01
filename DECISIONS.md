@@ -798,3 +798,8 @@ pages).**
 - **Decision:** Previous / Next buttons in the case header, in the batch page's order, staying on the same tab. Display
   only; nothing is saved or changed by navigating.
 
+## D-068 · 2026-11-30 · Retain incident identity leads and broaden descriptive search queries — Implemented on branch, merge pending owner approval
+- **Owner request:** improve discovery for future cases while the batch continues. Implement on `fix/retain-incident-search-leads` and wait for separate approval to merge.
+- **Basis:** case #36's Search_Log quotes the entire five-word Denver incident label in core queries. Code inspection showed that successful identity-check leads were logged but only entered the fetch queue if discovered again.
+- **Decision:** count the words in the original label when applying the existing three-word exact-phrase threshold. Recover successful identity-check leads for the same job and case, re-score them against current incident terms, and pass them through the existing ranking, deduplication and fetch limits.
+- **Verification:** two focused offline regression tests passed. Live retrieval quality and end-to-end batch behavior await verification. Previously collected sources require a separate research run to benefit from this change.
