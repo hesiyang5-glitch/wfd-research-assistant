@@ -619,6 +619,8 @@ function renderBatchKeepScroll(id) { const y = window.scrollY; renderBatch(id).t
 async function renderBatch(id) {
   const b = await api("GET", `/api/batches/${id}`);
   const active = b.cases.some((c) => c.job && ["running", "queued"].includes(c.job.status));
+  let qpos = {};  // D-071: case id → position in the whole server queue (1 = next)
+  try { (await api("GET", "/api/queue")).order.forEach((q, i) => { if (!(q.case_id in qpos)) qpos[q.case_id] = { pos: i + 1, job: q.id }; }); } catch (e) { /* queue unavailable */ }
   app.innerHTML = `<div class="row"><div><a href="#/cases" class="small">← ${t("cases_title")}</a><h1>📁 ${esc(b.name)}</h1>
       <div class="muted">${L("批次", "Batch")} #${b.id} · ${b.n_cases} ${L("个案例", "cases")} · ${esc(L(RUN_MODES[b.run_mode]?.title[0] || "", RUN_MODES[b.run_mode]?.title[1] || ""))}${b.mode ? ` · ${esc(modeText(b.mode))}` : ""} · ${fmtTime(b.created_at)}</div></div></div>
     <div class="panel"><div class="kv"><div>${L("状态", "Status")}</div><div>${batchCounts(b.counts)}</div>
@@ -634,8 +636,14 @@ async function renderBatch(id) {
       <p class="small muted" style="margin:6px 0 0">${L("勾选下表中已完成的案例（未完成的不能选），再选择导出方式。", "Tick finished cases in the table below (unfinished ones cannot be ticked), then choose an export.")}</p></div>
     <div class="panel" style="padding:0"><table><thead><tr><th><input type="checkbox" id="mrAll" title="${esc(L("全选已完成的案例", "Select all finished cases"))}" aria-label="${esc(L("全选已完成的案例", "Select all finished cases"))}"></th><th>#</th><th>${t("c_name")}</th><th>${t("c_status")}</th><th>${t("c_sources")}</th><th>${t("c_confirmed")}</th><th>${L("已花费 / 上限", "Spent / cap")}</th></tr></thead>
     <tbody>${b.cases.map((c) => `<tr class="click" data-id="${c.id}"><td class="mr-td">${mrDone(c) ? `<input type="checkbox" class="mr-pick" data-pick="${c.id}" ${mrSel(b.id).has(c.id) ? "checked" : ""} aria-label="${esc(L("选择", "Select") + " " + c.name)}">` : `<input type="checkbox" disabled title="${esc(L("尚未完成分析", "Not finished / not analysed yet"))}">`}</td><td>${c.id}</td><td><b>${esc(c.name)}</b><div class="small muted">${esc(c.location)} · ${esc(c.date_text)}</div></td>
-      <td>${statusBadge(c.job, "")}<div class="small" style="margin-top:4px">${statusPills(c.statuses)}</div></td><td>${c.n_sources}</td><td>${c.n_confirmed}</td><td class="small">${money(c.spent_usd)} / ${money(c.budget_usd)}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">${t("none")}</td></tr>`}</tbody></table></div>`;
-  $$("tr.click[data-id]").forEach((tr) => (tr.onclick = (e) => { if (e.target.closest(".mr-td")) return; location.hash = `#/case/${tr.dataset.id}/progress`; }));
+      <td>${statusBadge(c.job, "")}${qpos[c.id] ? ` <span class="small muted">${L("队列第", "queue #")}${qpos[c.id].pos}${L(" 位", "")}</span>${qpos[c.id].pos > 1 ? ` <button class="small run-next" data-job="${qpos[c.id].job}" title="${esc(L("移到队列最前面：当前任务结束后先分析这个案例", "Move to the front: this case starts as soon as the current job ends"))}">${L("先跑这个", "Run next")}</button>` : ""}` : ""}<div class="small" style="margin-top:4px">${statusPills(c.statuses)}</div></td><td>${c.n_sources}</td><td>${c.n_confirmed}</td><td class="small">${money(c.spent_usd)} / ${money(c.budget_usd)}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">${t("none")}</td></tr>`}</tbody></table></div>`;
+  $$("tr.click[data-id]").forEach((tr) => (tr.onclick = (e) => { if (e.target.closest(".mr-td") || e.target.closest(".run-next")) return; location.hash = `#/case/${tr.dataset.id}/progress`; }));
+  $$(".run-next").forEach((bt) => (bt.onclick = async (e) => {
+    e.stopPropagation();
+    const r = await api("POST", `/api/jobs/${bt.dataset.job}/run_next`);
+    toast(L(`已移到队列第 ${r.position} 位`, `Moved to queue position ${r.position}`));
+    renderBatchKeepScroll(id);
+  }));
   $("#batchAnalyzeBtn").onclick = () => analyzeBatch(b);
   wireQueueBox(() => renderBatchKeepScroll(id));
   // D-062: pick finished cases for the model-rows export; the choice survives the page's auto-refresh
@@ -772,7 +780,7 @@ async function tabProgress(c, body) {
       <div class="stepper ${j.status === "running" ? "running" : ""}">${stages.map((s, i) => `<div class="st ${i < cur || j.status === "done" ? "done" : i === cur ? "cur" : ""}">${s === "sources" ? esc(L("来源已就绪", "Sources ready")) : t("st_" + s)}</div>`).join("")}</div>
       <div class="bar"><i style="width:${Math.round((j.progress || 0) * 100)}%"></i></div>
       ${await queueBox()}
-      <div class="row" style="margin-top:10px">${statusBadge(j)}<span>${esc(j.message || "")}</span><span class="spacer"></span>
+      <div class="row" style="margin-top:10px">${statusBadge(j)}<span>${esc(j.message || "")}</span>${await queuePosHtml(j)}<span class="spacer"></span>
       ${["running", "queued"].includes(j.status) ? `<button class="danger" id="cancelBtn">${t("cancel")}</button>`
         : searchOnly ? `<button id="rerunBtn">${t("rerun")}</button> <a href="${srcLink(c.id, "sources", false)}"><button>${L("导出来源清单", "Export source list")}</button></a> <button id="recodeBtn">${L("分析已选来源", "Analyze selected sources")}</button> <a href="#/case/${c.id}/sources"><button class="primary">${L("查看来源", "View sources")} →</button></a>`
         : `<button id="rerunBtn">${t("rerun")}</button> <button id="recodeBtn">${t("recode")}</button> <a href="#/case/${c.id}/review"><button class="primary">${t("tab_review")} →</button></a>`}</div>
@@ -801,6 +809,9 @@ async function tabProgress(c, body) {
     on("#cancelBtn", async () => { await api("POST", `/api/jobs/${j.id}/cancel`); draw(); });
     on("#cancelBtn2", async () => { await api("POST", `/api/jobs/${j.id}/cancel`); draw(); });
     wireQueueBox(draw);
+    const rn = $("#runNextBtn");
+    if (rn) rn.onclick = async () => { const r = await api("POST", `/api/jobs/${rn.dataset.job}/run_next`);
+      toast(L(`已移到队列第 ${r.position} 位`, `Moved to queue position ${r.position}`)); draw(); };
     on("#codingOkBtn", async () => { await api("POST", `/api/jobs/${j.id}/resume`, { coding_approved: true }); draw(); });
     $$("[data-stop-prov]", body).forEach((b) => (b.onclick = async () => {
       const prov = b.dataset.stopProv;
@@ -870,6 +881,16 @@ async function queueBox() {
   return `<div class="row" id="queueBox" style="gap:8px;align-items:center;margin:6px 0">
     <span class="small muted">${q.running ? `${L("正在运行", "Running")}: #${q.running.case_id} ${esc(q.running.name)}` : ""}${q.queued ? ` · ${q.queued} ${L("个排队中", "queued")}` : ""}</span>
     <button class="small danger" id="queueStopBtn">${L("停止并暂停队列", "Stop and pause queue")}</button></div>`;
+}
+// D-071: a queued case shows its place in the server queue and can be moved to the front
+async function queuePosHtml(j) {
+  if (!j || j.status !== "queued") return "";
+  let order = [];
+  try { order = (await api("GET", "/api/queue")).order || []; } catch (e) { return ""; }
+  const i = order.findIndex((q) => q.id === j.id);
+  if (i < 0) return "";
+  return ` <span class="small muted">${L("队列第", "queue #")}${i + 1}${L(" 位", "")}</span>` + (i > 0
+    ? ` <button class="small" id="runNextBtn" data-job="${j.id}">${L("先跑这个", "Run next")}</button>` : "");
 }
 function wireQueueBox(redraw) {
   const on = (sel, fn) => { const el = $(sel); if (el) el.onclick = fn; };

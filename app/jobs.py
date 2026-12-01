@@ -96,6 +96,28 @@ def recover_interrupted() -> dict:
     return {"interrupted_calls": len(calls), "paused_jobs": paused}
 
 
+# D-071: the researcher can move a queued job to the front ("Run next"). The latest "Run next" click goes first; all
+# other jobs keep their original order (by id). Stored in the job's params (no database change).
+QUEUE_ORDER = "COALESCE(json_extract(params_json, '$.run_next_at'), 0) DESC, id"
+
+
+def queue_list() -> list[dict]:
+    """Queued jobs in the order the worker will take them."""
+    return db.q("SELECT j.id, j.case_id, j.kind, c.name, c.batch_id FROM jobs j JOIN cases c ON c.id=j.case_id "
+                "WHERE j.status='queued' ORDER BY " + QUEUE_ORDER.replace("params_json", "j.params_json").replace(", id", ", j.id"))
+
+
+def run_next(job_id: int) -> dict:
+    j = db.q1("SELECT id, status, params_json FROM jobs WHERE id=?", (job_id,))
+    if not j or j["status"] != "queued":
+        raise ValueError("only a queued job can be moved to the front")
+    p = json.loads(j["params_json"] or "{}")
+    p["run_next_at"] = time.time()
+    db.update("jobs", job_id, {"params_json": json.dumps(p)})
+    _wake.set()
+    return {"ok": True, "position": [q["id"] for q in queue_list()].index(job_id) + 1}
+
+
 def queue_paused() -> dict | None:
     """D-067: when the researcher pauses the queue, no NEW job starts (queued jobs wait). Stored in the database, so it
     also holds after a restart or deploy until the researcher resumes it."""
@@ -127,7 +149,7 @@ def _loop():
             _wake.wait(timeout=2.0)
             _wake.clear()
             continue
-        job = db.q1("SELECT * FROM jobs WHERE status='queued' ORDER BY id LIMIT 1")
+        job = db.q1("SELECT * FROM jobs WHERE status='queued' ORDER BY " + QUEUE_ORDER + " LIMIT 1")
         if not job:
             _wake.wait(timeout=2.0)
             _wake.clear()

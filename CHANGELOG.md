@@ -13,6 +13,13 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 - `web/app.js`: batch page and case Progress page show "Stop and pause queue" (asks first; cancels the running job
   before its next request and starts nothing else) and, when paused, a banner with "Resume queue".
 - `tests/test_queue_pause.py` (11 checks, worker loop + browser).
+## 2026-11-30 — Choose which queued case runs next (branch `feature/queue-order`, NOT merged) — D-071
+- `app/jobs.py`: the worker takes queued jobs by `QUEUE_ORDER` — the latest "Run next" first, then the original order;
+  `queue_list()`, `run_next()`. Stored as `run_next_at` in the job's params (no database change).
+- `app/server.py`: `POST /api/jobs/{id}/run_next`; `/api/queue` returns the order.
+- `web/app.js`: batch page shows each queued case's queue position with "Run next"; the case Progress page too.
+- `tests/test_queue_order.py` (10 checks, worker order + browser).
+
 ## 2026-11-30 — Timing records (merged to main 2026-11-30, owner approval) — D-069
 - `app/research.py`: each job records working seconds per stage (paused time excluded, summed over resumes), each
   provider's coding seconds, and the server's resident memory sampled at every saved step (`timing_summary`).

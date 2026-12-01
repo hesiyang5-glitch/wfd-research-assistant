@@ -822,3 +822,9 @@ pages).**
   per stage and per coding provider, sampled memory. The speed-up steps are decided on these numbers.
 - Memory is sampled at saved steps, so short spikes between samples can be missed.
 
+## D-071 · 2026-11-30 · Choose which queued case runs next — Proposed (branch `feature/queue-order`, not merged)
+- **Owner request:** choose which case in the queue is analysed first.
+- **Decision:** a "Run next" button on queued cases (batch page and Progress page) moves that job to the front; the
+  job that is running is not interrupted; other jobs keep their order; the latest click wins. Costs and budgets are
+  unchanged (order only).
+
