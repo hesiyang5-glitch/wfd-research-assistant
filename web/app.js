@@ -612,6 +612,7 @@ function batchCounts(counts) {
 
 // D-062: finished = latest job done and a model analysis exists (same rule as the server's export)
 const MR_SELECTION = {};
+const FD_UNREV = {};  // D-065: the "incl. unreviewed" tick survives the page's auto-refresh
 function mrSel(bid) { return (MR_SELECTION[bid] = MR_SELECTION[bid] || new Set()); }
 function mrDone(c) { return !!(c.analyzed && c.job && c.job.status === "done"); }
 function renderBatchKeepScroll(id) { const y = window.scrollY; renderBatch(id).then(() => window.scrollTo(0, y)); }
@@ -626,8 +627,10 @@ async function renderBatch(id) {
       <div class="row" style="gap:8px;flex-wrap:wrap"><button class="primary" id="batchAnalyzeBtn">${L("分析整批", "Analyze whole batch")}</button>
         <a href="/api/batches/${b.id}/export"><button>${L("导出整批 Excel（仅已复核的值）", "Export batch Excel (reviewed values)")}</button></a>
         <a href="/api/batches/${b.id}/export?unreviewed=1"><button>${L("导出整批 Excel（含未复核建议，已标记）", "Export batch Excel (incl. unreviewed, marked)")}</button></a>
+        <button id="fdExportBtn" title="${esc(L("与单个案例导出相同的全部工作表（结果、证据、模型建议、来源、搜索日志、费用等），所选案例合并在一个文件里，每行前两列标明案例。", "The same sheets as the single-case export (results, evidence, model suggestions, sources, search log, usage…) for the selected cases in one file; the first two columns of every row name the case."))}">${L("导出所选案例的完整细节", "Export full details (selected)")} <span id="fdCount"></span></button>
+        <label class="small" style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap"><input type="checkbox" id="fdUnrev" style="width:auto;margin:0" ${FD_UNREV[b.id] ? "checked" : ""}>${L("包含未复核的模型建议（已标记）", "incl. unreviewed suggestions (marked)")}</label>
         <button id="mrExportBtn" title="${esc(L("工作簿原有的列；每个案例一行 Claude、一行 GPT；案例之间空一行。只含已完成分析的案例。模型建议未经人工复核。", "Workbook columns; one Claude row and one GPT row per case; a blank row between cases. Finished, analysed cases only. Model suggestions are not human-reviewed."))}">${L("导出所选案例的模型答案", "Export model answers (selected)")} <span id="mrCount"></span></button></div>
-      <p class="small muted" style="margin:6px 0 0">${L("勾选下表中已完成的案例（未完成的不能选）。", "Tick finished cases in the table below (unfinished ones cannot be ticked).")}</p></div>
+      <p class="small muted" style="margin:6px 0 0">${L("勾选下表中已完成的案例（未完成的不能选），再选择导出方式。", "Tick finished cases in the table below (unfinished ones cannot be ticked), then choose an export.")}</p></div>
     <div class="panel" style="padding:0"><table><thead><tr><th><input type="checkbox" id="mrAll" title="${esc(L("全选已完成的案例", "Select all finished cases"))}" aria-label="${esc(L("全选已完成的案例", "Select all finished cases"))}"></th><th>#</th><th>${t("c_name")}</th><th>${t("c_status")}</th><th>${t("c_sources")}</th><th>${t("c_confirmed")}</th><th>${L("已花费 / 上限", "Spent / cap")}</th></tr></thead>
     <tbody>${b.cases.map((c) => `<tr class="click" data-id="${c.id}"><td class="mr-td">${mrDone(c) ? `<input type="checkbox" class="mr-pick" data-pick="${c.id}" ${mrSel(b.id).has(c.id) ? "checked" : ""} aria-label="${esc(L("选择", "Select") + " " + c.name)}">` : `<input type="checkbox" disabled title="${esc(L("尚未完成分析", "Not finished / not analysed yet"))}">`}</td><td>${c.id}</td><td><b>${esc(c.name)}</b><div class="small muted">${esc(c.location)} · ${esc(c.date_text)}</div></td>
       <td>${statusBadge(c.job, "")}<div class="small" style="margin-top:4px">${statusPills(c.statuses)}</div></td><td>${c.n_sources}</td><td>${c.n_confirmed}</td><td class="small">${money(c.spent_usd)} / ${money(c.budget_usd)}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">${t("none")}</td></tr>`}</tbody></table></div>`;
@@ -636,9 +639,12 @@ async function renderBatch(id) {
   // D-062: pick finished cases for the model-rows export; the choice survives the page's auto-refresh
   const sel = mrSel(b.id), doneIds = b.cases.filter(mrDone).map((c) => c.id);
   const sync = () => { $("#mrCount").textContent = `(${sel.size})`; $("#mrExportBtn").disabled = !sel.size;
+    $("#fdCount").textContent = `(${sel.size})`; $("#fdExportBtn").disabled = !sel.size;
     $("#mrAll").checked = doneIds.length > 0 && doneIds.every((x) => sel.has(x)); $("#mrAll").disabled = !doneIds.length; };
   $$(".mr-pick").forEach((cb) => (cb.onchange = () => { const x = Number(cb.dataset.pick); cb.checked ? sel.add(x) : sel.delete(x); sync(); }));
   $("#mrAll").onchange = () => { doneIds.forEach((x) => ($("#mrAll").checked ? sel.add(x) : sel.delete(x))); renderBatchKeepScroll(id); };
+  $("#fdUnrev").onchange = () => (FD_UNREV[b.id] = $("#fdUnrev").checked);
+  $("#fdExportBtn").onclick = () => { if (sel.size) location.href = `/api/batches/${b.id}/export_full?cases=${[...sel].join(",")}&unreviewed=${$("#fdUnrev").checked ? 1 : 0}`; };
   $("#mrExportBtn").onclick = () => { if (sel.size) location.href = `/api/batches/${b.id}/export_models?cases=${[...sel].join(",")}`; };
   sync();
   if (!active && POLL) { clearInterval(POLL); POLL = null; }

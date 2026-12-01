@@ -788,4 +788,9 @@ pages).**
   no source. The limit now counts working time only (bug fix within the owner-approved D-064 work).
 - Models behaved correctly on the wrong evidence (mostly INSUFFICIENT); the fixes are in source selection, not coding.
 - Not verified live yet: affected cases must be re-researched and re-analysed (paid; owner asks per case).
+## D-065 · 2026-11-30 · Full-detail export of selected batch cases — Proposed (branch `feature/batch-full-export`, not merged)
+- **Owner request:** export the selected batch cases with the same amount of detail as a single-case export.
+- **Decision:** reuse the single-case Excel export for each case (so content cannot drift between the two) and stack
+  each sheet's rows in one workbook, with Case ID and Case as the first two columns. Reviewed-only by default; the
+  researcher can include unreviewed suggestions (marked) exactly as in the single-case export. Read-only.
 

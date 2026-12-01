@@ -19,6 +19,14 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 - F6 `app/research.py`: the per-job time limit counts working time only (`active_seconds`), not time paused waiting for
   the researcher (incident choice, cost approval, Resume after a restart).
 - `tests/test_relevance_aliases.py` (23 checks, including the Chucky and Oroville reproductions).
+## 2026-11-30 — Full-detail export of selected batch cases (branch `feature/batch-full-export`, NOT merged) — D-065
+- `app/batches.py`: `full_details_xlsx` builds each selected case's single-case Excel export (`export.xlsx`) and
+  combines the sheets into one workbook, every row prefixed with Case ID and Case; Field_Mapping once per workbook
+  version; README lists included / skipped cases and which values were exported.
+- `app/server.py`: `GET /api/batches/{id}/export_full?cases=…&unreviewed=0|1`.
+- `web/app.js`: batch page "Export full details (selected)" with "incl. unreviewed suggestions (marked)"; uses the
+  same tick boxes as the model-rows export.
+- `tests/test_batch_full_export.py` (15 checks, offline + browser).
 
 ## 2026-11-30 — Model-rows export of selected batch cases (merged to main 2026-11-30, owner approval) — D-062
 - `app/batches.py`: `model_rows_xlsx` — README, Model_Rows (column A "Model", then the workbook's own columns; per

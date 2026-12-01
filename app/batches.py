@@ -422,3 +422,88 @@ def model_rows_xlsx(batch_id: int, case_ids: list[int] | None = None) -> tuple[b
     buf = _io.BytesIO()
     wb.save(buf)
     return buf.getvalue(), {"included": written, "skipped": [{"id": c["id"], "reason": w} for c, w in skipped]}
+
+
+# ---------------------------------------------------------------------------------------------------------------- D-065
+# Full-detail export of selected batch cases: exactly the sheets of the single-case Excel export (it is built by
+# export.xlsx for each case, so nothing is left out or computed differently), combined into one workbook with
+# "Case ID" and "Case" as the first two columns of every sheet. Field_Mapping is the same for every case on the same
+# workbook version and is written once per version.
+def full_details_xlsx(batch_id: int, case_ids: list[int] | None = None, include_unreviewed: bool = False) -> tuple[bytes, dict]:
+    import io as _io
+    import openpyxl
+    from openpyxl.styles import Font
+    from . import export
+    b = db.q1("SELECT * FROM batches WHERE id=?", (batch_id,))
+    cases = db.q("SELECT * FROM cases WHERE batch_id=? ORDER BY id", (batch_id,))
+    if case_ids:
+        wanted = set(case_ids)
+        cases = [c for c in cases if c["id"] in wanted]
+    out = openpyxl.Workbook()
+    readme = out.active
+    readme.title = "README"
+    sheets: dict[str, object] = {}
+    headers: dict[str, list] = {}
+    mapping_written: set = set()
+    done, skipped = [], []
+    for c in cases:
+        try:
+            wb = openpyxl.load_workbook(_io.BytesIO(export.xlsx(c["id"], include_unreviewed)))
+        except Exception as e:  # one broken case must not stop the others
+            skipped.append({"id": c["id"], "reason": f"export failed: {type(e).__name__}: {e}"[:200]})
+            continue
+        done.append(c)
+        for ws in wb.worksheets:
+            if ws.title == "README":
+                continue
+            rows = [list(r) for r in ws.iter_rows(values_only=True)]
+            if not rows:
+                continue
+            if ws.title == "Field_Mapping":
+                schema = next((str(r[1]) for r in wb["README"].iter_rows(values_only=True) if r and r[0] == "Schema version"), "")
+                if schema in mapping_written:
+                    continue
+                mapping_written.add(schema)
+                prefix = ["Schema version"]
+                vals = [schema]
+            else:
+                prefix, vals = ["Case ID", "Case"], [c["id"], c["name"]]
+            sh = sheets.get(ws.title)
+            if sh is None:
+                sh = out.create_sheet(ws.title)
+                sheets[ws.title] = sh
+                headers[ws.title] = rows[0]
+                sh.append(prefix + list(rows[0]))
+                for cell in sh[1]:
+                    cell.font = Font(bold=True)
+                sh.freeze_panes = "C2" if prefix[0] == "Case ID" else "B2"
+            body = rows[1:]
+            # a sheet whose header differs between cases (different workbook version): repeat the header for clarity
+            if list(rows[0]) != list(headers[ws.title]):
+                sh.append([])
+                sh.append(prefix + list(rows[0]))
+                for cell in sh[sh.max_row]:
+                    cell.font = Font(bold=True)
+            for r in body:
+                if not any(v not in (None, "") for v in r):
+                    sh.append([])
+                    continue
+                sh.append(vals + r)
+    info = [["WFD Coding Assistant — full-detail export of selected batch cases (D-065)"],
+            ["Batch", b["name"] if b else ""],
+            ["Exported at", dt.datetime.now().isoformat(timespec="seconds")],
+            ["Values exported", "Reviewed values + UNREVIEWED model suggestions (marked)" if include_unreviewed else
+             "Human-reviewed values only; everything else left blank"],
+            ["Layout", "The same sheets as the single-case Excel export, with every case's rows one after another. "
+                       "Columns A–B (Case ID, Case) say which case a row belongs to; filter on them to see one case."],
+            ["Cases included", len(done)]] + [[f"  #{c['id']}", c["name"], c.get("location") or "", c.get("date_text") or ""]
+                                             for c in done] + \
+           ([["Cases skipped", len(skipped)]] + [[f"  #{s['id']}", s["reason"]] for s in skipped] if skipped else [])
+    for r in info:
+        readme.append(r)
+    readme["A1"].font = Font(bold=True, size=13)
+    readme.column_dimensions["A"].width = 22
+    readme.column_dimensions["B"].width = 100
+    buf = _io.BytesIO()
+    out.save(buf)
+    return buf.getvalue(), {"included": [c["id"] for c in done], "skipped": skipped}
