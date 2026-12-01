@@ -771,3 +771,18 @@ pages).**
 - **Open:** the columns are the workbook the app currently uses (`MASTER_WFD_Pilot_Workbook_v1.7`). The owner's
   sheet is v1.9; adopting v1.9 needs the file and a schema check (see K-76).
 
+## D-064 · 2026-11-30 · Relevance, alias and memory fixes after the first real batch — Proposed (branch `fix/relevance-aliases`, not merged)
+- **Evidence (owner exports):** "2021 Texas Amber Alert (Chucky)" was coded from three February 2021 winter-storm
+  reports. "Texas Department" / "Texas DPS" were discovered keywords anchored on the name word "Texas" and became
+  automatic aliases, so the reports scored "name 100%"; the year "2021" and "Texas" as name words already made any
+  Texas 2021 document half-match. Reading stopped when a large scanned PDF took the server down, and Analyze whole
+  batch then analysed the case although its research was paused. "Oroville Dam" read the NIST Camp Fire report,
+  Hungry Horse Dam and other Butte County pages through the aliases "Butte County", "Dam Spillway", "Damage"; very long
+  unrelated documents then competed for each variable's 8 passages.
+- **Owner approval 2026-11-30 (all five fixes):** F1 years are not name words and state / country names in the name are
+  place words (kept as name words when fewer than two others would remain); F2 aliases only from distinctive name
+  words; F3 batch analysis skips paused research; F4 PDF size / page / OCR limits; F5 at most 3 passages per source per
+  variable (new analysis version; reviewed and earlier results untouched).
+- Models behaved correctly on the wrong evidence (mostly INSUFFICIENT); the fixes are in source selection, not coding.
+- Not verified live yet: affected cases must be re-researched and re-analysed (paid; owner asks per case).
+

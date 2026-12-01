@@ -212,6 +212,9 @@ def passage_block(p: dict, src_meta: dict) -> str:
             f"{m.get('published_date') or 'date unknown'}; {loc}{'; ' + '; '.join(flags) if flags else ''})\n{p['text']}")
 
 
+MAX_PASSAGES_PER_SOURCE = 3  # D-064
+
+
 def build_batches(case_id: int, fields: list[dict], settings: dict):
     passages = load_case_passages(case_id)
     from .retrieval import get_index
@@ -220,8 +223,19 @@ def build_batches(case_id: int, fields: list[dict], settings: dict):
     limit = int(settings.get("max_passages_per_call", 40))
     per_var = {}
     for f in fields:
-        hits = index.search(variable_query(f), k=k)
-        per_var[f["name"]] = [h["id"] for h in hits]
+        # D-064: at most MAX_PASSAGES_PER_SOURCE of a variable's k passages from one source, so one very long document
+        # (e.g. an unrelated 600-page report) cannot fill every place; the next-best passages from other sources
+        # take the freed places. Order (best first) is kept.
+        hits = index.search(variable_query(f), k=k * 4)
+        kept, per_src = [], {}
+        for h in hits:
+            if per_src.get(h["source_id"], 0) >= MAX_PASSAGES_PER_SOURCE:
+                continue
+            per_src[h["source_id"]] = per_src.get(h["source_id"], 0) + 1
+            kept.append(h)
+            if len(kept) >= k:
+                break
+        per_var[f["name"]] = [h["id"] for h in kept]
     # group by codebook section, then split so each call stays within the passage batch size
     groups: dict[str, list[dict]] = {}
     for f in fields:
@@ -556,7 +570,8 @@ def evidence_snapshot(case_id: int, pmap: dict, smeta: dict, codebook: str, sett
     srcs = sorted({p["source_id"] for p in pmap.values()})
     retrieval = {"passages_per_variable": int(settings.get("passages_per_variable", 8)),
                  "max_passages_per_call": int(settings.get("max_passages_per_call", 40)),
-                 "max_vars_per_call": MAX_VARS_PER_CALL, "semantic_method": getattr(index, "semantic_method", None)}
+                 "max_vars_per_call": MAX_VARS_PER_CALL, "semantic_method": getattr(index, "semantic_method", None),
+                 "max_passages_per_source": MAX_PASSAGES_PER_SOURCE}
     h = hashlib.sha256()
     for pid in sorted(pmap):
         h.update(pid.encode()); h.update(b"\0"); h.update(pmap[pid]["text"].encode()); h.update(b"\1")
@@ -588,7 +603,7 @@ def analysis_spec(codebook: str, settings: dict) -> int:
     from .llm.structured import RESPONSE_SCHEMA_VERSION
     batching = {"passages_per_variable": int(settings.get("passages_per_variable", 8)),
                 "max_passages_per_call": int(settings.get("max_passages_per_call", 40)),
-                "max_vars_per_call": MAX_VARS_PER_CALL}
+                "max_vars_per_call": MAX_VARS_PER_CALL, "max_passages_per_source": MAX_PASSAGES_PER_SOURCE}
     rules_sha = hashlib.sha256(PROMPT_RULES.encode()).hexdigest()[:24]
     comp = {"prompt_version": PROMPT_VERSION, "rules_sha": rules_sha, "response_schema": RESPONSE_SCHEMA_VERSION,
             "batching": batching, "codebook": codebook}

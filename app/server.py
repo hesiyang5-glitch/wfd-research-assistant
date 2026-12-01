@@ -493,6 +493,13 @@ def api_batch_analyze(h, bid, body, **_):
         if db.q1("SELECT id FROM jobs WHERE case_id=? AND status IN ('queued','running')", (c["id"],)):
             skipped.append({"id": c["id"], "name": c["name"], "why": "a job is already queued or running"})
             continue
+        last = db.q1("SELECT kind, status, message FROM jobs WHERE case_id=? ORDER BY id DESC LIMIT 1", (c["id"],))
+        if last and last["kind"] == "research" and last["status"] in ("needs_input", "paused"):
+            # D-064: research interrupted or waiting for the researcher (year choice, cost approval, restart):
+            # analysing now would code from an incomplete, possibly wrong set of sources
+            skipped.append({"id": c["id"], "name": c["name"], "why": "research is paused / waiting for you — finish it "
+                            "first (" + (last["message"] or "needs your input")[:80] + ")"})
+            continue
         if usable_passage_count(c["id"]) == 0:
             skipped.append({"id": c["id"], "name": c["name"], "why": "no usable source text yet"})
             continue
