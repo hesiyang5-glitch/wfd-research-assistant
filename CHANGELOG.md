@@ -6,6 +6,20 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 
 
 
+## 2026-11-30 — Relevance and memory fixes from the first real batch (branch `fix/relevance-aliases`, NOT merged) — D-064
+- F1 `app/research.py`: years are not name words; U.S. state / country names in the incident name are place words
+  (when ≥ 2 other name words remain); a 2-letter state code in the location also matches the state's name.
+- F2 `app/search/expansion.py`: automatic aliases only from distinctive name words (`GENERIC_NAME_WORDS`; not from
+  location-only words, states, countries or years).
+- F3 `app/server.py`: Analyze whole batch skips cases whose research job is paused / waiting, with the reason.
+- F4 `app/ingest.py`: PDFs over 30 MB are not read; at most 300 pages; at most 30 pages OCR'd; pages are closed after
+  reading; the source records any cut.
+- F5 `app/coding.py`: at most 3 of a variable's passages from one source; recorded in the analysis version and the
+  evidence version (new analysis version; earlier results keep theirs).
+- F6 `app/research.py`: the per-job time limit counts working time only (`active_seconds`), not time paused waiting for
+  the researcher (incident choice, cost approval, Resume after a restart).
+- `tests/test_relevance_aliases.py` (23 checks, including the Chucky and Oroville reproductions).
+
 ## 2026-11-30 — Model-rows export of selected batch cases (merged to main 2026-11-30, owner approval) — D-062
 - `app/batches.py`: `model_rows_xlsx` — README, Model_Rows (column A "Model", then the workbook's own columns; per
   case a Claude row and a GPT row; a blank row between cases), Cell_Status (same grid: state and evidence status of

@@ -173,6 +173,18 @@ www com org net html https http pdf
 """.split())
 
 
+# D-064: words that describe a KIND of event, alert or place rather than one incident; never alias anchors
+GENERIC_NAME_WORDS = set("""
+dam dams levee spillway fire fires wildfire wildfires bushfire flood floods flooding flash storm storms hurricane
+hurricanes tornado tornadoes tornados typhoon cyclone earthquake earthquakes quake tsunami blizzard freeze winter snow
+snowstorm ice heat heatwave landslide mudslide eruption volcano alert alerts warning warnings false erroneous errant
+inadvertent emergency siren sirens evacuation evacuations shooter shooting hack hacked failure failures incident
+incidents series notification notifications early damage disaster disasters crisis amber blue silver power outage
+shutoff public safety school university elementary valley river lake creek hill hills country county city state
+statewide northern southern eastern western north south east west central coast coastal gulf bay area region tropical
+""".split())
+
+
 def _tokens(text: str) -> list[str]:
     return re.findall(r"[^\W\d_][^\W_]{2,}", text or "")
 
@@ -198,7 +210,12 @@ def discover_keywords(results: list[dict], terms: dict, min_sites: int = 2, top:
     local-language sources about this incident.
     """
     known = set(terms.get("name", [])) | set(terms.get("loc", [])) | {a for al in terms.get("aliases", []) for a in al}
-    anchors = [t for t in (list(terms.get("name", [])) + list(terms.get("loc", []))) if len(t) >= 3]
+    # D-064: only DISTINCTIVE words of the incident name may anchor an automatic alias. Place words that appear only in
+    # the location ("Butte County" ← butte), state / country names, years and generic hazard / alert words ("Dam
+    # Spillway", "Damage" ← dam; "Texas Department" ← texas) turned unrelated documents into "name 100%" matches.
+    loc_only = set(terms.get("loc", [])) - set(terms.get("name", []))
+    anchors = [t for t in terms.get("name", []) if len(t) >= 3 and t not in GENERIC_NAME_WORDS and t not in loc_only
+               and not re.fullmatch(r"\d+", t)]
     sites: dict[str, set] = defaultdict(set)
     shown: dict[str, str] = {}
     for r in results:

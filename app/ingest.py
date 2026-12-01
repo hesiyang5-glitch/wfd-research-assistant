@@ -134,14 +134,29 @@ def _ocr_available() -> bool:
         return False
 
 
+# D-064: memory guards for the 512 MB server. A large scanned exhibit (hundreds of pages, each rendered and OCR'd) or a
+# very long PDF read with table detection could take the whole server down mid-run.
+PDF_MAX_BYTES = 30 * 1024 * 1024   # larger PDFs are not read at all (add the text manually if it is needed)
+PDF_MAX_PAGES = 300                # pages after this are not read; the source records that it was cut
+OCR_MAX_PAGES = 30                 # pages without a text layer that are OCR'd per PDF
+
+
 def extract_pdf(path: str | Path) -> dict:
     import pdfplumber
+    size = Path(path).stat().st_size
+    if size > PDF_MAX_BYTES:
+        raise FetchError(f"PDF too large to read safely on this server ({size / 1024 / 1024:.0f} MB > "
+                         f"{PDF_MAX_BYTES // 1024 // 1024} MB) — add the text manually if it is needed")
     pages = []
     empty_pages = []
     title = ""
+    total_pages = 0
     with pdfplumber.open(str(path)) as pdf:
         title = (pdf.metadata or {}).get("Title", "") or ""
+        total_pages = len(pdf.pages)
         for i, pg in enumerate(pdf.pages, start=1):
+            if i > PDF_MAX_PAGES:
+                break
             try:
                 txt = _page_text_with_tables(pg)
             except Exception:
@@ -149,28 +164,40 @@ def extract_pdf(path: str | Path) -> dict:
                     txt = pg.extract_text() or ""
                 except Exception:
                     txt = ""
+            finally:
+                try:
+                    pg.close()  # free the page's cached layout objects; memory otherwise grows page by page
+                except Exception:
+                    pass
             if len(txt.strip()) < 30:
                 empty_pages.append(i)
             pages.append({"page": i, "text": txt})
     _strip_repeated_lines(pages)
     ocr_status = "not_needed"
+    cut_note = (f"; only the first {PDF_MAX_PAGES} of {total_pages} pages were read" if total_pages > PDF_MAX_PAGES else "")
     if empty_pages:
         if _ocr_available():
             import pypdfium2 as pdfium
             import pytesseract
             doc = pdfium.PdfDocument(str(path))
             done = 0
-            for i in empty_pages:
+            skipped_ocr = empty_pages[OCR_MAX_PAGES:]
+            for i in empty_pages[:OCR_MAX_PAGES]:
                 try:
                     img = doc[i - 1].render(scale=2.0).to_pil()
                     pages[i - 1]["text"] = pytesseract.image_to_string(img)
                     pages[i - 1]["ocr"] = True
                     done += 1
+                    img.close()
                 except Exception:
                     pass
             ocr_status = f"ocr_applied: {done}/{len(empty_pages)} page(s) had no text layer (pages {_ranges(empty_pages)})"
+            if skipped_ocr:
+                ocr_status += (f"; OCR limited to {OCR_MAX_PAGES} pages, pages {_ranges(skipped_ocr)} not read "
+                               "(add the text manually if needed)")
         else:
             ocr_status = f"ocr_unavailable: {len(empty_pages)} page(s) without text layer not read (pages {_ranges(empty_pages)})"
+    ocr_status += cut_note
     out_pages = []
     for p in pages:
         paras = _split_pdf_text(p["text"])

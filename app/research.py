@@ -45,10 +45,57 @@ def years_in(s: str) -> list[str]:
     return re.findall(r"\b(19[5-9]\d|20[0-4]\d)\b", s or "")
 
 
+US_STATES = {
+    "AL": "alabama", "AK": "alaska", "AZ": "arizona", "AR": "arkansas", "CA": "california", "CO": "colorado",
+    "CT": "connecticut", "DE": "delaware", "FL": "florida", "GA": "georgia", "HI": "hawaii", "ID": "idaho",
+    "IL": "illinois", "IN": "indiana", "IA": "iowa", "KS": "kansas", "KY": "kentucky", "LA": "louisiana", "ME": "maine",
+    "MD": "maryland", "MA": "massachusetts", "MI": "michigan", "MN": "minnesota", "MS": "mississippi", "MO": "missouri",
+    "MT": "montana", "NE": "nebraska", "NV": "nevada", "NH": "new hampshire", "NJ": "new jersey", "NM": "new mexico",
+    "NY": "new york", "NC": "north carolina", "ND": "north dakota", "OH": "ohio", "OK": "oklahoma", "OR": "oregon",
+    "PA": "pennsylvania", "RI": "rhode island", "SC": "south carolina", "SD": "south dakota", "TN": "tennessee",
+    "TX": "texas", "UT": "utah", "VT": "vermont", "VA": "virginia", "WA": "washington", "WV": "west virginia",
+    "WI": "wisconsin", "WY": "wyoming", "DC": "district of columbia", "PR": "puerto rico"}
+
+
+def _place_names() -> list[str]:
+    """U.S. state names and (ASCII) country names, longest first so 'west virginia' wins over 'virginia' (D-064)."""
+    from .search.expansion import COUNTRIES
+    names = set(US_STATES.values()) | {n for c in COUNTRIES.values() for n in c["names"] if n.isascii() and len(n) > 2}
+    return sorted(names, key=lambda n: -len(n))
+
+
+def split_name_places(name: str) -> tuple[list[str], list[str]]:
+    """(name words, place words) of an incident name (D-064). Years are dropped: the date column already gives the
+    target year, and a year as a NAME word made any document from that year half-match the name. U.S. state and
+    country names are place words, not name words: 'Texas' in '2021 Texas Amber Alert (Chucky)' made every Texas
+    document half-match. The state is only moved when at least two other name words remain ("Texas Blue Alert"
+    keeps "texas", otherwise the single word "blue" would be the whole name)."""
+    is_year = re.compile(r"(1[89]|20)\d\d")
+    all_words = [t for t in sig_tokens(name) if not is_year.fullmatch(t)] or sig_tokens(name)
+    low = (name or "").lower()
+    places = []
+    for pn in _place_names():
+        if re.search(rf"\b{re.escape(pn)}\b", low):
+            places += pn.split()
+            low = re.sub(rf"\b{re.escape(pn)}\b", " ", low)
+    words = [t for t in sig_tokens(low) if not is_year.fullmatch(t)]
+    if len(words) < 2:
+        return all_words, []
+    return words, places
+
+
 def case_terms(case: dict) -> dict:
-    name_t = sig_tokens(case["name"])
+    name_t, name_places = split_name_places(case["name"])
     alias_t = [sig_tokens(a) for a in (case.get("aliases") or "").split(";") if a.strip()]
     loc_t = [t for t in sig_tokens(case["location"]) if len(t) > 2]
+    # D-064: a 2-letter U.S. state code in the location ("TX") also counts as the state's name for matching
+    for code in re.findall(r"\b([A-Z]{2})\b", case.get("location") or ""):
+        for w in US_STATES.get(code, "").split():
+            if w not in loc_t:
+                loc_t.append(w)
+    for w in name_places:
+        if w not in loc_t:
+            loc_t.append(w)
     yrs = sorted(set(years_in(" ".join([case.get("date_text") or "", case.get("date_start") or "", case.get("date_end") or ""]))))
     months = [m for m in MONTHS if m in (case.get("date_text") or "").lower()]
     # automatic aliases found by keyword discovery (D-043), e.g. "Ahrtal" for "Ahr valley"; each is one alias
@@ -65,7 +112,8 @@ def case_terms(case: dict) -> dict:
         for t in loc_t:
             if t in country["names"]:
                 loc_alt[t] = native
-    # compound-word matching only for non-U.S. locations: U.S. relevance scoring stays exactly as verified live
+    # compound-word matching only for non-U.S. locations (U.S. name/place words changed by D-064: years and state
+    # names are not name words; state codes count as the state's name)
     return {"name": name_t, "aliases": alias_t, "loc": loc_t, "loc_alt": loc_alt, "years": yrs, "months": months,
             "compound": bool(country)}
 
@@ -145,12 +193,18 @@ class Ctx:
         self.state.setdefault("round", 0)
         self.state.setdefault("limits_hit", [])
         self.state.setdefault("started", time.time())
+        # D-064 F6: the time limit counts WORKING time only. Time spent paused (waiting for the researcher to choose the
+        # incident, approve a cost, or click Resume after a restart) used to count, so a case that waited 30 minutes
+        # for a year choice hit the 20-minute limit right after the choice, before reading any source.
+        self._run_start = time.time()
+        self._prior_active = float(self.state.get("active_seconds", 0.0))
         self.provider = get_provider(self.settings.get("search_provider", "auto"))
         self.terms = case_terms(self.case)
         pr = load_pricing().get("search", {})
         self.search_unit = (pr.get(self.provider.name, {}) if self.provider else {}).get("usd_per_1000_queries")
 
     def save(self, **kw):
+        self.state["active_seconds"] = round(self._prior_active + (time.time() - self._run_start), 1)
         kw.setdefault("state_json", json.dumps(self.state))
         kw["updated_at"] = time.time()
         db.update("jobs", self.id, kw)
@@ -171,7 +225,8 @@ class Ctx:
             raise Cancelled()
 
     def elapsed_min(self) -> float:
-        return (time.time() - self.state["started"]) / 60
+        """Working minutes of this job across its runs (paused time excluded, D-064 F6)."""
+        return (self._prior_active + (time.time() - self._run_start)) / 60
 
     def spent(self) -> float:
         """Spend for the whole case, across every run (the budget is per case, not per run)."""
