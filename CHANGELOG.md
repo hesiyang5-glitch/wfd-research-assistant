@@ -6,7 +6,7 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 
 
 
-## 2026-11-30 — Relevance and memory fixes from the first real batch (branch `fix/relevance-aliases`, NOT merged) — D-064
+## 2026-11-30 — Relevance and memory fixes from the first real batch (merged to main 2026-11-30, owner approval) — D-064
 - F1 `app/research.py`: years are not name words; U.S. state / country names in the incident name are place words
   (when ≥ 2 other name words remain); a 2-letter state code in the location also matches the state's name.
 - F2 `app/search/expansion.py`: automatic aliases only from distinctive name words (`GENERIC_NAME_WORDS`; not from
@@ -19,7 +19,7 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 - F6 `app/research.py`: the per-job time limit counts working time only (`active_seconds`), not time paused waiting for
   the researcher (incident choice, cost approval, Resume after a restart).
 - `tests/test_relevance_aliases.py` (23 checks, including the Chucky and Oroville reproductions).
-## 2026-11-30 — Full-detail export of selected batch cases (branch `feature/batch-full-export`, NOT merged) — D-065
+## 2026-11-30 — Full-detail export of selected batch cases (merged to main 2026-11-30, owner approval) — D-065
 - `app/batches.py`: `full_details_xlsx` builds each selected case's single-case Excel export (`export.xlsx`) and
   combines the sheets into one workbook, every row prefixed with Case ID and Case; Field_Mapping once per workbook
   version; README lists included / skipped cases and which values were exported.
@@ -27,7 +27,7 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 - `web/app.js`: batch page "Export full details (selected)" with "incl. unreviewed suggestions (marked)"; uses the
   same tick boxes as the model-rows export.
 - `tests/test_batch_full_export.py` (15 checks, offline + browser).
-## 2026-11-30 — Previous / next case within a batch (branch `feature/batch-case-nav`, NOT merged) — D-066
+## 2026-11-30 — Previous / next case within a batch (merged to main 2026-11-30, owner approval) — D-066
 - `app/server.py`: `api_case` returns the case's position in its batch and the previous / next case id (batch order).
 - `web/app.js`: case header shows "Case 2 / 50" with Previous / Next buttons; they keep the current tab (Review stays
   Review); disabled at the first / last case; not shown for cases outside a batch.

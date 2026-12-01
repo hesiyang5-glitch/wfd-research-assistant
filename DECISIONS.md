@@ -771,7 +771,7 @@ pages).**
 - **Open:** the columns are the workbook the app currently uses (`MASTER_WFD_Pilot_Workbook_v1.7`). The owner's
   sheet is v1.9; adopting v1.9 needs the file and a schema check (see K-76).
 
-## D-064 · 2026-11-30 · Relevance, alias and memory fixes after the first real batch — Proposed (branch `fix/relevance-aliases`, not merged)
+## D-064 · 2026-11-30 · Relevance, alias and memory fixes after the first real batch — Accepted (owner approval 2026-11-30; merged to main)
 - **Evidence (owner exports):** "2021 Texas Amber Alert (Chucky)" was coded from three February 2021 winter-storm
   reports. "Texas Department" / "Texas DPS" were discovered keywords anchored on the name word "Texas" and became
   automatic aliases, so the reports scored "name 100%"; the year "2021" and "Texas" as name words already made any
@@ -788,12 +788,12 @@ pages).**
   no source. The limit now counts working time only (bug fix within the owner-approved D-064 work).
 - Models behaved correctly on the wrong evidence (mostly INSUFFICIENT); the fixes are in source selection, not coding.
 - Not verified live yet: affected cases must be re-researched and re-analysed (paid; owner asks per case).
-## D-065 · 2026-11-30 · Full-detail export of selected batch cases — Proposed (branch `feature/batch-full-export`, not merged)
+## D-065 · 2026-11-30 · Full-detail export of selected batch cases — Accepted (owner approval 2026-11-30; merged to main)
 - **Owner request:** export the selected batch cases with the same amount of detail as a single-case export.
 - **Decision:** reuse the single-case Excel export for each case (so content cannot drift between the two) and stack
   each sheet's rows in one workbook, with Case ID and Case as the first two columns. Reviewed-only by default; the
   researcher can include unreviewed suggestions (marked) exactly as in the single-case export. Read-only.
-## D-066 · 2026-11-30 · Previous / next case within a batch — Proposed (branch `feature/batch-case-nav`, not merged)
+## D-066 · 2026-11-30 · Previous / next case within a batch — Accepted (owner approval 2026-11-30; merged to main)
 - **Owner request:** move straight to the neighbouring case from a case page instead of going back to the batch.
 - **Decision:** Previous / Next buttons in the case header, in the batch page's order, staying on the same tab. Display
   only; nothing is saved or changed by navigating.
