@@ -13,7 +13,7 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 - `web/app.js`: batch page and case Progress page show "Stop and pause queue" (asks first; cancels the running job
   before its next request and starts nothing else) and, when paused, a banner with "Resume queue".
 - `tests/test_queue_pause.py` (11 checks, worker loop + browser).
-## 2026-11-30 — Reuse identity-check results during discovery (branch `fix/retain-incident-search-leads`, awaiting merge approval) — D-068
+## 2026-11-30 — Reuse identity-check results during discovery (merged to main 2026-11-30, owner approval) — D-068
 - `app/research.py` recovers successful identity leads from the current job and case, and uses the full word count when deciding whether to quote a case label.
 - `tests/test_identity_discovery.py`: two focused offline tests passed. No live case rerun or deployment.
 

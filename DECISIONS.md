@@ -806,7 +806,7 @@ pages).**
   so a restart or deploy does not silently restart the queue. Jobs queued while paused (new research, Analyze whole
   batch, Resume on a case) wait until the queue is resumed; the banner says so.
 
-## D-068 · 2026-11-30 · Retain incident identity leads and broaden descriptive search queries — Implemented on branch, merge pending owner approval
+## D-068 · 2026-11-30 · Retain incident identity leads and broaden descriptive search queries — Accepted (owner approval 2026-11-30; merged to main)
 - **Owner request:** improve discovery for future cases while the batch continues. Implement on `fix/retain-incident-search-leads` and wait for separate approval to merge.
 - **Basis:** case #36's Search_Log quotes the entire five-word Denver incident label in core queries. Code inspection showed that successful identity-check leads were logged but only entered the fetch queue if discovered again.
 - **Decision:** count the words in the original label when applying the existing three-word exact-phrase threshold. Recover successful identity-check leads for the same job and case, re-score them against current incident terms, and pass them through the existing ranking, deduplication and fetch limits.
