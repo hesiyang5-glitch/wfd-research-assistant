@@ -6,7 +6,7 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 
 
 
-## 2026-11-30 — Pause the job queue (branch `feature/queue-pause`, NOT merged) — D-067
+## 2026-11-30 — Pause the job queue (merged to main 2026-11-30, owner approval) — D-067
 - `app/jobs.py`: `queue_paused` / `pause_queue` / `resume_queue`; while paused the worker starts no queued job. The
   pause is stored in the database (holds after a restart or deploy).
 - `app/server.py`: `GET /api/queue`, `POST /api/queue/pause {cancel_running}`, `POST /api/queue/resume`.
