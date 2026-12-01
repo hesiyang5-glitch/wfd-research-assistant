@@ -108,6 +108,9 @@ def case_terms(case: dict) -> dict:
     name_t, name_places = split_name_places(case["name"])
     alias_t = [sig_tokens(a) for a in (case.get("aliases") or "").split(";") if a.strip()]
     loc_t = [t for t in sig_tokens(case["location"]) if len(t) > 2]
+    state_words = {w for v in US_STATES.values() for w in v.split()}
+    # D-070: the location names only a state (e.g. "CA", "Texas"), no county or city
+    loc_specific = [t for t in loc_t if t not in state_words]
     # D-064: a 2-letter U.S. state code in the location ("TX") also counts as the state's name for matching
     for code in re.findall(r"\b([A-Z]{2})\b", case.get("location") or ""):
         for w in US_STATES.get(code, "").split():
@@ -135,7 +138,20 @@ def case_terms(case: dict) -> dict:
     # compound-word matching only for non-U.S. locations (U.S. name/place words changed by D-064: years and state
     # names are not name words; state codes count as the state's name)
     return {"name": name_t, "aliases": alias_t, "loc": loc_t, "loc_alt": loc_alt, "years": yrs, "months": months,
-            "compound": bool(country)}
+            "compound": bool(country), "distinctive": distinctive_words(name_t, loc_t), "state_only": not loc_specific}
+
+
+def distinctive_words(name_t: list[str], loc_t: list[str] | None = None) -> list[str]:
+    """D-070: the name words that identify THIS incident (not generic hazard / alert / direction words such as
+    'northern', 'false', 'earthquake', 'alert', and not the place when the name contains it, e.g. 'Anderson' in
+    'Anderson, CA Errant Earthquake Notification'); all name words when none is distinctive."""
+    from .search.expansion import GENERIC_NAME_WORDS
+    loc = set(loc_t or []) | {w for v in US_STATES.values() for w in v.split()}
+    words = [t for t in name_t if len(t) > 2 and not re.fullmatch(r"\d+", t)]  # not 'ca', 'tx', years
+    non_place = [t for t in words if t not in loc]
+    d = [t for t in non_place if t not in GENERIC_NAME_WORDS]
+    # when every non-place word is generic ("Errant Earthquake Notification"), those words together identify the event
+    return d or non_place or words or list(name_t)
 
 
 def _hit(t: str, toks: set, low: str = "", compound: bool = True) -> bool:
@@ -173,8 +189,23 @@ def identity_score(text: str, terms: dict, published: str = "") -> tuple[float, 
                 yr_score, why_year = 0.0, f"only earlier years mentioned ({', '.join(sorted(set(earlier))[:3])})"
             else:
                 yr_score, why_year = 0.35, f"other years mentioned ({', '.join(sorted(set(yrs))[:3])})"
+    why_extra = ""
+    if terms.get("state_only") and terms["loc"]:
+        # D-070: a state alone is weak evidence (every article in that state matches): a match counts 0.75, a miss 0.25
+        loc_hit = 0.25 + 0.5 * loc_hit
+        why_extra += ", state-only location"
     score = round(0.5 * name_hit + 0.3 * loc_hit + 0.2 * yr_score, 3)
-    return score, f"name {name_hit:.0%}, location {loc_hit:.0%}, {why_year}"
+    # D-070: "relevant" (>= 0.6) needs at least half of the distinctive name words, or an alias (incl. a found local
+    # name) matched at least half; otherwise the source is at most "uncertain"
+    dist = terms.get("distinctive") or terms["name"]
+    d_hit = (sum(1 for t in dist if _hit(t, toks, low, cp)) / len(dist)) if dist else 0
+    from .search.expansion import _adds_identity
+    a_hit = max([sum(1 for t in a if _hit(t, toks, low, cp)) / len(a) for a in terms["aliases"]
+                 if a and _adds_identity(" ".join(a), terms)] or [0])
+    if max(d_hit, a_hit) < 0.5 and score > 0.55:
+        score = 0.55
+        why_extra += f", distinctive name words {d_hit:.0%} (< 50%): at most uncertain"
+    return score, f"name {name_hit:.0%}, location {loc_hit:.0%}, {why_year}{why_extra}"
 
 
 def core_query(case: dict, with_year: bool = True) -> str:
