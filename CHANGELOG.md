@@ -13,7 +13,7 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 - `web/app.js`: batch page and case Progress page show "Stop and pause queue" (asks first; cancels the running job
   before its next request and starts nothing else) and, when paused, a banner with "Resume queue".
 - `tests/test_queue_pause.py` (11 checks, worker loop + browser).
-## 2026-11-30 — Timing records (branch `feature/timing-records`, NOT merged) — D-069
+## 2026-11-30 — Timing records (merged to main 2026-11-30, owner approval) — D-069
 - `app/research.py`: each job records working seconds per stage (paused time excluded, summed over resumes), each
   provider's coding seconds, and the server's resident memory sampled at every saved step (`timing_summary`).
 - `app/server.py`: the job API returns `timing`; `web/app.js`: Progress page shows "Time (working)" and the sampled

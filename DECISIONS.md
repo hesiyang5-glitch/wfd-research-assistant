@@ -812,7 +812,7 @@ pages).**
 - **Decision:** count the words in the original label when applying the existing three-word exact-phrase threshold. Recover successful identity-check leads for the same job and case, re-score them against current incident terms, and pass them through the existing ranking, deduplication and fetch limits.
 - **Verification:** two focused offline regression tests passed. Live retrieval quality and end-to-end batch behavior await verification. Previously collected sources require a separate research run to benefit from this change.
 
-## D-069 · 2026-11-30 · Timing records before any speed-up — Proposed (branch `feature/timing-records`, not merged)
+## D-069 · 2026-11-30 · Timing records before any speed-up — Accepted (owner approval 2026-11-30; merged to main)
 - **Owner plan (2026-11-30):** ① both models concurrently within a case, ② a few downloads concurrently, ③ two cases
   concurrently only after measuring. Risk review: ① needs atomic budget reservations (today's check counts only
   finished requests, so two in-flight requests could together exceed the cap), a both-stopped rule for pausing and
