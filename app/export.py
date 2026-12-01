@@ -431,6 +431,8 @@ def xlsx(case_id: int, include_unreviewed=False) -> bytes:
             wt.append([j["id"], j["kind"], j["status"], started, name, sec, round(sec / 60, 2) if sec is not None else None,
                        mem, note])
 
+    retrieval_diagnostics_sheets(wb, case_id)  # D-072
+
     wm = wb.create_sheet("Field_Mapping")
     wm.append(["Position", "Workbook header", "Codebook variable", "Type", "Multi", "Class", "Codebook reference", "Issues"])
     for row in res["rows"]:
@@ -606,3 +608,76 @@ def sources_xlsx(case_id: int, include_all: bool = False) -> bytes:
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
+
+
+def retrieval_diagnostics_sheets(wb, case_id: int) -> None:
+    """D-072: read-only retrieval diagnostics for the case's latest evidence version that has them — for every variable,
+    every candidate passage retrieval scored (rank, combined rank score, keyword score, meaning similarity), whether it
+    was selected and why not, which providers cited it, plus a per-variable summary. Two empty columns are left for
+    the researcher's own relevance labels. Nothing is decided from these numbers yet (no hard threshold)."""
+    snap = db.q1("SELECT MAX(snapshot_id) s FROM retrieval_diagnostics WHERE case_id=?", (case_id,))
+    sid = snap and snap["s"]
+    wd = wb.create_sheet("Retrieval_Diagnostics")
+    wd.append(["Evidence version", "Variable", "Rank", "Passage", "Source", "Source title", "Source relevance",
+               "Source type", "Combined rank score", "Keyword score (BM25)", "Meaning similarity", "Selected for variable",
+               "Why not selected", "Cited by Claude", "Cited by GPT", "Passage text (start)", "Researcher label",
+               "Researcher note"])
+    ws_ = wb.create_sheet("Retrieval_Summary")
+    ws_.append(["Evidence version", "Variable", "Candidates", "Selected", "Cited by Claude", "Cited by GPT",
+                "Best meaning similarity", "Best keyword score", "Selected from 'uncertain' sources", "Note"])
+    if not sid:
+        wd.append(["", "(no diagnostics yet — they are recorded when the case is analysed after D-072)"])
+        return
+    rows = db.q("SELECT * FROM retrieval_diagnostics WHERE case_id=? AND snapshot_id=? ORDER BY variable, rank",
+                (case_id, sid))
+    src = {s["id"]: s for s in db.q("SELECT id, title, relevance_status, source_type FROM sources WHERE case_id=?", (case_id,))}
+    ptext = {p["id"]: p["text"] for p in db.q("SELECT id, text FROM passages WHERE case_id=?", (case_id,))}
+    cited: dict[tuple, set] = {}
+    for sg in db.q("SELECT s.variable, s.provider, s.evidence_json FROM suggestions s JOIN runs r ON r.id=s.run_id "
+                   "WHERE s.case_id=? AND r.evidence_snapshot_id=?", (case_id, sid)):
+        try:
+            for e in json.loads(sg["evidence_json"] or "[]"):
+                pid = e.get("id") if isinstance(e, dict) else e
+                if pid:
+                    cited.setdefault((sg["variable"], pid), set()).add(sg["provider"] or "anthropic")
+        except (ValueError, TypeError):
+            pass
+    summ: dict[str, dict] = {}
+    seen = set()
+    for r in rows:
+        s = src.get(r["source_id"]) or {}
+        who = cited.get((r["variable"], r["passage_id"]), set())
+        seen.add((r["variable"], r["passage_id"]))
+        wd.append([sid, r["variable"], r["rank"], r["passage_id"], r["source_id"], (s.get("title") or "")[:120],
+                   s.get("relevance_status"), s.get("source_type"), r["fused"], r["bm25"], r["semantic"],
+                   "yes" if r["selected"] else "no",
+                   "" if r["selected"] else r["why"] + ("; cited anyway: it reached the model with another variable of the "
+                                                        "same request" if who else ""),
+                   "yes" if "anthropic" in who else "",
+                   "yes" if "openai" in who else "", (ptext.get(r["passage_id"]) or "")[:200], "", ""])
+        m = summ.setdefault(r["variable"], {"cand": 0, "sel": 0, "c": 0, "g": 0, "sem": None, "bm": None, "unc": 0,
+                                            "note": ""})
+        if r["passage_id"] is None:
+            m["note"] = r["why"]
+            continue
+        m["cand"] += 1
+        m["sel"] += r["selected"]
+        m["c"] += int("anthropic" in who)
+        m["g"] += int("openai" in who)
+        m["sem"] = max(m["sem"] or 0, r["semantic"] or 0)
+        m["bm"] = max(m["bm"] or 0, r["bm25"] or 0)
+        m["unc"] += int(bool(r["selected"]) and s.get("relevance_status") == "uncertain")
+    # citations of passages that were not retrieved for that variable (they came from another variable in the batch)
+    for (var, pid), who in sorted(cited.items()):
+        if (var, pid) in seen or var not in summ:
+            continue
+        s = src.get(int(pid.split("-")[0][1:])) if pid.startswith("S") and "-" in pid else {}
+        wd.append([sid, var, None, pid, (s or {}).get("id"), ((s or {}).get("title") or "")[:120],
+                   (s or {}).get("relevance_status"), (s or {}).get("source_type"), None, None, None, "no",
+                   "cited, but retrieved for another variable in the same request", "yes" if "anthropic" in who else "",
+                   "yes" if "openai" in who else "", (ptext.get(pid) or "")[:200], "", ""])
+    for var, m in summ.items():
+        ws_.append([sid, var, m["cand"], m["sel"], m["c"], m["g"], m["sem"], m["bm"], m["unc"],
+                    m["note"] or ("no selected passage was cited by either model" if m["sel"] and not (m["c"] or m["g"])
+                                  else "")])
+

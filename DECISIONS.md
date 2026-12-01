@@ -886,7 +886,7 @@ pages).**
   the batch page, "Analyze whole batch", batch exports and previous / next no longer include it. The former batch,
   time and user are recorded in the case's settings (`_left_batches`). No database change.
 - **Not provided:** moving a case into another batch, or back (not requested).
-## D-075 · 2026-12-01 · Near-duplicate copies of a document count as one source — Accepted (owner approval 2026-12-01: "同一份文件的近似重复副本要不要只算作一个来源：要"; branch, not merged)
+## D-075 · 2026-12-01 · Near-duplicate copies of a document count as one source — Accepted (owner approval 2026-12-01: "同一份文件的近似重复副本要不要只算作一个来源：要"; merged to main 2026-12-01, "批准合并 D-075")
 - **Evidence:** batch review 2026-12-01: in #28 the same FCC report (PDF and text, 92% shared) and two copies of one
   congressional hearing (91%) were both used as evidence (22 + 67 citations from the copies); 36 quotes in the batch
   were cited from two sources of the same case. The app already marked these copies (`near_duplicate_of`, ≥ 60% of
@@ -899,4 +899,12 @@ pages).**
   with the rule are told apart from earlier results (cross-version comparison rules apply, D-035).
 - **Not chosen:** excluding copies outright (a news reprint can add facts of its own); changing the 60% detection
   threshold (no evidence it is wrong).
+## D-072 · 2026-11-30 · Read-only retrieval diagnostics before any passage-relevance threshold — Accepted (owner approval 2026-11-30; merged to main 2026-12-01, "批准合并 … D-072"; combined with D-075: the reason "same text as a passage already selected" / "this source and its near-duplicate copies" is recorded)
+- **Owner decision (2026-11-30):** first a read-only diagnostic on a branch, reusing the existing scores, recording
+  candidate, selected and cited passages. Hard thresholds are set only after real samples are labelled.
+- **Rule agreed for later:** a variable for which no passage passes (or no candidate exists) is recorded as
+  "retrieval evidence insufficient". That alone never derives a missing / absence code (`-9`, the D-039 / PI-M4
+  absence codes): those still need the model's reading of the passages under the existing rules.
+- The combined rank score is a rank fusion (relative); keyword score and meaning similarity are the absolute scores
+  a future threshold could use. Diagnostics are recorded only for analyses run after this change.
 

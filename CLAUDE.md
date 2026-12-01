@@ -122,6 +122,7 @@ python3 -m tests.test_parallel_providers # both providers at the same time; rese
 python3 -m tests.test_claude_followup_required # Claude's follow-up for omitted variables requires each of them; schema fallback (D-074)
 python3 -m tests.test_leave_batch      # take a case out of its batch; case kept intact; batch page/exports/navigation exclude it (D-076)
 python3 -m tests.test_near_duplicate_family # near-duplicate copies share one 3-passage allowance; identical text not chosen twice (D-075)
+python3 -m tests.test_retrieval_diagnostics # read-only retrieval diagnostics: candidates / selected / cited with existing scores, export (D-072)
 python3 -m tools.claude_schema_live_check # ONE small PAID live request (asks first): does Anthropic accept Claude's fixed reply schema? (K-70)
 ```
 

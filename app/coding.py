@@ -236,7 +236,7 @@ def _norm_text(t: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", (t or "").lower()).strip()
 
 
-def build_batches(case_id: int, fields: list[dict], settings: dict):
+def build_batches(case_id: int, fields: list[dict], settings: dict, diag: list | None = None):
     passages = load_case_passages(case_id)
     from .retrieval import get_index
     index = get_index(case_id, passages)
@@ -251,21 +251,38 @@ def build_batches(case_id: int, fields: list[dict], settings: dict):
         hits = index.search(variable_query(f), k=k * 4)
         # D-075: the cap counts an original and its near-duplicate copies together, and a passage whose text is the
         # same as one already kept (the copy of a copy) is skipped, so the freed places go to other sources.
+        # D-072: every candidate's outcome is recorded (read-only diagnostics).
         kept, per_src, seen_text = [], {}, set()
+        why = {}
         for h in hits:
+            if len(kept) >= k:
+                why[h["id"]] = f"not selected: below the top {k}"
+                continue
             key = fam.get(h["source_id"], h["source_id"])
             if per_src.get(key, 0) >= MAX_PASSAGES_PER_SOURCE:
+                why[h["id"]] = (f"not selected: {MAX_PASSAGES_PER_SOURCE} passages from this source"
+                                + (" and its near-duplicate copies" if key != h["source_id"] or any(
+                                    fam.get(o) == key and o != key for o in fam) else "") + " already")
                 continue
             nt = _norm_text(h.get("text", "")) if fam else ""
             if nt and nt in seen_text:
+                why[h["id"]] = "not selected: same text as a passage already selected (near-duplicate copy)"
                 continue
             per_src[key] = per_src.get(key, 0) + 1
             if nt:
                 seen_text.add(nt)
             kept.append(h)
-            if len(kept) >= k:
-                break
         per_var[f["name"]] = [h["id"] for h in kept]
+        if diag is not None:  # D-072: read-only record of what retrieval offered and what it selected
+            if not hits:
+                diag.append({"variable": f["name"], "rank": None, "passage_id": None, "source_id": None, "fused": None,
+                             "bm25": None, "semantic": None, "selected": 0,
+                             "why": "no candidate passage (retrieval evidence insufficient)"})
+            sel = {h["id"] for h in kept}
+            for rank, h in enumerate(hits, start=1):
+                diag.append({"variable": f["name"], "rank": rank, "passage_id": h["id"], "source_id": h["source_id"],
+                             "fused": h.get("score"), "bm25": h.get("bm25"), "semantic": h.get("semantic"),
+                             "selected": int(h["id"] in sel), "why": "selected" if h["id"] in sel else why.get(h["id"], "")})
     # group by codebook section, then split so each call stays within the passage batch size
     groups: dict[str, list[dict]] = {}
     for f in fields:
@@ -620,13 +637,36 @@ def prepare(case: dict, settings: dict, variables: list[str] | None = None) -> d
     schema = schema_for_case(case)
     targets = [f for f in schema["fields"] if variables is None or f["name"] in variables]
     model_fields = [f for f in targets if f.get("field_class") in MODEL_CLASSES and not f.get("rule_missing")]
-    batches, pmap, index, per_var = build_batches(case["id"], model_fields, settings)
+    diag: list = []
+    batches, pmap, index, per_var = build_batches(case["id"], model_fields, settings, diag)
     codebook = f"{schema.get('id')}:{schema.get('label')}"
     smeta = source_meta(case["id"])
+    snap = evidence_snapshot(case["id"], pmap, smeta, codebook, settings, index)
+    record_retrieval_diagnostics(case["id"], snap, diag)
     return {"schema": schema, "targets": targets, "model_fields": model_fields, "batches": batches, "pmap": pmap,
             "index": index, "per_var": per_var, "smeta": smeta, "codebook": codebook,
-            "evidence_snapshot_id": evidence_snapshot(case["id"], pmap, smeta, codebook, settings, index),
-            "analysis_spec_id": analysis_spec(codebook, settings)}
+            "evidence_snapshot_id": snap, "analysis_spec_id": analysis_spec(codebook, settings)}
+
+
+def record_retrieval_diagnostics(case_id: int, snapshot_id: int, diag: list) -> None:
+    """D-072: store, once per case and evidence version, every candidate passage retrieval scored for each variable
+    (rank, combined rank score, keyword score, meaning similarity, selected or why not). Read-only diagnostics: nothing
+    here changes which passages are sent, the prompts, the versions or the caches. Variables are added if a later
+    run codes more of them on the same evidence version."""
+    try:
+        have = {r["variable"] for r in db.q("SELECT DISTINCT variable FROM retrieval_diagnostics WHERE case_id=? AND "
+                                            "snapshot_id=?", (case_id, snapshot_id))}
+        now = time.time()
+        with db.tx() as c:
+            for d in diag:
+                if d["variable"] in have:
+                    continue
+                c.execute("INSERT INTO retrieval_diagnostics (case_id, snapshot_id, variable, rank, passage_id, source_id,"
+                          " fused, bm25, semantic, selected, why, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                          (case_id, snapshot_id, d["variable"], d["rank"], d["passage_id"], d["source_id"], d["fused"],
+                           d["bm25"], d["semantic"], d["selected"], d["why"], now))
+    except Exception:  # diagnostics must never stop coding
+        pass
 
 
 def evidence_snapshot(case_id: int, pmap: dict, smeta: dict, codebook: str, settings: dict, index) -> int:
