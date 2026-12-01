@@ -18,7 +18,13 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
   all name words if none is) and `state_only` (the location names only a U.S. state). `identity_score`: a state-only
   location counts 0.75 when matched and 0.25 when not (instead of 1 / 0); a source whose text matches fewer than half
   of the distinctive words (and no alias at least half) scores at most 0.55, i.e. at most "uncertain".
-- `tests/test_relevance_distinctive.py` (12 checks; reproduces the Northern California export).
+- Refinement after the owner's "Anderson, CA Errant Earthquake Notification" export: a place word inside the incident
+  name (Anderson) and 2-letter codes are not distinctive (when only generic event words remain, those words are used:
+  errant / earthquake / notification); an automatic alias must add a word that is not a place, place-type or
+  generic word (`expansion._adds_identity`), so "Anderson California", "Anderson City", "Anderson Springs" — and
+  also "Oroville Dam Spillway" — are no longer aliases; old place-only aliases no longer lift a source to relevant.
+- `tests/test_relevance_distinctive.py` (23 checks; reproduces the Northern California and Anderson exports);
+  `tests/test_relevance_aliases.py` check 10 updated accordingly.
 
 ## 2026-11-30 — Timing records (merged to main 2026-11-30, owner approval) — D-069
 - `app/research.py`: each job records working seconds per stage (paused time excluded, summed over resumes), each

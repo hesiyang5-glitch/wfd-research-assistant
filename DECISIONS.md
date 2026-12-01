@@ -828,6 +828,10 @@ pages).**
   points, and the only name word they matched was "northern".
 - **Owner approval 2026-11-30:** a source is "relevant" only if it matches at least half of the distinctive name words
   (or an alias at least half); a location that is only a state counts less (match 0.75, miss 0.25).
+- **Anderson refinement (same approval):** "Anderson, CA Errant Earthquake Notification" read ~50 Anderson-town pages
+  (population, Wikipedia, council agendas, weather) as "name 100%" through automatic aliases "Anderson CA",
+  "Anderson California", "Anderson City"; the incident itself appears to have almost no online coverage. Place words in
+  the name and codes are not distinctive; place-only aliases are not created and do not count.
 - Thresholds (relevant ≥ 0.6, uncertain ≥ 0.4) and the fetch threshold (0.3) are unchanged. "Uncertain" sources are
   still read and still used in analysis (unchanged; flagged on the Sources tab).
 

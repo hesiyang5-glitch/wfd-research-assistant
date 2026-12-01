@@ -138,15 +138,20 @@ def case_terms(case: dict) -> dict:
     # compound-word matching only for non-U.S. locations (U.S. name/place words changed by D-064: years and state
     # names are not name words; state codes count as the state's name)
     return {"name": name_t, "aliases": alias_t, "loc": loc_t, "loc_alt": loc_alt, "years": yrs, "months": months,
-            "compound": bool(country), "distinctive": distinctive_words(name_t), "state_only": not loc_specific}
+            "compound": bool(country), "distinctive": distinctive_words(name_t, loc_t), "state_only": not loc_specific}
 
 
-def distinctive_words(name_t: list[str]) -> list[str]:
+def distinctive_words(name_t: list[str], loc_t: list[str] | None = None) -> list[str]:
     """D-070: the name words that identify THIS incident (not generic hazard / alert / direction words such as
-    'northern', 'false', 'earthquake', 'alert'); all name words when none is distinctive."""
+    'northern', 'false', 'earthquake', 'alert', and not the place when the name contains it, e.g. 'Anderson' in
+    'Anderson, CA Errant Earthquake Notification'); all name words when none is distinctive."""
     from .search.expansion import GENERIC_NAME_WORDS
-    d = [t for t in name_t if t not in GENERIC_NAME_WORDS and not re.fullmatch(r"\d+", t)]
-    return d or list(name_t)
+    loc = set(loc_t or []) | {w for v in US_STATES.values() for w in v.split()}
+    words = [t for t in name_t if len(t) > 2 and not re.fullmatch(r"\d+", t)]  # not 'ca', 'tx', years
+    non_place = [t for t in words if t not in loc]
+    d = [t for t in non_place if t not in GENERIC_NAME_WORDS]
+    # when every non-place word is generic ("Errant Earthquake Notification"), those words together identify the event
+    return d or non_place or words or list(name_t)
 
 
 def _hit(t: str, toks: set, low: str = "", compound: bool = True) -> bool:
@@ -194,7 +199,9 @@ def identity_score(text: str, terms: dict, published: str = "") -> tuple[float, 
     # name) matched at least half; otherwise the source is at most "uncertain"
     dist = terms.get("distinctive") or terms["name"]
     d_hit = (sum(1 for t in dist if _hit(t, toks, low, cp)) / len(dist)) if dist else 0
-    a_hit = max([sum(1 for t in a if _hit(t, toks, low, cp)) / len(a) for a in terms["aliases"] if a] or [0])
+    from .search.expansion import _adds_identity
+    a_hit = max([sum(1 for t in a if _hit(t, toks, low, cp)) / len(a) for a in terms["aliases"]
+                 if a and _adds_identity(" ".join(a), terms)] or [0])
     if max(d_hit, a_hit) < 0.5 and score > 0.55:
         score = 0.55
         why_extra += f", distinctive name words {d_hit:.0%} (< 50%): at most uncertain"

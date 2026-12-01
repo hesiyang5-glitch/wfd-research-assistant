@@ -185,6 +185,31 @@ statewide northern southern eastern western north south east west central coast 
 """.split())
 
 
+# D-070: place-type words; an automatic alias made only of place words + these names a place, not an incident
+PLACE_TYPE_WORDS = set("""
+city town village township springs spring heights park beach valley county parish borough lake river creek hills
+mountain mount bay island islands harbor port station center centre downtown area region district usa
+""".split())
+
+
+def _adds_identity(term_low: str, terms: dict) -> bool:
+    """True if the term has at least one word that is not a place word of the case (name places, location, U.S.
+    state names / codes), not a place-type word and not a generic word — e.g. 'ahrtal' (one compound word) or 'chucky
+    doll', but not 'anderson california', 'anderson ca', 'anderson city', 'texas department' (D-070)."""
+    from ..research import US_STATES
+    places = set(terms.get("loc", [])) | {w for v in US_STATES.values() for w in v.split()} | \
+        {c.lower() for c in US_STATES}
+    for w in re.findall(r"[^\W\d_]+", term_low):
+        if w in places or w in PLACE_TYPE_WORDS or w in GENERIC_NAME_WORDS or w in _STOP or len(w) < 3 and w not in places:
+            continue
+        if w in terms.get("name", []) and w in set(terms.get("loc", [])):
+            continue
+        if w in terms.get("name", []) and len(term_low.split()) == 1:
+            continue
+        return True
+    return False
+
+
 def _tokens(text: str) -> list[str]:
     return re.findall(r"[^\W\d_][^\W_]{2,}", text or "")
 
@@ -234,6 +259,8 @@ def discover_keywords(results: list[dict], terms: dict, min_sites: int = 2, top:
         if len(hosts) < min_sites:
             continue
         anchored = any(low.startswith(a) and len(low) > len(a) for a in anchors)
+        if anchored and not _adds_identity(low, terms):
+            anchored = False  # D-070: "Anderson California", "Anderson City" only name the place, not the incident
         proper = shown[low][:1].isupper() or not shown[low].isascii()
         if not (anchored or proper):
             continue  # ordinary lower-case words ("residents", "water") are not useful search keywords

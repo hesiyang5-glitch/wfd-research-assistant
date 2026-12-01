@@ -96,8 +96,10 @@ def main():
     anch2 = [k["term"] for k in ex.discover_keywords(res2, oro) if k["anchored"]]
     check("9 'Butte County' (location only), 'Dam Spillway' and 'Damage' (generic 'dam') are not aliases",
           not any(a in ("Butte County", "Dam Spillway", "Damage", "Butte County Sheriff") for a in anch2), anch2)
-    check("10 'Oroville Dam Spillway' (distinctive 'oroville') may still be an alias",
-          any(a.lower().startswith("oroville") for a in anch2), anch2)
+    # D-070 (tightened): 'Oroville Dam Spillway' adds only a place word ('oroville' is also the location) and generic
+    # words, so it is not an automatic alias either; the incident name itself already matches such sources
+    check("10 'Oroville Dam Spillway' (place word + generic words only) is not an automatic alias (D-070)",
+          not any(a.lower().startswith("oroville") for a in anch2), anch2)
     camp = "A Case Study of the Camp Fire Butte County 2018 evacuation warnings Paradise"
     check("11 with the fix the Camp Fire report is not a 'name 100%' match for Oroville Dam",
           "name 100%" not in research.identity_score(camp, oro)[1], research.identity_score(camp, oro))
