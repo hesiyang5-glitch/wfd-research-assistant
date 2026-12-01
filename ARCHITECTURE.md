@@ -144,3 +144,10 @@ server; `/api/status` reports only whether each key is set.
   `GET /api/cases/{id}/version_diff` for the version-difference panel.
 - **Review cells** (D-031): `suggestion_sets()` returns one cell per provider column (latest result of that provider
   across runs), the display suggestion, the comparison and system rows.
+
+## Branch addendum: D-069 (not merged/deployed)
+`run_coding_plan` optionally uses a two-thread executor for two independent providers, after shared preparation.
+`CaseLimits.reserve` atomically checks the ledger and inserts a durable sending reservation. The database lock is
+released before model calls/waits. Status callbacks are serialized; the executor joins both threads before returning
+or propagating an unexpected error. No additional case worker or PDF concurrency. `parallel_independent_providers`
+is off by default. Coding reports include execution mode, total duration, and provider durations.

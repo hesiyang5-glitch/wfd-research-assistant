@@ -139,7 +139,7 @@ def main():
     coding.run_coding(case, settings, Fake(), None, lambda *a: None, 10.0, ["SYSTEM_LEVEL"])
     top = (seen.get("rows") or [{}])[0]
     check("during the request a 'sending' row exists", top.get("status") == "sending", str(top))
-    check("the 'sending' row carries the worst-case cost and 1 attempt", (top.get("cost_usd") or 0) > 0 and top.get("http_attempts") == 1)
+    check("the 'sending' row reserves worst-case cost and the full retry allowance", (top.get("cost_usd") or 0) > 0 and top.get("http_attempts") == 4)
     after = db.q1("SELECT status FROM model_calls WHERE case_id=? ORDER BY id DESC", (cid,))
     check("after the reply the same row is completed (no duplicate row)",
           after["status"].startswith("complete") and db.q1("SELECT COUNT(*) n FROM model_calls WHERE case_id=?", (cid,))["n"] == 1,

@@ -232,3 +232,11 @@ an OpenAI value there; human-reviewed values are unaffected.)
   Sessions use a signed HttpOnly cookie that expires after 14 days. The site uses HTTPS, provided automatically by Render.
 - 所有登录的人都能看到所有案例、修改设置和使用预算上限内的费用。这是为小型研究团队设计的，不适合公开给陌生人。
   Everyone signed in can see all cases, change settings and spend within the budget caps. It's designed for a small research team, not for strangers.
+
+## D-069 branch only: concurrency opt-in
+Not merged or deployed. No resource change or migration required. After separate owner approval to merge/deploy,
+Settings → Coding → Concurrent providers can be enabled for NEW cases; default is off. Existing cases retain their
+saved `parallel_independent_providers` value (server case settings API supports an explicit boolean). Never alter a
+running case to enable it. Disable for future cases to restore sequential execution; wait for active calls to settle
+before deployment/rollback. The owner reports using 1 CPU / 2 GB RAM; render.yaml still describes the older plan,
+and this task does not change either resources or the Blueprint.

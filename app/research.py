@@ -681,7 +681,7 @@ def stage_gaps(ctx: Ctx) -> list[dict]:
 
 # ----------------------------------------------------------------------------- coding
 def stage_coding(ctx: Ctx):
-    from .coding import PROVIDER_DISPLAY, estimate, limit_needs, resolve_plan, run_coding_plan
+    from .coding import PROVIDER_DISPLAY, estimate, limit_needs, resolve_plan, run_coding_plan, parallel_plan_enabled
     from .display import mode_display
     ctx.stage("coding", 0.85, "Coding and validating")
     mode = ctx.params.get("mode") or ctx.settings.get("coding_mode") or "single"
@@ -764,7 +764,8 @@ def stage_coding(ctx: Ctx):
                 f"${budget:.2f}). Start coding, or stop here at no model cost."))
             raise Budget("awaiting coding approval")
         names = " + ".join(PROVIDER_DISPLAY.get(c.provider, c.provider) for c, _role in plan)
-        ctx.log("info", f"coding with {names} (independent; same shared evidence; processed one after another); "
+        execution = "processed concurrently" if parallel_plan_enabled(ctx.settings, plan) else "processed one after another"
+        ctx.log("info", f"coding with {names} (independent; same shared evidence; {execution}); "
                         f"search and evidence are shared — nothing is searched again per provider")
     else:
         ctx.log("warn", "No AI coding provider configured — running local evidence retrieval only (manual coding mode).")

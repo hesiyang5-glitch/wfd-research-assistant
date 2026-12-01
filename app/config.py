@@ -74,6 +74,7 @@ DEFAULT_SETTINGS = {
     # --- model providers (OpenAI support, 2026-10-01). The OpenAI model comes from the OPENAI_MODEL environment variable.
     "coding_mode": "single",            # single (original: one provider via model_provider) | anthropic_only | openai_only |
                                         # dual_independent | anthropic_primary_openai_review | openai_primary_anthropic_review
+    "parallel_independent_providers": False,  # D-069: opt-in, same case only; max two requests in flight
     "claude_structured_output": True,           # D-048: Claude replies constrained by one fixed reply schema (off = JSON-in-text)
     "max_embedding_usd_per_case": 0.50,         # D-051: cap on embedding spend per case (all runs); used only if EMBEDDING_MODEL is set
     "openai_reasoning_effort": "medium",        # low | medium | high | xhigh | max (gpt-6.1-sol default: medium)

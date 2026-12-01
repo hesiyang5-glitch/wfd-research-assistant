@@ -148,11 +148,9 @@ def main():
           len(f.calls) == 1 and r["status"] == "not_coded_budget" and rep["not_coded_budget"] == ["COUNTRY"], (f.calls, r))
     case = new_case()
     f = Fake({0: {"COUNTRY"}})
-    state = {"n": 0}
-
     def stop():
-        state["n"] += 1
-        return "stopped by the researcher" if state["n"] > 1 else None
+        # Stop after the first completed request, regardless of how often safety checks poll.
+        return "stopped by the researcher" if f.calls else None
     rep = coding.run_coding(case, settings, f, None, log, 10.0, VARS, stop_check=stop)
     r = db.q1("SELECT status FROM suggestions WHERE run_id=? AND variable='COUNTRY' ORDER BY id DESC", (rep["run_id"],))
     check("12 Stop pressed: the follow-up is not sent (variable marked stopped, nothing billed)",

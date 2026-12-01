@@ -8,6 +8,8 @@ import json
 import math
 import re
 import time
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 from . import db
 from . import evidence_status as es_mod
@@ -478,6 +480,13 @@ def case_ledger(case_id: int) -> dict:
                   (case_id,)):
         k = "search" if r["kind"] == "search" else (r["provider"] or "unknown")
         by[k] = by.get(k, 0.0) + float(r["c"] or 0)
+    # Durable in-flight reservations, also covering the small settlement window before usage is inserted.
+    for r in db.q("SELECT m.provider, COALESCE(SUM(m.cost_usd),0) c FROM model_calls m "
+                  "WHERE m.case_id=? AND NOT EXISTS (SELECT 1 FROM usage u WHERE u.call_id=m.id) "
+                  "GROUP BY m.provider", (case_id,)):
+        reserved = float(r["c"] or 0)
+        spent_total += reserved
+        by[r["provider"]] = by.get(r["provider"], 0.0) + reserved
     att = {}
     for r in db.q("SELECT provider, COALESCE(SUM(http_attempts),0) n FROM model_calls WHERE case_id=? GROUP BY provider",
                   (case_id,)):
@@ -495,6 +504,30 @@ class CaseLimits:
 
     def __init__(self, case_id: int, settings: dict, budget_cap: float | None):
         self.case_id, self.s, self.cap = case_id, settings, budget_cap
+
+    def reserve(self, provider: str, worst_cost: float, call: dict, default_attempts: int,
+                stop_check=lambda: None):
+        """Atomically reserve cost and retry allowance in the durable sending ledger.
+
+        Wait for another in-flight request to settle if its temporary reservation blocks us. Never hold
+        the database lock across network calls or waiting; cancellation is checked again before reserving.
+        """
+        while True:
+            with db.tx():
+                stopped = stop_check()
+                if stopped:
+                    return None, 0, stopped
+                why = self.check(provider, worst_cost)
+                if not why:
+                    attempts = max(1, min(default_attempts, self.remaining_attempts(provider)))
+                    call_id = _record_call({**call, "status": "sending", "http_attempts": attempts,
+                                            "cost_usd": worst_cost, "cost_estimated": 1, "cache_status": "none"})
+                    return call_id, attempts, None
+                pending = db.q1("SELECT id FROM model_calls WHERE case_id=? AND status='sending' LIMIT 1",
+                                 (self.case_id,))
+            if not pending:
+                return None, 0, why
+            time.sleep(0.1)
 
     def remaining_attempts(self, provider: str) -> int:
         led = case_ledger(self.case_id)
@@ -528,7 +561,14 @@ def _call(client, system, prompt, max_out, schema, max_attempts):
         kw["schema"] = schema
     if "max_attempts" in params:
         kw["max_attempts"] = max_attempts
-    return client.complete(system, prompt, **kw)
+    try:
+        return client.complete(system, prompt, **kw)
+    except LLMError:
+        raise
+    except Exception as exc:
+        # Adapter bugs may occur after sending. Keep the reservation as possibly billed, no automatic retry.
+        raise LLMError(f"model adapter failed ({type(exc).__name__}); request may have been billed",
+                       possibly_billed=True, attempts=max_attempts) from exc
 
 
 def review_block(fs: list[dict], primary: dict, label: str) -> str:
@@ -955,7 +995,20 @@ def run_coding(case: dict, settings: dict, client, job_id: int | None, log, budg
                                             "cost_usd": 0.0})
                     log("info", f"batch {bi+1}/{len(batches)} [{PROVIDER_DISPLAY.get(provider, provider)}]: reused cached model reply (no charge)")
                 else:
-                    why = limits.check(provider, worst_cost)
+                    if hasattr(client, "preflight") and not preflight_done:
+                        client.preflight()  # free; reserve only after this succeeds
+                        preflight_done = True
+                    call_id, max_attempts, why = limits.reserve(
+                        provider, worst_cost, call, default_attempts,
+                        stop_check=lambda: "the whole job was cancelled" if cancelled() else stop_check())
+                    if why and (cancelled() or stop_check()):
+                        stop_reason = why
+                        report["stopped"] = True
+                        _record_call({**call, "status": "stopped", "http_attempts": 0, "cost_usd": 0.0, "error": why})
+                        for f in fs:
+                            report["stopped_variables"].append(f["name"])
+                            _store(case["id"], run_id, f["name"], "", "stopped", why, basis="none", meta=meta)
+                        continue
                     if why:
                         _record_call({**call, "status": "skipped_limit", "http_attempts": 0, "error": why,
                                       "cache_status": "none"})
@@ -965,15 +1018,7 @@ def run_coding(case: dict, settings: dict, client, job_id: int | None, log, budg
                                    f"Limit reached before this variable was coded: {why} — research incomplete, not "
                                    f"evidence of absence.", basis="none", meta=meta)
                         continue
-                    if hasattr(client, "preflight") and not preflight_done:
-                        client.preflight()  # free availability check; raises a configuration error
-                        preflight_done = True
-                    max_attempts = max(1, min(default_attempts, limits.remaining_attempts(provider)))
                     t0 = time.time()
-                    # Written BEFORE sending: if the server stops mid-request, startup finds this 'sending' row and
-                    # counts the request at its worst-case cost instead of losing track of it (D-033).
-                    call_id = _record_call({**call, "status": "sending", "http_attempts": 1, "cost_usd": worst_cost,
-                                            "cost_estimated": 1, "cache_status": "none"})
                     try:
                         resp = _call(client, system, prompt, max_out, rschema, max_attempts)
                     except LLMError as e:
@@ -1166,35 +1211,90 @@ def group_primary_rows(case_id: int, group_id: str) -> dict:
     return out
 
 
+def parallel_plan_enabled(settings: dict, plan: list) -> bool:
+    """Only two distinct independent providers; single-provider/resume and legacy review stay serial."""
+    return (settings.get("parallel_independent_providers") is True and len(plan) == 2
+            and len({c.provider for c, _ in plan}) == 2
+            and all(role == "independent" for _, role in plan))
+
+
 def run_coding_plan(case: dict, settings: dict, plan: list, job_id: int | None, log, budget_cap: float | None,
                     variables: list[str] | None = None, cancelled=lambda: False, mode: str = "single",
                     group_id: str | None = None, on_status=None, derive: bool = True) -> dict:
     """Run every provider in the plan on ONE shared evidence preparation (search/fetch already happened once).
     Every provider receives the identical prompt and never sees another provider's result (D-036). Providers run one
-    after another to keep the server responsive; the order carries no meaning."""
+    after another by default; an opt-in runs two independent providers concurrently (D-069)."""
     import uuid
+    started = time.monotonic()
     prep = prepare(case, settings, variables)
     resumed = group_id is not None
     group_id = group_id or uuid.uuid4().hex[:12]
     reps, primary_rows = [], None
-    status = on_status or (lambda *a, **k: None)
+    status_callback = on_status or (lambda *a, **k: None)
+    status_lock = threading.Lock()
+
+    def status(*args, **kwargs):
+        # research.Ctx serializes its shared provider_runs JSON through this callback.
+        with status_lock:
+            status_callback(*args, **kwargs)
+
+    parallel = parallel_plan_enabled(settings, plan)
+    def execute(i, client, role):
+        prov = client.provider
+        t0 = time.monotonic()
+        status(prov, "running")
+        try:
+            rep = run_coding(case, settings, client, job_id, log, None, variables, cancelled, role=role,
+                            group_id=group_id, mode=mode, prepared=prep, derive=False,
+                            store_system_rows=(i == 0 and not resumed), budget_cap=budget_cap,
+                            stop_check=lambda: provider_stop_reason(job_id, prov))
+        except Exception:
+            # A local failure after reservation must not leave the peer waiting forever. Retain the
+            # worst-case charge; an actual process crash is handled by startup recovery instead.
+            with db.tx():
+                for row in db.q("SELECT * FROM model_calls WHERE case_id=? AND group_id=? AND provider=? "
+                                "AND status='sending'", (case["id"], group_id, prov)):
+                    db.update("model_calls", row["id"], {"status": "possibly_billed_error",
+                              "error": "Local provider task failed after reservation; counted at worst case"})
+                    db.insert("usage", {"case_id": case["id"], "job_id": job_id, "kind": "model",
+                              "provider": prov, "model": client.model, "units": 1,
+                              "cost_usd": row["cost_usd"], "estimated": 1, "at": time.time(),
+                              "call_id": row["id"], "note": "Local task failure; counted at worst case"})
+            status(prov, "failed")
+            raise  # completed results from the other provider remain stored
+        rep["duration_s"] = round(time.monotonic() - t0, 3)
+        status(prov, "stopped" if rep["stopped"] else ("failed" if rep["config_error"] else "done"),
+               stopped_variables=rep["stopped_variables"], calls=rep["calls"], failed_calls=rep["failed_calls"],
+               cache_hits=rep["cache_hits"], spent_usd=rep["spent_usd"], config_error=rep["config_error"],
+               duration_s=rep["duration_s"])
+        return rep
+
+    if parallel:
+        log("info", "coding execution: two independent providers concurrently; batches remain sequential per provider")
+        with ThreadPoolExecutor(max_workers=2, thread_name_prefix="wfd-provider") as pool:
+            futures = [pool.submit(execute, i, c, role) for i, (c, role) in enumerate(plan)]
+            # Executor waits for BOTH even if one raises; the job/queue cannot advance while a request is in flight.
+            reps = [f.result() for f in futures]
+
     if not plan:
         reps.append(run_coding(case, settings, None, job_id, log, None, variables, cancelled, group_id=group_id,
                                mode=mode, prepared=prep, derive=False))
-    for i, (client, role) in enumerate(plan):
+    for i, (client, role) in enumerate([] if parallel else plan):
         rows = None
         if role == "reviewer":
             rows = primary_rows if primary_rows is not None else group_primary_rows(case["id"], group_id)
         prov = client.provider
+        provider_started = time.monotonic()
         status(prov, "running")
         rep = run_coding(case, settings, client, job_id, log, None, variables, cancelled, role=role, group_id=group_id,
                          mode=mode, prepared=prep, primary_rows=rows, derive=False,
                          store_system_rows=(i == 0 and not resumed), budget_cap=budget_cap,
                          stop_check=lambda p=prov: provider_stop_reason(job_id, p))
+        rep["duration_s"] = round(time.monotonic() - provider_started, 3)
         reps.append(rep)
         status(prov, "stopped" if rep["stopped"] else ("failed" if rep["config_error"] else "done"),
                stopped_variables=rep["stopped_variables"], calls=rep["calls"], failed_calls=rep["failed_calls"],
-               cache_hits=rep["cache_hits"], spent_usd=rep["spent_usd"], config_error=rep["config_error"])
+               cache_hits=rep["cache_hits"], spent_usd=rep["spent_usd"], config_error=rep["config_error"], duration_s=rep["duration_s"])
         if role != "reviewer":  # only used by the legacy cross-model review path (disabled, D-036)
             primary_rows = {"_label": f"{PROVIDER_LABELS.get(client.provider, client.provider)} {client.model}"}
             for s in db.q("SELECT * FROM suggestions WHERE run_id=?", (rep["run_id"],)):
@@ -1209,7 +1309,9 @@ def run_coding_plan(case: dict, settings: dict, plan: list, job_id: int | None, 
             st = row["comparison"]["status"] if row.get("comparison") else None
             if st:
                 comp[st] = comp.get(st, 0) + 1
-    return {"mode": mode, "group_id": group_id, "providers": reps, "run_id": reps[0]["run_id"],
+    return {"execution": "parallel" if parallel else "sequential",
+            "duration_s": round(time.monotonic() - started, 3),
+            "mode": mode, "group_id": group_id, "providers": reps, "run_id": reps[0]["run_id"],
             "calls": sum(r["calls"] for r in reps), "failed_calls": sum(r["failed_calls"] for r in reps),
             "cache_hits": sum(r.get("cache_hits", 0) for r in reps),
             "not_coded_budget": sorted({v for r in reps for v in r["not_coded_budget"]}),

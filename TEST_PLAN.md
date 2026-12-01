@@ -139,3 +139,18 @@ app disputed, and whether the app's citation supports its value. Track over time
 ## 5. Updating this plan
 
 Update when acceptance criteria change, when a suite's check count changes, or after each live check round.
+
+## D-069 branch acceptance (not deployed)
+- `python -m tests.test_parallel_providers`: real coding pipeline with network-blocked stand-ins; overlap proven by
+  a barrier (not an assumed speed ratio), same prompt/snapshot/version, default-off and single-provider fallback,
+  cache reuse, independent failure/stop/resume, cancelled-before-send, unexpected-error executor drain, atomic
+  budget reservation/wait/settlement/no double counting, retry-attempt reservation, restart recovery/idempotence.
+- Regressions: costs, resilience, omitted follow-up, provider backend, independent-provider backend.
+- No paid tests. Live acceptance later: compare sequential/parallel timings, output completeness, failures and cost
+  on a small explicitly approved run. Observe Render memory/health and provider rate limits. Verify the bilingual
+  Settings opt-in saves a boolean and defaults remain off; check per-provider Stop/Resume and queue pause in browser.
+
+D-069 local verification (2026-11-30): 10/10 new concurrency tests, 32/32 cost checks, 38/38 resilience
+checks, 14/14 omitted-follow-up checks passed. Provider backend: 140 checks passed; independent-provider backend:
+50 checks passed (both explicitly stopped before browser portions). Python compilation, JavaScript syntax, and
+`git diff --check` passed. Full browser suites did not finish; not counted as passed. No live calls or deployment.

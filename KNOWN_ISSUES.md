@@ -124,3 +124,11 @@ D-068 (merged 2026-11-30): the effect on incident-specific source coverage is un
 - Cache-busting for `web/` assets (K-16).
 - Benchmark scoring on B1–B3 and a results table in TEST_PLAN.
 - Optional: per-user accounts; CI running the offline suites.
+
+## D-069 branch verification limitations (not deployed)
+- Concurrent providers tested with offline stand-ins only; no live speed, memory, rate-limit, or billing measurement.
+- Full browser suites did not finish in this environment; the new Settings control needs browser verification.
+- A request already sent cannot be cancelled. Queue pause waits for both in-flight provider requests to settle.
+- A provider may wait for the peer's budget/attempt reservation to settle. Crashed requests retain conservative
+  cost/attempt reservations, possibly more attempts than actually sent; this deliberately avoids undercounting.
+- Default setting affects new cases only. Existing queued/running cases are not changed by editing defaults.

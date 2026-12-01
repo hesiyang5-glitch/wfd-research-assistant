@@ -77,6 +77,7 @@ If a request conflicts with an established requirement here, point out the confl
 ```bash
 python3 -m app.server                 # run locally on http://127.0.0.1:8765 (data in ./data)
 python3 -m tests.test_pipeline        # schema, retrieval, dedupe, validation, review, export, persistence
+python3 -m tests.test_parallel_providers # D-069 branch: offline concurrency and durable reservations
 python3 -m tests.test_costs           # budget, retry, caching, search-cost rules (fake model, no network)
 python3 -m tests.test_auth            # login, lockout, sessions, CSRF guard (starts local servers)
 python3 -m tests.test_ui_flow         # browser click-through (Playwright + Chromium)

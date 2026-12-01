@@ -811,3 +811,21 @@ pages).**
 - **Basis:** case #36's Search_Log quotes the entire five-word Denver incident label in core queries. Code inspection showed that successful identity-check leads were logged but only entered the fetch queue if discovered again.
 - **Decision:** count the words in the original label when applying the existing three-word exact-phrase threshold. Recover successful identity-check leads for the same job and case, re-score them against current incident terms, and pass them through the existing ranking, deduplication and fetch limits.
 - **Verification:** two focused offline regression tests passed. Live retrieval quality and end-to-end batch behavior await verification. Previously collected sources require a separate research run to benefit from this change.
+
+## D-069 · 2026-11-30 · Opt-in concurrent independent providers — Implemented on branch, not merged
+- **Owner request:** implement the discussed same-case dual-provider concurrency on a branch; do not merge.
+- **Decision:** `parallel_independent_providers=false` by default. Only two distinct providers with independent
+  roles may run concurrently. Prepare one immutable evidence snapshot; keep each provider's batches sequential,
+  retain the single case worker, and wait for both provider threads before the job/queue can advance.
+- **Cost safety:** check and reserve cost plus the adapter's maximum retry allowance under the existing database
+  lock before sending. Durable `sending` rows reserve cost/attempts; settlement replaces them with actual usage.
+  Count unlinked call costs until a usage row exists so there is no settlement gap or double counting. If a peer's
+  reservation blocks a request, wait for settlement and recheck, observing stop/cancel. Possibly billed failures
+  remain charged conservatively and are never automatically retried; startup recovers both in-flight requests.
+- **State:** serialize provider-status callbacks, keep separate provider reports and stop controls, derive system
+  values once, retain the other provider's saved results on failure. Record overall and per-provider coding duration
+  for sequential/parallel comparison; existing model-call durations remain unchanged.
+- **Scope:** no prompt, evidence selection, model, validation, cache identity, human-review, search concurrency,
+  case-queue concurrency, database schema, or Render resource change. Settings exposes the opt-in for NEW cases;
+  existing cases keep saved settings. No production deployment or paid run authorized by this branch task.
+- **Verification:** offline regression results and live limitations are recorded in TEST_PLAN and KNOWN_ISSUES.

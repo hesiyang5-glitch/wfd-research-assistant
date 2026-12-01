@@ -1,5 +1,12 @@
 # CHANGELOG.md
 
+## 2026-11-30 — Concurrent independent providers (branch only, not deployed) — D-069
+- Opt-in same-case two-provider concurrency; serial case queue and serial batches within each provider retained.
+- Atomic durable budget/attempt reservations, independent status updates, conservative adapter-error handling.
+- Overall/per-provider coding durations; bilingual default setting, off by default, new cases only.
+- Offline concurrency tests; existing stop test uses actual request completion rather than polling count;
+  resilience test expects the reserved retry allowance while sending, actual attempts after settlement.
+
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
 
