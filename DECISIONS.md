@@ -798,3 +798,11 @@ pages).**
 - **Decision:** Previous / Next buttons in the case header, in the batch page's order, staying on the same tab. Display
   only; nothing is saved or changed by navigating.
 
+## D-067 · 2026-11-30 · Pause the job queue — Proposed (branch `feature/queue-pause`, not merged)
+- **Owner request:** stopping a running case must guarantee that the server does not move on to the next queued case.
+- **Decision:** a server-side queue pause. "Stop and pause queue" cancels the running job (it stops before its next
+  request; a request already sent may still finish and be billed) and the worker starts no queued job until the
+  researcher clicks "Resume queue". Queued jobs are kept in order, not cancelled. The pause is stored in the database
+  so a restart or deploy does not silently restart the queue. Jobs queued while paused (new research, Analyze whole
+  batch, Resume on a case) wait until the queue is resumed; the banner says so.
+

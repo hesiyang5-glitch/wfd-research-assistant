@@ -6,6 +6,14 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 
 
 
+## 2026-11-30 — Pause the job queue (branch `feature/queue-pause`, NOT merged) — D-067
+- `app/jobs.py`: `queue_paused` / `pause_queue` / `resume_queue`; while paused the worker starts no queued job. The
+  pause is stored in the database (holds after a restart or deploy).
+- `app/server.py`: `GET /api/queue`, `POST /api/queue/pause {cancel_running}`, `POST /api/queue/resume`.
+- `web/app.js`: batch page and case Progress page show "Stop and pause queue" (asks first; cancels the running job
+  before its next request and starts nothing else) and, when paused, a banner with "Resume queue".
+- `tests/test_queue_pause.py` (11 checks, worker loop + browser).
+
 ## 2026-11-30 — Relevance and memory fixes from the first real batch (merged to main 2026-11-30, owner approval) — D-064
 - F1 `app/research.py`: years are not name words; U.S. state / country names in the incident name are place words
   (when ≥ 2 other name words remain); a 2-letter state code in the location also matches the state's name.

@@ -96,10 +96,37 @@ def recover_interrupted() -> dict:
     return {"interrupted_calls": len(calls), "paused_jobs": paused}
 
 
+def queue_paused() -> dict | None:
+    """D-067: when the researcher pauses the queue, no NEW job starts (queued jobs wait). Stored in the database, so it
+    also holds after a restart or deploy until the researcher resumes it."""
+    v = db.get_setting("queue_paused")
+    return v if isinstance(v, dict) and v.get("paused") else None
+
+
+def pause_queue(by: str, cancel_running: bool) -> dict:
+    db.set_setting("queue_paused", {"paused": True, "by": by, "at": time.time()})
+    cancelled = []
+    if cancel_running:
+        for j in db.q("SELECT id FROM jobs WHERE status='running'"):
+            cancel(j["id"])
+            cancelled.append(j["id"])
+    return {"paused": True, "cancelled": cancelled}
+
+
+def resume_queue() -> dict:
+    db.set_setting("queue_paused", {"paused": False})
+    _wake.set()
+    return {"paused": False}
+
+
 def _loop():
     from .research import run_research
     lower_thread_priority()
     while True:
+        if queue_paused():
+            _wake.wait(timeout=2.0)
+            _wake.clear()
+            continue
         job = db.q1("SELECT * FROM jobs WHERE status='queued' ORDER BY id LIMIT 1")
         if not job:
             _wake.wait(timeout=2.0)

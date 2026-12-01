@@ -624,6 +624,7 @@ async function renderBatch(id) {
     <div class="panel"><div class="kv"><div>${L("状态", "Status")}</div><div>${batchCounts(b.counts)}</div>
       <div>${L("整批已花费", "Spent (whole batch)")}</div><div>${money(b.spent_usd)}</div></div>
       <p class="small muted">${L("服务器一次运行一个任务，案例依次进行。每个案例有自己的预算和上限；某个案例暂停等你批准时，其他案例继续。", "The server runs one job at a time, so cases run one after another. Each case has its own budget and limits; if one case pauses for approval, the others continue.")}</p>
+      ${await queueBox()}
       <div class="row" style="gap:8px;flex-wrap:wrap"><button class="primary" id="batchAnalyzeBtn">${L("分析整批", "Analyze whole batch")}</button>
         <a href="/api/batches/${b.id}/export"><button>${L("导出整批 Excel（仅已复核的值）", "Export batch Excel (reviewed values)")}</button></a>
         <a href="/api/batches/${b.id}/export?unreviewed=1"><button>${L("导出整批 Excel（含未复核建议，已标记）", "Export batch Excel (incl. unreviewed, marked)")}</button></a>
@@ -636,6 +637,7 @@ async function renderBatch(id) {
       <td>${statusBadge(c.job, "")}<div class="small" style="margin-top:4px">${statusPills(c.statuses)}</div></td><td>${c.n_sources}</td><td>${c.n_confirmed}</td><td class="small">${money(c.spent_usd)} / ${money(c.budget_usd)}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">${t("none")}</td></tr>`}</tbody></table></div>`;
   $$("tr.click[data-id]").forEach((tr) => (tr.onclick = (e) => { if (e.target.closest(".mr-td")) return; location.hash = `#/case/${tr.dataset.id}/progress`; }));
   $("#batchAnalyzeBtn").onclick = () => analyzeBatch(b);
+  wireQueueBox(() => renderBatchKeepScroll(id));
   // D-062: pick finished cases for the model-rows export; the choice survives the page's auto-refresh
   const sel = mrSel(b.id), doneIds = b.cases.filter(mrDone).map((c) => c.id);
   const sync = () => { $("#mrCount").textContent = `(${sel.size})`; $("#mrExportBtn").disabled = !sel.size;
@@ -769,6 +771,7 @@ async function tabProgress(c, body) {
     body.innerHTML = `<div class="panel">
       <div class="stepper ${j.status === "running" ? "running" : ""}">${stages.map((s, i) => `<div class="st ${i < cur || j.status === "done" ? "done" : i === cur ? "cur" : ""}">${s === "sources" ? esc(L("来源已就绪", "Sources ready")) : t("st_" + s)}</div>`).join("")}</div>
       <div class="bar"><i style="width:${Math.round((j.progress || 0) * 100)}%"></i></div>
+      ${await queueBox()}
       <div class="row" style="margin-top:10px">${statusBadge(j)}<span>${esc(j.message || "")}</span><span class="spacer"></span>
       ${["running", "queued"].includes(j.status) ? `<button class="danger" id="cancelBtn">${t("cancel")}</button>`
         : searchOnly ? `<button id="rerunBtn">${t("rerun")}</button> <a href="${srcLink(c.id, "sources", false)}"><button>${L("导出来源清单", "Export source list")}</button></a> <button id="recodeBtn">${L("分析已选来源", "Analyze selected sources")}</button> <a href="#/case/${c.id}/sources"><button class="primary">${L("查看来源", "View sources")} →</button></a>`
@@ -796,6 +799,7 @@ async function tabProgress(c, body) {
     const on = (sel, fn) => { const el = $(sel, body); if (el) el.onclick = fn; };
     on("#cancelBtn", async () => { await api("POST", `/api/jobs/${j.id}/cancel`); draw(); });
     on("#cancelBtn2", async () => { await api("POST", `/api/jobs/${j.id}/cancel`); draw(); });
+    wireQueueBox(draw);
     on("#codingOkBtn", async () => { await api("POST", `/api/jobs/${j.id}/resume`, { coding_approved: true }); draw(); });
     $$("[data-stop-prov]", body).forEach((b) => (b.onclick = async () => {
       const prov = b.dataset.stopProv;
@@ -849,6 +853,36 @@ function providerPanel(j) {
   }).join("")}</div>
   <p class="small muted">${L("“停止”只影响该模型，另一个模型不受影响。已经发出的请求无法撤回，可能仍会完成并计费。", "Stop affects only that provider; the other keeps running. A request already sent cannot be recalled and may still finish and be billed.")}</p>
   ${(j.queued_after || []).length ? `<p class="small">${L("之后排队的任务", "Queued after this job")}: ${j.queued_after.length}</p>` : ""}`;
+}
+// D-067: queue pause. "Stop and pause queue" cancels the job running now (before its next request) AND stops the
+// server from starting the next queued case, until the researcher clicks "Resume queue". The pause is stored on the
+// server, so it holds after a restart or deploy.
+async function queueBox() {
+  let q;
+  try { q = await api("GET", "/api/queue"); } catch (e) { return ""; }
+  if (q.paused) {
+    return `<div class="callout warn" id="queueBox"><b>${L("队列已暂停", "Queue paused")}</b> — ${L("不会开始任何新的案例", "no new case will start")}
+      (${q.queued} ${L("个在排队等待", "waiting in the queue")}).
+      <button class="small primary" id="queueResumeBtn">${L("恢复队列", "Resume queue")}</button></div>`;
+  }
+  if (!q.running && !q.queued) return "";
+  return `<div class="row" id="queueBox" style="gap:8px;align-items:center;margin:6px 0">
+    <span class="small muted">${q.running ? `${L("正在运行", "Running")}: #${q.running.case_id} ${esc(q.running.name)}` : ""}${q.queued ? ` · ${q.queued} ${L("个排队中", "queued")}` : ""}</span>
+    <button class="small danger" id="queueStopBtn">${L("停止并暂停队列", "Stop and pause queue")}</button></div>`;
+}
+function wireQueueBox(redraw) {
+  const on = (sel, fn) => { const el = $(sel); if (el) el.onclick = fn; };
+  on("#queueResumeBtn", async () => { await api("POST", "/api/queue/resume"); toast(L("队列已恢复", "Queue resumed")); redraw(); });
+  on("#queueStopBtn", async () => {
+    const ok = await askDialog({ title: L("停止并暂停队列？", "Stop and pause the queue?"),
+      body: `<p>${L("正在运行的案例会在发出下一个请求之前停止（已发出的那一个请求可能仍会完成并收费）；之后服务器<b>不会再开始任何排队中的案例</b>，直到你点“恢复队列”。已完成的工作和排队顺序都会保留。",
+        "The case running now stops before its next request (a request already sent may still finish and be billed); after that the server <b>starts no queued case</b> until you click “Resume queue”. Completed work and the queue order are kept.")}</p>`,
+      okText: L("停止并暂停", "Stop and pause"), cancelText: L("不停止", "Keep running") });
+    if (!ok) return;
+    const r = await api("POST", "/api/queue/pause", { cancel_running: true });
+    toast(L("队列已暂停", "Queue paused") + (r.cancelled.length ? ` · ${L("已取消正在运行的任务", "running job cancelled")}` : ""));
+    redraw();
+  });
 }
 // In-page dialog. Browser confirm()/prompt() can be silently blocked (settings or extensions), which made buttons
 // look dead, so every confirmation is shown inside the page instead. Resolves to true / the typed text, or null.
