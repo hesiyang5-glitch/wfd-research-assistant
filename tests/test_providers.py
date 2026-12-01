@@ -24,6 +24,7 @@ os.environ["WFD_DATA_DIR"] = str(TMP / "data")
 for k in ("ANTHROPIC_API_KEY", "TAVILY_API_KEY", "BRAVE_API_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_MODEL",
           "WFD_TEST_FIXTURE", "WFD_PASSWORD"):
     os.environ.pop(k, None)
+os.environ["WFD_INCIDENT_CHECK"] = "0"  # D-078 incident check is tested in tests/test_incident_check.py, not here
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 

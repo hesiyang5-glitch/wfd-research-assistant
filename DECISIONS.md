@@ -908,3 +908,23 @@ pages).**
 - The combined rank score is a rank fusion (relative); keyword score and meaning similarity are the absolute scores
   a future threshold could use. Diagnostics are recorded only for analyses run after this change.
 
+## D-078 · 2026-12-01 · Incident check before analysis — Accepted (owner 2026-12-01: option b, "选b，用Claude Haiku 4.5"; branch, not merged)
+- **Why:** the batch review found whole sources about other incidents (same place / same hazard / other year) used as
+  evidence; source-level checking catches most of them. Owner asked for a model to judge sources before analysis.
+- **Decision:** before analysis (new research and re-analysis; never in Search only, never before an owner's
+  "pause before coding" approval), Claude Haiku 4.5 (`incident_check_model`) reads each unchecked usable source's title,
+  date and first ~3,500 characters with the case's name / place / date, 5 sources per request, and labels it
+  this incident / different incident / background / unsure with a quote and a reason. Labels are shown on the Sources
+  tab and in the Excel Sources sheet.
+- **Automatic exclusion (option b):** only "different incident" AND only when the quote is found in that source's text
+  (otherwise → unsure, kept) AND never for sources added by hand (upload, pasted text, URL entered). The reason
+  (model, other incident, quote) is recorded; the researcher can select the source again; a source is not re-excluded
+  once checked. Suggestions citing an excluded source become stale (as for a researcher's exclusion).
+- **Cost safety:** every request is reserved against the case budget first (D-073), recorded in the usage ledger
+  ("incident check"), never retried when it may have been billed (counted at worst case; sources stay unchecked and
+  kept); a cut-off or unreadable reply labels nothing as different and is never cached. Results are cached by (model,
+  check version, case name/place/date, source content). Estimated ~$0.10–0.15 per case.
+- **Switches:** setting `incident_check` (default on), `incident_check_model` (default `claude-haiku-4-5`), environment
+  `WFD_INCIDENT_CHECK=0` turns it off. D-036 unchanged: both analysis models receive the same evidence; the check produces
+  no code.
+

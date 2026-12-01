@@ -2,6 +2,16 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
+## 2026-12-01 — Incident check before analysis (branch `feature/incident-check`, not merged) — D-078
+- `app/incident_check.py` (new): labels, verified exclusion, manual sources never excluded, budget reservations,
+  ledger, no retry, cache, cut-off handling. `app/research.py`: runs before analysis (not when resuming one provider,
+  not before a pause-before-coding approval). `app/migrations.py`: additive `2026-12-01-incident-check` (6 columns on
+  `sources`). `app/config.py`: `incident_check`, `incident_check_model`. `app/server.py`: setting accepted.
+  `app/export.py`: Sources sheet columns. `web/app.js`: label under the relevance tag.
+- `tests/test_incident_check.py` (21 checks); `PIN_SCHEMA` re-pinned in `test_ui_labels` / `test_export_labels`;
+  `WFD_INCIDENT_CHECK=0` set in tests about other behaviour (`test_export_labels`, `test_independent_providers`,
+  `test_parallel_providers`, `test_providers`).
+
 ## 2026-12-01 — Take a case out of its batch (merged to main 2026-12-01, owner approval) — D-076
 - `app/server.py`: `POST /api/cases/{cid}/leave_batch` (case kept; former batch recorded in settings; 400 if not in a
   batch). `web/app.js`: "Remove from batch" button with an in-page confirmation on the case page.

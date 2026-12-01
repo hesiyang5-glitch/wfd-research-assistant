@@ -382,7 +382,8 @@ def xlsx(case_id: int, include_unreviewed=False) -> bytes:
 
     wsr = wb.create_sheet("Sources")
     cols = ["id", "title", "publisher", "published_date", "source_type", "origin", "found_via", "url", "final_url", "fetch_status",
-            "fetch_error", "relevance_status", "relevance_reason", "duplicate_of", "near_duplicate_of", "similarity", "excluded",
+            "fetch_error", "relevance_status", "relevance_reason", "incident_label", "incident_note", "incident_quote", "incident_model",
+            "duplicate_of", "near_duplicate_of", "similarity", "excluded",
             "exclude_reason", "ocr_status", "n_pages", "n_passages", "text_chars", "content_hash", "retrieved_at"]
     wsr.append(cols)
     for s in db.q("SELECT * FROM sources WHERE case_id=? ORDER BY id", (case_id,)):

@@ -942,6 +942,15 @@ def run_research(job: dict):
                     break
             stage_gaps(ctx)
             done.append("followup"); ctx.save()
+        # D-078: before analysis, label every unchecked source; verified "different incident" sources are excluded
+        waiting_approval = (ctx.job.get("kind") == "research" and ctx.settings.get("pause_before_coding")
+                            and not ctx.params.get("coding_approved"))  # nothing paid before the owner approves
+        if not ctx.params.get("resume") and not waiting_approval and usable_passage_count(ctx.case["id"]):
+            from .incident_check import run_incident_check
+            ctx.state["incident_check"] = run_incident_check(
+                ctx.case, ctx.settings, ctx.id, ctx.log, ctx.budget(),
+                cancelled=lambda: bool(db.q1("SELECT cancel_requested FROM jobs WHERE id=?", (ctx.id,))["cancel_requested"]))
+            ctx.save()
         # D-045: analysis needs USABLE selected text (read, not a duplicate, not deselected, not marked irrelevant) —
         # the same rule the evidence snapshot uses. No usable text → no model calls at all.
         n_pass = usable_passage_count(ctx.case["id"])
