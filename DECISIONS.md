@@ -837,4 +837,9 @@ pages).**
   'Anderson City', 'Anderson Springs') is not created and cannot make a source relevant.
 - Thresholds (relevant ≥ 0.6, uncertain ≥ 0.4) and the fetch threshold (0.3) are unchanged. "Uncertain" sources are
   still read and still used in analysis (unchanged; flagged on the Sources tab).
+## D-071 · 2026-11-30 · Choose which queued case runs next — Proposed (branch `feature/queue-order`, not merged)
+- **Owner request:** choose which case in the queue is analysed first.
+- **Decision:** a "Run next" button on queued cases (batch page and Progress page) moves that job to the front; the
+  job that is running is not interrupted; other jobs keep their order; the latest click wins. Costs and budgets are
+  unchanged (order only).
 

@@ -664,7 +664,8 @@ def api_queue(h, **_):
     p = jobs.queue_paused()
     run = db.q1("SELECT j.id, j.case_id, c.name FROM jobs j JOIN cases c ON c.id=j.case_id WHERE j.status='running' LIMIT 1")
     return {"paused": bool(p), "paused_by": (p or {}).get("by"), "paused_at": (p or {}).get("at"),
-            "queued": db.q1("SELECT COUNT(*) n FROM jobs WHERE status='queued'")["n"], "running": run}
+            "queued": db.q1("SELECT COUNT(*) n FROM jobs WHERE status='queued'")["n"], "running": run,
+            "order": jobs.queue_list()}
 
 
 @route("POST", "/api/queue/pause")
@@ -676,6 +677,18 @@ def api_queue_pause(h, body, **_):
     for jid in out["cancelled"]:
         db.insert("job_log", {"job_id": jid, "at": time.time(), "stage": "", "level": "warn",
                               "message": f"Queue paused and this job cancelled by {who}. Completed work is kept."})
+    return out
+
+
+@route("POST", "/api/jobs/{jid}/run_next")
+def api_job_run_next(h, jid, **_):
+    """D-071: move a queued job to the front of the queue (it starts when the current job ends)."""
+    try:
+        out = jobs.run_next(int(jid))
+    except ValueError as e:
+        raise ApiError(400, str(e))
+    db.insert("job_log", {"job_id": int(jid), "at": time.time(), "stage": "", "level": "info",
+                          "message": f"Moved to the front of the queue by {getattr(h, 'user', None) or 'user'}."})
     return out
 
 
