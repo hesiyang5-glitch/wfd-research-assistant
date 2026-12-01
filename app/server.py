@@ -518,6 +518,11 @@ def api_case(h, cid, **_):
     if not c:
         raise ApiError(404, "case not found")
     c["batch"] = db.q1("SELECT id, name FROM batches WHERE id=?", (c["batch_id"],)) if c.get("batch_id") else None  # D-057
+    if c["batch"]:  # D-066: previous / next case of the same batch, in the batch page's order (by case id)
+        ids = [r["id"] for r in db.q("SELECT id FROM cases WHERE batch_id=? ORDER BY id", (c["batch_id"],))]
+        i = ids.index(c["id"]) if c["id"] in ids else -1
+        c["batch"] = {**c["batch"], "pos": i + 1, "n": len(ids),
+                      "prev": ids[i - 1] if i > 0 else None, "next": ids[i + 1] if 0 <= i < len(ids) - 1 else None}
     c["identity"] = json.loads(c.pop("identity_json") or "{}")
     c["settings"] = json.loads(c.pop("settings_json") or "{}")
     # pages already read for this case (all runs); the fetch limit counts these (same rule as research.fetch_candidates)

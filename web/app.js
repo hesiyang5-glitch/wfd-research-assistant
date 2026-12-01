@@ -683,9 +683,18 @@ async function analyzeBatch(b) {
 async function renderCase(id, tab) {
   const c = await api("GET", `/api/cases/${id}`);
   const tabs = ["progress", "review", "sources", "searches", "export"];
-  app.innerHTML = `<div class="row"><div>${c.batch ? `<a href="#/batch/${c.batch.id}" class="small">← 📁 ${esc(c.batch.name)}</a>` : ""}<h1>${esc(c.name)}</h1><div class="muted">${esc(c.location)} · ${esc(c.date_text)} · case #${c.id}</div></div></div>
+  // D-066: step to the previous / next case of the same batch, staying on the same tab
+  const nav = c.batch ? `<span class="spacer"></span><div class="row case-nav" style="gap:6px;align-items:center">
+      <span class="small muted">${L("批次中第", "Case")} ${c.batch.pos} / ${c.batch.n}${L(" 个", "")}</span>
+      <button class="small" id="prevCase" ${c.batch.prev ? "" : "disabled"} title="${esc(L("上一个案例（同一页签）", "Previous case (same tab)"))}">← ${L("上一个", "Previous")}</button>
+      <button class="small" id="nextCase" ${c.batch.next ? "" : "disabled"} title="${esc(L("下一个案例（同一页签）", "Next case (same tab)"))}">${L("下一个", "Next")} →</button></div>` : "";
+  app.innerHTML = `<div class="row"><div>${c.batch ? `<a href="#/batch/${c.batch.id}" class="small">← 📁 ${esc(c.batch.name)}</a>` : ""}<h1>${esc(c.name)}</h1><div class="muted">${esc(c.location)} · ${esc(c.date_text)} · case #${c.id}</div></div>${nav}</div>
     <div class="tabs">${tabs.map((x) => `<a href="#/case/${id}/${x}" class="${x === tab ? "active" : ""}">${t("tab_" + x)}</a>`).join("")}</div>
     <div id="tabBody"><div class="muted">${t("loading")}</div></div>`;
+  if (c.batch) {
+    if (c.batch.prev) $("#prevCase").onclick = () => (location.hash = `#/case/${c.batch.prev}/${tab}`);
+    if (c.batch.next) $("#nextCase").onclick = () => (location.hash = `#/case/${c.batch.next}/${tab}`);
+  }
   const body = $("#tabBody");
   if (tab === "progress") return tabProgress(c, body);
   if (tab === "review") return tabReview(c, body);

@@ -6,6 +6,12 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 
 
 
+## 2026-11-30 — Previous / next case within a batch (branch `feature/batch-case-nav`, NOT merged) — D-066
+- `app/server.py`: `api_case` returns the case's position in its batch and the previous / next case id (batch order).
+- `web/app.js`: case header shows "Case 2 / 50" with Previous / Next buttons; they keep the current tab (Review stays
+  Review); disabled at the first / last case; not shown for cases outside a batch.
+- `tests/test_case_nav.py` (7 checks, offline + browser).
+
 ## 2026-11-30 — Model-rows export of selected batch cases (merged to main 2026-11-30, owner approval) — D-062
 - `app/batches.py`: `model_rows_xlsx` — README, Model_Rows (column A "Model", then the workbook's own columns; per
   case a Claude row and a GPT row; a blank row between cases), Cell_Status (same grid: state and evidence status of

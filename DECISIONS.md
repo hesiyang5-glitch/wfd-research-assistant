@@ -771,3 +771,8 @@ pages).**
 - **Open:** the columns are the workbook the app currently uses (`MASTER_WFD_Pilot_Workbook_v1.7`). The owner's
   sheet is v1.9; adopting v1.9 needs the file and a schema check (see K-76).
 
+## D-066 · 2026-11-30 · Previous / next case within a batch — Proposed (branch `feature/batch-case-nav`, not merged)
+- **Owner request:** move straight to the neighbouring case from a case page instead of going back to the batch.
+- **Decision:** Previous / Next buttons in the case header, in the batch page's order, staying on the same tab. Display
+  only; nothing is saved or changed by navigating.
+

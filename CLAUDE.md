@@ -110,6 +110,7 @@ python3 -m tests.test_omitted_followup # one follow-up request for variables a c
 python3 -m tests.test_form_draft      # New-research form keeps unsent entries across pages; Clear form; defaults not hidden (D-056)
 python3 -m tests.test_batches         # batch entry: paste/CSV/XLSX parsing, creation, batch page, Analyze whole batch, batch export, browser (D-057)
 python3 -m tests.test_model_rows      # model-rows export of selected batch cases: workbook columns, Claude/GPT rows, done cases only (D-062)
+python3 -m tests.test_case_nav        # previous / next case of the same batch on the case page, same tab (D-066)
 python3 -m tools.claude_schema_live_check # ONE small PAID live request (asks first): does Anthropic accept Claude's fixed reply schema? (K-70)
 ```
 
