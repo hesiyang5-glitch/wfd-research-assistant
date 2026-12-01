@@ -822,3 +822,12 @@ pages).**
   per stage and per coding provider, sampled memory. The speed-up steps are decided on these numbers.
 - Memory is sampled at saved steps, so short spikes between samples can be missed.
 
+## D-072 · 2026-11-30 · Read-only retrieval diagnostics before any passage-relevance threshold — Proposed (branch `feature/retrieval-diagnostics`, not merged)
+- **Owner decision (2026-11-30):** first a read-only diagnostic on a branch, reusing the existing scores, recording
+  candidate, selected and cited passages. Hard thresholds are set only after real samples are labelled.
+- **Rule agreed for later:** a variable for which no passage passes (or no candidate exists) is recorded as
+  "retrieval evidence insufficient". That alone never derives a missing / absence code (`-9`, the D-039 / PI-M4
+  absence codes): those still need the model's reading of the passages under the existing rules.
+- The combined rank score is a rank fusion (relative); keyword score and meaning similarity are the absolute scores
+  a future threshold could use. Diagnostics are recorded only for analyses run after this change.
+

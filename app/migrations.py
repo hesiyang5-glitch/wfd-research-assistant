@@ -85,6 +85,10 @@ CREATE TABLE IF NOT EXISTS evidence_snapshots (
 CREATE TABLE IF NOT EXISTS analysis_specs (
   id INTEGER PRIMARY KEY, spec_hash TEXT UNIQUE, prompt_version TEXT, rules_sha TEXT, response_schema_version TEXT,
   batching_json TEXT, codebook_version TEXT, created_at REAL);
+CREATE TABLE IF NOT EXISTS retrieval_diagnostics (
+  id INTEGER PRIMARY KEY, case_id INTEGER, snapshot_id INTEGER, variable TEXT, rank INTEGER, passage_id TEXT,
+  source_id INTEGER, fused REAL, bm25 REAL, semantic REAL, selected INTEGER, why TEXT, created_at REAL);
+CREATE INDEX IF NOT EXISTS ix_rdiag ON retrieval_diagnostics(case_id, snapshot_id, variable);
 CREATE TABLE IF NOT EXISTS limit_changes (
   id INTEGER PRIMARY KEY, case_id INTEGER, job_id INTEGER, key TEXT, old_value TEXT, new_value TEXT,
   changed_by TEXT, reason TEXT, at REAL);

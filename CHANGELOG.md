@@ -13,6 +13,19 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 - `web/app.js`: batch page and case Progress page show "Stop and pause queue" (asks first; cancels the running job
   before its next request and starts nothing else) and, when paused, a banner with "Resume queue".
 - `tests/test_queue_pause.py` (11 checks, worker loop + browser).
+## 2026-11-30 — Read-only retrieval diagnostics (branch `feature/retrieval-diagnostics`, NOT merged) — D-072
+- `app/coding.py`: `build_batches` can record, per variable, every candidate passage retrieval scored (rank, combined
+  rank score, keyword score BM25, meaning similarity) with selected / why not (below the top k, 3-per-source limit);
+  `prepare` stores it once per case and evidence version (`record_retrieval_diagnostics`). A variable with no
+  candidate is recorded as "no candidate passage (retrieval evidence insufficient)". Selection, prompts, evidence /
+  analysis versions and caches are unchanged.
+- `app/migrations.py`: new table `retrieval_diagnostics` (additive, created if missing).
+- `app/export.py`: sheets Retrieval_Diagnostics (one row per candidate; cited by Claude / GPT; citations of passages
+  that reached the model with another variable of the same request; empty "Researcher label / note" columns) and
+  Retrieval_Summary (per variable: candidates, selected, cited, best scores, selected from uncertain sources).
+- Tests: `tests/test_retrieval_diagnostics.py` (13 checks); schema pin in test_ui_labels / test_export_labels moved
+  to 4c10fcbbe285bff5 (only the new table and index differ; without them the old pin 2bc86d125840b9e6).
+
 ## 2026-11-30 — Timing records (merged to main 2026-11-30, owner approval) — D-069
 - `app/research.py`: each job records working seconds per stage (paused time excluded, summed over resumes), each
   provider's coding seconds, and the server's resident memory sampled at every saved step (`timing_summary`).

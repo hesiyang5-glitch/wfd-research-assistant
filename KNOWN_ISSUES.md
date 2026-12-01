@@ -12,6 +12,8 @@ Last reviewed: 2026-10-01 (commit `33a0c5e`). Severity: **High** (blocks correct
 
 ## Live verification gaps
 
+D-072 (branch): no passage-relevance threshold yet; label real Retrieval_Diagnostics samples (a well-covered case and a sparse one) before choosing one.
+
 D-068 (merged 2026-11-30): the effect on incident-specific source coverage is unmeasured. After a separately approved rerun, compare the Denver case’s Search_Log and Sources against the original export, check which newly fetched pages actually concern the incident, and record the run version.
 
 | ID | Issue | Severity |
