@@ -822,7 +822,7 @@ pages).**
   per stage and per coding provider, sampled memory. The speed-up steps are decided on these numbers.
 - Memory is sampled at saved steps, so short spikes between samples can be missed.
 
-## D-070 · 2026-11-30 · "Relevant" needs distinctive name words; a state-only location weighs less — Proposed (branch `fix/relevance-distinctive`, not merged)
+## D-070 · 2026-11-30 · "Relevant" needs distinctive name words; a state-only location weighs less — Accepted (owner approval 2026-11-30; merged to main)
 - **Evidence:** "Northern California False Earthquake Alert Series" (location "CA") read red-flag, coastal-flood and PG&E
   news as relevant: after D-064 F1, "CA" counts as California, so every Northern California article got full location
   points, and the only name word they matched was "northern".
@@ -837,7 +837,7 @@ pages).**
   'Anderson City', 'Anderson Springs') is not created and cannot make a source relevant.
 - Thresholds (relevant ≥ 0.6, uncertain ≥ 0.4) and the fetch threshold (0.3) are unchanged. "Uncertain" sources are
   still read and still used in analysis (unchanged; flagged on the Sources tab).
-## D-071 · 2026-11-30 · Choose which queued case runs next — Proposed (branch `feature/queue-order`, not merged)
+## D-071 · 2026-11-30 · Choose which queued case runs next — Accepted (owner approval 2026-11-30; merged to main)
 - **Owner request:** choose which case in the queue is analysed first.
 - **Decision:** a "Run next" button on queued cases (batch page and Progress page) moves that job to the front; the
   job that is running is not interrupted; other jobs keep their order; the latest click wins. Costs and budgets are

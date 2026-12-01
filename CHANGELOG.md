@@ -13,7 +13,7 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 - `web/app.js`: batch page and case Progress page show "Stop and pause queue" (asks first; cancels the running job
   before its next request and starts nothing else) and, when paused, a banner with "Resume queue".
 - `tests/test_queue_pause.py` (11 checks, worker loop + browser).
-## 2026-11-30 — "Relevant" needs distinctive name words; state-only location weighs less (branch `fix/relevance-distinctive`, NOT merged) — D-070
+## 2026-11-30 — "Relevant" needs distinctive name words; state-only location weighs less (merged to main 2026-11-30, owner approval) — D-070
 - `app/research.py`: `case_terms` adds `distinctive` (name words that are not generic hazard / alert / direction words;
   all name words if none is) and `state_only` (the location names only a U.S. state). `identity_score`: a state-only
   location counts 0.75 when matched and 0.25 when not (instead of 1 / 0); a source whose text matches fewer than half
@@ -25,7 +25,7 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
   also "Oroville Dam Spillway" — are no longer aliases; old place-only aliases no longer lift a source to relevant.
 - `tests/test_relevance_distinctive.py` (23 checks; reproduces the Northern California and Anderson exports);
   `tests/test_relevance_aliases.py` check 10 updated accordingly.
-## 2026-11-30 — Choose which queued case runs next (branch `feature/queue-order`, NOT merged) — D-071
+## 2026-11-30 — Choose which queued case runs next (merged to main 2026-11-30, owner approval) — D-071
 - `app/jobs.py`: the worker takes queued jobs by `QUEUE_ORDER` — the latest "Run next" first, then the original order;
   `queue_list()`, `run_next()`. Stored as `run_next_at` in the job's params (no database change).
 - `app/server.py`: `POST /api/jobs/{id}/run_next`; `/api/queue` returns the order.
