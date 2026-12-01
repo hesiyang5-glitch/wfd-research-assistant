@@ -118,6 +118,7 @@ python3 -m tests.test_identity_discovery # query quoting and job-scoped recovery
 python3 -m tests.test_timing          # timing records: working seconds per stage / provider, paused time excluded, sampled memory, export (D-069)
 python3 -m tests.test_relevance_distinctive # "relevant" needs half the distinctive name words; state-only location weighs less (D-070)
 python3 -m tests.test_queue_order     # choose which queued case runs next: worker order, run-next button (D-071)
+python3 -m tests.test_parallel_providers # both providers at the same time; reservations keep budget/attempts strict (D-073)
 python3 -m tools.claude_schema_live_check # ONE small PAID live request (asks first): does Anthropic accept Claude's fixed reply schema? (K-70)
 ```
 

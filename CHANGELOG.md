@@ -2,6 +2,17 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
+## 2026-12-01 — Both providers code at the same time (branch `feature/parallel-providers`, not merged) — D-073
+- `app/coding.py`: `CaseLimits.reserve` / `release` — worst-case cost and attempts of requests in flight are reserved
+  under one lock and counted by every budget / attempt check until the real charge is in the ledger. `run_coding`
+  reserves before sending and releases after recording. `run_coding_plan` runs two independent providers in separate
+  threads (the second at low CPU priority); job-state updates are serialised; an error in either thread is re-raised
+  after both finish. `parallel_providers_enabled()` (`WFD_PROVIDER_PARALLEL=0` = one after another).
+- `app/research.py`: job log says whether providers were processed at the same time or one after another.
+- `tests/test_parallel_providers.py` (20 checks: reservations under 10 concurrent requests, attempt reservations,
+  OpenAI budget, overlap in time, identical prompts, same evidence snapshot, stop one provider, one provider failing,
+  thread error reported, tight budget never exceeded, switch off).
+
 
 
 
