@@ -783,6 +783,9 @@ pages).**
   place words (kept as name words when fewer than two others would remain); F2 aliases only from distinctive name
   words; F3 batch analysis skips paused research; F4 PDF size / page / OCR limits; F5 at most 3 passages per source per
   variable (new analysis version; reviewed and earlier results untouched).
+- **F6 (found on case #48, Dallas Siren Hack):** the 20-minute time limit was measured from the job's start, so the
+  30 minutes the case waited for the year choice counted; right after Choose it stopped with "time limit" and read
+  no source. The limit now counts working time only (bug fix within the owner-approved D-064 work).
 - Models behaved correctly on the wrong evidence (mostly INSUFFICIENT); the fixes are in source selection, not coding.
 - Not verified live yet: affected cases must be re-researched and re-analysed (paid; owner asks per case).
 

@@ -16,7 +16,9 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
   reading; the source records any cut.
 - F5 `app/coding.py`: at most 3 of a variable's passages from one source; recorded in the analysis version and the
   evidence version (new analysis version; earlier results keep theirs).
-- `tests/test_relevance_aliases.py` (20 checks, including the Chucky and Oroville reproductions).
+- F6 `app/research.py`: the per-job time limit counts working time only (`active_seconds`), not time paused waiting for
+  the researcher (incident choice, cost approval, Resume after a restart).
+- `tests/test_relevance_aliases.py` (23 checks, including the Chucky and Oroville reproductions).
 
 ## 2026-11-30 — Model-rows export of selected batch cases (merged to main 2026-11-30, owner approval) — D-062
 - `app/batches.py`: `model_rows_xlsx` — README, Model_Rows (column A "Model", then the workbook's own columns; per

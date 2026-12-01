@@ -5,6 +5,7 @@ Offline. Reproduces the "2021 Texas Amber Alert (Chucky)" and "Oroville Dam" pro
   source per variable (and the analysis / evidence versions say so)."""
 from __future__ import annotations
 
+import json
 import os
 import socket
 import sys
@@ -181,6 +182,23 @@ def main():
     spec = db.q1("SELECT batching_json FROM analysis_specs WHERE id=?", (coding.analysis_spec("cb", {}),))
     check("20 the analysis version records the per-source limit (new analysis version)",
           '"max_passages_per_source": 3' in spec["batching_json"], spec)
+
+    print("[F6] time limit counts working time, not time spent waiting for the researcher")
+    jid = db.insert("jobs", {"case_id": a, "kind": "research", "stage": "identify", "status": "needs_input", "progress": 5,
+                             "state_json": json.dumps({"done": ["identify"], "started": time.time() - 3600,
+                                                       "active_seconds": 120.0}),
+                             "created_at": time.time() - 3600, "updated_at": time.time()})
+    ctx = research.Ctx(db.q1("SELECT * FROM jobs WHERE id=?", (jid,)))
+    check("21 a job that waited an hour after 2 working minutes has used ~2 minutes, not 60",
+          1.9 < ctx.elapsed_min() < 2.5, ctx.elapsed_min())
+    try:
+        ctx.check_limits("search")
+        check("22 it does not hit the 20-minute time limit", True)
+    except research.Budget as e:
+        check("22 it does not hit the 20-minute time limit", False, e)
+    ctx.save()
+    st = json.loads(db.q1("SELECT state_json FROM jobs WHERE id=?", (jid,))["state_json"])
+    check("23 working time is saved for the next resume", 119 < st["active_seconds"] < 150, st)
 
     print(f"\n{len(PASS)} passed, {len(FAIL)} failed")
     if FAIL:

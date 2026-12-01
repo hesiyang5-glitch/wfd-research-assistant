@@ -193,12 +193,18 @@ class Ctx:
         self.state.setdefault("round", 0)
         self.state.setdefault("limits_hit", [])
         self.state.setdefault("started", time.time())
+        # D-064 F6: the time limit counts WORKING time only. Time spent paused (waiting for the researcher to choose the
+        # incident, approve a cost, or click Resume after a restart) used to count, so a case that waited 30 minutes
+        # for a year choice hit the 20-minute limit right after the choice, before reading any source.
+        self._run_start = time.time()
+        self._prior_active = float(self.state.get("active_seconds", 0.0))
         self.provider = get_provider(self.settings.get("search_provider", "auto"))
         self.terms = case_terms(self.case)
         pr = load_pricing().get("search", {})
         self.search_unit = (pr.get(self.provider.name, {}) if self.provider else {}).get("usd_per_1000_queries")
 
     def save(self, **kw):
+        self.state["active_seconds"] = round(self._prior_active + (time.time() - self._run_start), 1)
         kw.setdefault("state_json", json.dumps(self.state))
         kw["updated_at"] = time.time()
         db.update("jobs", self.id, kw)
@@ -219,7 +225,8 @@ class Ctx:
             raise Cancelled()
 
     def elapsed_min(self) -> float:
-        return (time.time() - self.state["started"]) / 60
+        """Working minutes of this job across its runs (paused time excluded, D-064 F6)."""
+        return (self._prior_active + (time.time() - self._run_start)) / 60
 
     def spent(self) -> float:
         """Spend for the whole case, across every run (the budget is per case, not per run)."""
