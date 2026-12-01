@@ -634,15 +634,8 @@ async function renderBatch(id) {
       <p class="small muted" style="margin:6px 0 0">${L("勾选下表中已完成的案例（未完成的不能选），再选择导出方式。", "Tick finished cases in the table below (unfinished ones cannot be ticked), then choose an export.")}</p></div>
     <div class="panel" style="padding:0"><table><thead><tr><th><input type="checkbox" id="mrAll" title="${esc(L("全选已完成的案例", "Select all finished cases"))}" aria-label="${esc(L("全选已完成的案例", "Select all finished cases"))}"></th><th>#</th><th>${t("c_name")}</th><th>${t("c_status")}</th><th>${t("c_sources")}</th><th>${t("c_confirmed")}</th><th>${L("已花费 / 上限", "Spent / cap")}</th></tr></thead>
     <tbody>${b.cases.map((c) => `<tr class="click" data-id="${c.id}"><td class="mr-td">${mrDone(c) ? `<input type="checkbox" class="mr-pick" data-pick="${c.id}" ${mrSel(b.id).has(c.id) ? "checked" : ""} aria-label="${esc(L("选择", "Select") + " " + c.name)}">` : `<input type="checkbox" disabled title="${esc(L("尚未完成分析", "Not finished / not analysed yet"))}">`}</td><td>${c.id}</td><td><b>${esc(c.name)}</b><div class="small muted">${esc(c.location)} · ${esc(c.date_text)}</div></td>
-      <td>${statusBadge(c.job, "")}${c.queue_pos ? ` <span class="small muted">${L("队列第", "queue #")}${c.queue_pos}${L(" 位", "")}</span>
-        ${c.queue_pos > 1 ? `<button class="small run-next" data-job="${c.job.id}" title="${esc(L("让这个案例在当前任务完成后第一个运行（不打断正在运行的任务）", "Run this case first after the current job (the running job is not interrupted)"))}">${L("下一个运行", "Run next")}</button>` : ""}` : ""}<div class="small" style="margin-top:4px">${statusPills(c.statuses)}</div></td><td>${c.n_sources}</td><td>${c.n_confirmed}</td><td class="small">${money(c.spent_usd)} / ${money(c.budget_usd)}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">${t("none")}</td></tr>`}</tbody></table></div>`;
-  $$("tr.click[data-id]").forEach((tr) => (tr.onclick = (e) => { if (e.target.closest(".mr-td") || e.target.closest(".run-next")) return; location.hash = `#/case/${tr.dataset.id}/progress`; }));
-  $$(".run-next").forEach((btn) => (btn.onclick = async (e) => {  // D-071: choose which queued case runs next
-    e.stopPropagation();
-    try { const r = await api("POST", `/api/jobs/${btn.dataset.job}/run_next`); toast(L(`已移到队列最前（第 ${r.position} 位）`, `Moved to the front of the queue (#${r.position})`)); }
-    catch (err) { toast(String(err.message || err)); }
-    renderBatchKeepScroll(id);
-  }));
+      <td>${statusBadge(c.job, "")}<div class="small" style="margin-top:4px">${statusPills(c.statuses)}</div></td><td>${c.n_sources}</td><td>${c.n_confirmed}</td><td class="small">${money(c.spent_usd)} / ${money(c.budget_usd)}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">${t("none")}</td></tr>`}</tbody></table></div>`;
+  $$("tr.click[data-id]").forEach((tr) => (tr.onclick = (e) => { if (e.target.closest(".mr-td")) return; location.hash = `#/case/${tr.dataset.id}/progress`; }));
   $("#batchAnalyzeBtn").onclick = () => analyzeBatch(b);
   wireQueueBox(() => renderBatchKeepScroll(id));
   // D-062: pick finished cases for the model-rows export; the choice survives the page's auto-refresh
@@ -778,7 +771,6 @@ async function tabProgress(c, body) {
     body.innerHTML = `<div class="panel">
       <div class="stepper ${j.status === "running" ? "running" : ""}">${stages.map((s, i) => `<div class="st ${i < cur || j.status === "done" ? "done" : i === cur ? "cur" : ""}">${s === "sources" ? esc(L("来源已就绪", "Sources ready")) : t("st_" + s)}</div>`).join("")}</div>
       <div class="bar"><i style="width:${Math.round((j.progress || 0) * 100)}%"></i></div>
-      ${j.status === "queued" && j.queue_pos ? `<div class="row" style="gap:8px;align-items:center;margin:6px 0"><span class="small">${L("这个案例在队列第", "This case is queue #")}${j.queue_pos}${L(" 位", "")}</span>${j.queue_pos > 1 ? `<button class="small" id="runNextBtn">${L("下一个运行", "Run next")}</button>` : ""}</div>` : ""}
       ${await queueBox()}
       <div class="row" style="margin-top:10px">${statusBadge(j)}<span>${esc(j.message || "")}</span><span class="spacer"></span>
       ${["running", "queued"].includes(j.status) ? `<button class="danger" id="cancelBtn">${t("cancel")}</button>`
@@ -809,11 +801,6 @@ async function tabProgress(c, body) {
     on("#cancelBtn", async () => { await api("POST", `/api/jobs/${j.id}/cancel`); draw(); });
     on("#cancelBtn2", async () => { await api("POST", `/api/jobs/${j.id}/cancel`); draw(); });
     wireQueueBox(draw);
-    on("#runNextBtn", async () => {  // D-071
-      try { const r = await api("POST", `/api/jobs/${j.id}/run_next`); toast(L(`已移到队列最前（第 ${r.position} 位）`, `Moved to the front of the queue (#${r.position})`)); }
-      catch (err) { toast(String(err.message || err)); }
-      draw();
-    });
     on("#codingOkBtn", async () => { await api("POST", `/api/jobs/${j.id}/resume`, { coding_approved: true }); draw(); });
     $$("[data-stop-prov]", body).forEach((b) => (b.onclick = async () => {
       const prov = b.dataset.stopProv;
