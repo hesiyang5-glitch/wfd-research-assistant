@@ -13,6 +13,13 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 - `web/app.js`: batch page and case Progress page show "Stop and pause queue" (asks first; cancels the running job
   before its next request and starts nothing else) and, when paused, a banner with "Resume queue".
 - `tests/test_queue_pause.py` (11 checks, worker loop + browser).
+## 2026-11-30 — "Relevant" needs distinctive name words; state-only location weighs less (branch `fix/relevance-distinctive`, NOT merged) — D-070
+- `app/research.py`: `case_terms` adds `distinctive` (name words that are not generic hazard / alert / direction words;
+  all name words if none is) and `state_only` (the location names only a U.S. state). `identity_score`: a state-only
+  location counts 0.75 when matched and 0.25 when not (instead of 1 / 0); a source whose text matches fewer than half
+  of the distinctive words (and no alias at least half) scores at most 0.55, i.e. at most "uncertain".
+- `tests/test_relevance_distinctive.py` (12 checks; reproduces the Northern California export).
+
 ## 2026-11-30 — Timing records (merged to main 2026-11-30, owner approval) — D-069
 - `app/research.py`: each job records working seconds per stage (paused time excluded, summed over resumes), each
   provider's coding seconds, and the server's resident memory sampled at every saved step (`timing_summary`).
