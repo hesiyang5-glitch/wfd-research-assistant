@@ -215,6 +215,25 @@ def passage_block(p: dict, src_meta: dict) -> str:
 
 
 MAX_PASSAGES_PER_SOURCE = 3  # D-064
+NEAR_DUPLICATE_FAMILY = True  # D-075: an original and its near-duplicate copies count as ONE source
+
+
+def source_families(case_id: int) -> dict[int, int]:
+    """D-075: source id -> id of its original (the root of its near-duplicate chain; itself when it is no copy)."""
+    link = {r["id"]: r["near_duplicate_of"] for r in
+            db.q("SELECT id, near_duplicate_of FROM sources WHERE case_id=?", (case_id,))}
+    fam = {}
+    for sid in link:
+        root, seen = sid, {sid}
+        while link.get(root) and link[root] not in seen:  # follow copy -> original (chains, never loops)
+            root = link[root]
+            seen.add(root)
+        fam[sid] = root
+    return fam
+
+
+def _norm_text(t: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", (t or "").lower()).strip()
 
 
 def build_batches(case_id: int, fields: list[dict], settings: dict):
@@ -223,17 +242,26 @@ def build_batches(case_id: int, fields: list[dict], settings: dict):
     index = get_index(case_id, passages)
     k = int(settings.get("passages_per_variable", 8))
     limit = int(settings.get("max_passages_per_call", 40))
+    fam = source_families(case_id) if NEAR_DUPLICATE_FAMILY else {}
     per_var = {}
     for f in fields:
         # D-064: at most MAX_PASSAGES_PER_SOURCE of a variable's k passages from one source, so one very long document
         # (e.g. an unrelated 600-page report) cannot fill every place; the next-best passages from other sources
         # take the freed places. Order (best first) is kept.
         hits = index.search(variable_query(f), k=k * 4)
-        kept, per_src = [], {}
+        # D-075: the cap counts an original and its near-duplicate copies together, and a passage whose text is the
+        # same as one already kept (the copy of a copy) is skipped, so the freed places go to other sources.
+        kept, per_src, seen_text = [], {}, set()
         for h in hits:
-            if per_src.get(h["source_id"], 0) >= MAX_PASSAGES_PER_SOURCE:
+            key = fam.get(h["source_id"], h["source_id"])
+            if per_src.get(key, 0) >= MAX_PASSAGES_PER_SOURCE:
                 continue
-            per_src[h["source_id"]] = per_src.get(h["source_id"], 0) + 1
+            nt = _norm_text(h.get("text", "")) if fam else ""
+            if nt and nt in seen_text:
+                continue
+            per_src[key] = per_src.get(key, 0) + 1
+            if nt:
+                seen_text.add(nt)
             kept.append(h)
             if len(kept) >= k:
                 break
@@ -611,6 +639,8 @@ def evidence_snapshot(case_id: int, pmap: dict, smeta: dict, codebook: str, sett
                  "max_passages_per_call": int(settings.get("max_passages_per_call", 40)),
                  "max_vars_per_call": MAX_VARS_PER_CALL, "semantic_method": getattr(index, "semantic_method", None),
                  "max_passages_per_source": MAX_PASSAGES_PER_SOURCE}
+    if NEAR_DUPLICATE_FAMILY:
+        retrieval["near_duplicate_family"] = True  # D-075 (only added when on, so earlier snapshots keep their identity)
     h = hashlib.sha256()
     for pid in sorted(pmap):
         h.update(pid.encode()); h.update(b"\0"); h.update(pmap[pid]["text"].encode()); h.update(b"\1")
@@ -643,6 +673,8 @@ def analysis_spec(codebook: str, settings: dict) -> int:
     batching = {"passages_per_variable": int(settings.get("passages_per_variable", 8)),
                 "max_passages_per_call": int(settings.get("max_passages_per_call", 40)),
                 "max_vars_per_call": MAX_VARS_PER_CALL, "max_passages_per_source": MAX_PASSAGES_PER_SOURCE}
+    if NEAR_DUPLICATE_FAMILY:
+        batching["near_duplicate_family"] = True  # D-075
     rules_sha = hashlib.sha256(PROMPT_RULES.encode()).hexdigest()[:24]
     comp = {"prompt_version": PROMPT_VERSION, "rules_sha": rules_sha, "response_schema": RESPONSE_SCHEMA_VERSION,
             "batching": batching, "codebook": codebook}
