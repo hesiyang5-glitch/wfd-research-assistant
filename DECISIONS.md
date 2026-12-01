@@ -771,3 +771,9 @@ pages).**
 - **Open:** the columns are the workbook the app currently uses (`MASTER_WFD_Pilot_Workbook_v1.7`). The owner's
   sheet is v1.9; adopting v1.9 needs the file and a schema check (see K-76).
 
+## D-065 · 2026-11-30 · Full-detail export of selected batch cases — Proposed (branch `feature/batch-full-export`, not merged)
+- **Owner request:** export the selected batch cases with the same amount of detail as a single-case export.
+- **Decision:** reuse the single-case Excel export for each case (so content cannot drift between the two) and stack
+  each sheet's rows in one workbook, with Case ID and Case as the first two columns. Reviewed-only by default; the
+  researcher can include unreviewed suggestions (marked) exactly as in the single-case export. Read-only.
+

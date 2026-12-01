@@ -1235,6 +1235,17 @@ class Handler(BaseHTTPRequestHandler):
                 m = re.match(r"^/api/cases/(\d+)/export$", path)
                 if m and method == "GET":
                     return export_response(self, m.group(1), query)
+                m = re.match(r"^/api/batches/(\d+)/export_full$", path)
+                if m and method == "GET":  # D-065: single-case Excel detail for the selected cases, in one workbook
+                    from .batches import full_details_xlsx
+                    b = db.q1("SELECT name FROM batches WHERE id=?", (int(m.group(1)),))
+                    if not b:
+                        raise ApiError(404, "batch not found")
+                    ids = [int(x) for x in re.findall(r"\d+", (query.get("cases") or [""])[0])]
+                    unrev = (query.get("unreviewed") or ["0"])[0] == "1"
+                    data, _info = full_details_xlsx(int(m.group(1)), ids or None, unrev)
+                    fn = re.sub(r"[^\w\-]+", "_", b["name"])[:40] + ("_details_UNREVIEWED" if unrev else "_details_reviewed") + ".xlsx"
+                    return self.send_bytes(data, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fn)
                 m = re.match(r"^/api/batches/(\d+)/export_models$", path)
                 if m and method == "GET":  # D-062: workbook columns, one row per model per case
                     from .batches import model_rows_xlsx
