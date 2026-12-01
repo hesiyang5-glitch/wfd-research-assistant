@@ -843,7 +843,7 @@ pages).**
   job that is running is not interrupted; other jobs keep their order; the latest click wins. Costs and budgets are
   unchanged (order only).
 
-## D-073 · 2026-12-01 · Both providers code at the same time — Accepted (owner approval 2026-12-01: "批准1"; branch, not merged)
+## D-073 · 2026-12-01 · Both providers code at the same time — Accepted (owner approval 2026-12-01: "批准1"; merged to main 2026-12-01, "批准合并D-073")
 - **Why:** with both models selected, coding time was the two providers added together (first measurement, Northern
   California case: Claude ~5.7 min + GPT ~6.8 min, one after another; D-069 timing records).
 - **Decision:** in a coding job with two independent providers, each runs in its own thread at the same time on the same

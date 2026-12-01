@@ -2,7 +2,7 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
-## 2026-12-01 — Both providers code at the same time (branch `feature/parallel-providers`, not merged) — D-073
+## 2026-12-01 — Both providers code at the same time (merged to main 2026-12-01, owner approval) — D-073
 - `app/coding.py`: `CaseLimits.reserve` / `release` — worst-case cost and attempts of requests in flight are reserved
   under one lock and counted by every budget / attempt check until the real charge is in the ledger. `run_coding`
   reserves before sending and releases after recording. `run_coding_plan` runs two independent providers in separate
