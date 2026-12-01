@@ -2,6 +2,12 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
+## 2026-12-01 — Keep the data disk from filling up (branch `fix/disk-space`, not merged) — D-077
+- `app/ingest.py`: `discard_download`; `app/research.py`: raw downloads deleted after reading (search and manual URL).
+- `app/llm/embeddings.py`: `pack_vector` / `unpack_vector`; compact cache format, old format still read.
+- `app/disk_cleanup.py`: disk report and opt-in clean-up (`--delete-downloads`, `--compact-embeddings`, `--vacuum`, `--yes`).
+- `tests/test_disk_space.py` (15 checks).
+
 ## 2026-12-01 — Take a case out of its batch (merged to main 2026-12-01, owner approval) — D-076
 - `app/server.py`: `POST /api/cases/{cid}/leave_batch` (case kept; former batch recorded in settings; 400 if not in a
   batch). `web/app.js`: "Remove from batch" button with an in-page confirmation on the case page.

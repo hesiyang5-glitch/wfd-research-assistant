@@ -15,8 +15,8 @@ from urllib.parse import urlparse
 
 from . import db
 from .config import DEFAULT_SETTINGS, load_pricing
-from .ingest import (FetchError, classify_source, containment, content_hash, extract_file, extract_html,
-                     extract_text_plain, fetch_url, make_passages, shingles)
+from .ingest import (FetchError, classify_source, containment, content_hash, discard_download, extract_file,
+                     extract_html, extract_text_plain, fetch_url, make_passages, shingles)
 from .search.expansion import detect_country, discover_keywords, discovery_queries, localized_templates
 from .search.providers import SearchError, get_provider
 
@@ -646,14 +646,19 @@ def fetch_one(ctx: Ctx, url: str, meta: dict) -> int:
 
 
 def _fetch_one(ctx: Ctx, url: str, meta: dict) -> int:
+    res = None
     try:
         res = fetch_url(url)
         meta.update(res)
-        if res["content_type"] == "application/pdf":
-            ex = extract_file(res["path"])
-        else:
-            raw = open(res["path"], "rb").read()
-            ex = extract_html(raw, res["final_url"])
+        try:
+            if res["content_type"] == "application/pdf":
+                ex = extract_file(res["path"])
+            else:
+                raw = open(res["path"], "rb").read()
+                ex = extract_html(raw, res["final_url"])
+        finally:
+            if discard_download(res.get("path")):  # D-077: the raw copy is not needed after reading
+                meta["path"] = ""
         if db.q1("SELECT id FROM sources WHERE case_id=? AND final_url=?", (ctx.case["id"], res["final_url"])):
             return 0
         sid = save_source(ctx.case["id"], meta, ex, "ok", terms=ctx.terms)
@@ -1019,7 +1024,11 @@ def ingest_manual(case_id: int, kind: str, payload: dict) -> int:
         try:
             res = fetch_url(payload["url"])
             meta.update(res)
-            ex = extract_file(res["path"]) if res["content_type"] == "application/pdf" else extract_html(open(res["path"], "rb").read(), res["final_url"])
+            try:
+                ex = extract_file(res["path"]) if res["content_type"] == "application/pdf" else extract_html(open(res["path"], "rb").read(), res["final_url"])
+            finally:
+                if discard_download(res.get("path")):  # D-077
+                    meta["path"] = ""
             return save_source(case_id, meta, ex, "ok", terms=terms)
         except FetchError as e:
             return save_source(case_id, meta, None, "failed", str(e))

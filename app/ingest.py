@@ -32,6 +32,22 @@ def url_key(url: str) -> str:
     return hashlib.sha256(url.encode()).hexdigest()[:24]
 
 
+def discard_download(path: str | None) -> bool:
+    """D-077: a downloaded page/PDF is read once (text and passages go into the database) and never opened again, so the
+    raw copy is deleted right after reading. Uploaded files (upload_*) are kept. WFD_KEEP_DOWNLOADS=1 keeps everything."""
+    import os
+    if not path or os.environ.get("WFD_KEEP_DOWNLOADS", "").strip() in ("1", "true", "yes"):
+        return False
+    p = Path(path)
+    try:
+        if p.resolve().parent != FILES.resolve() or p.name.startswith("upload_"):
+            return False
+        p.unlink(missing_ok=True)
+        return True
+    except OSError:
+        return False
+
+
 def fetch_url(url: str) -> dict:
     """Returns {final_url, content_type, path, status}. Raises FetchError with a human-readable reason."""
     try:

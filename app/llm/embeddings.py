@@ -54,6 +54,27 @@ def model_name() -> str:
     return env("EMBEDDING_MODEL")
 
 
+def pack_vector(v: list[float]) -> str:
+    """D-077: vectors are cached as float32 bytes in base64 ('f32:' + text), ~4x smaller than a JSON list of floats.
+    float32 keeps ~7 significant digits — far more than retrieval ranking needs."""
+    import array
+    import base64
+    return "f32:" + base64.b64encode(array.array("f", v).tobytes()).decode("ascii")
+
+
+def unpack_vector(c) -> list[float] | None:
+    """Reads both cache formats: a JSON list (before D-077) or a packed 'f32:' string."""
+    import array
+    import base64
+    if isinstance(c, list):
+        return c
+    if isinstance(c, str) and c.startswith("f32:"):
+        a = array.array("f")
+        a.frombytes(base64.b64decode(c[4:]))
+        return a.tolist()
+    return None
+
+
 def _key(model: str, text: str) -> str:
     return f"emb2:{model}:{hashlib.sha256(text.encode('utf-8')).hexdigest()}"
 
@@ -103,7 +124,7 @@ def embed_texts(texts: list[str], cache_ids: list[str] | None = None, case_id: i
     out: list = [None] * len(texts)
     todo = []
     for i, t in enumerate(texts):
-        c = db.cache_get(_key(model, t))
+        c = unpack_vector(db.cache_get(_key(model, t)))
         if c:
             out[i] = c
         else:
@@ -153,6 +174,7 @@ def embed_texts(texts: list[str], cache_ids: list[str] | None = None, case_id: i
         _record(case_id, model, tok or est_tok, (tok or est_tok) / 1e6 * price, tok is None,
                 f"embedding {purpose} ({len(batch)} texts)", r.headers.get("x-request-id"))
         for i, v in zip(batch, vecs):
-            out[i] = v
-            db.cache_put(_key(model, texts[i]), v)
+            packed = pack_vector(v)
+            out[i] = unpack_vector(packed)  # same float32 values whether the vector came from the cache or not
+            db.cache_put(_key(model, texts[i]), packed)
     return out

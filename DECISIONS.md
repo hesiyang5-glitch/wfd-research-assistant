@@ -908,3 +908,16 @@ pages).**
 - The combined rank score is a rank fusion (relative); keyword score and meaning similarity are the absolute scores
   a future threshold could use. Diagnostics are recorded only for analyses run after this change.
 
+## D-077 · 2026-12-01 · Keep the data disk from filling up — Accepted (owner: "前五项 执行" after the disk filled; branch, not merged)
+- **Evidence:** 2026-12-01 the 5 GB disk was 100% full ("database or disk is full"); owner enlarged it to 10 GB.
+  Measured: database 2.6 GB, `files/` 2.3 GB, backups 11 MB. Raw downloaded pages/PDFs are read once (text and passages
+  go into the database) and never opened again (`sources.file_path` is written but never read).
+- **Decision:** (1) a downloaded page or PDF is deleted right after it has been read; uploaded files (`upload_*`) are
+  kept; `WFD_KEEP_DOWNLOADS=1` keeps everything. (2) Cached embedding vectors are stored as float32 bytes (base64,
+  `f32:` prefix) instead of a JSON list of floats (~4× smaller); both formats are read; a vector is returned with the same
+  float32 values whether it came from the request or the cache. (3) `python3 -m app.disk_cleanup` (in the image, run
+  in the Render Shell): report only by default; `--delete-downloads`, `--compact-embeddings`, `--vacuum` change things
+  only with `--yes`, and refuse while a job is running.
+- **Trade-off:** the raw page as downloaded on a given day is no longer kept (URL, content hash and extracted text are).
+  Compact vectors keep ~7 significant digits; retrieval ranking is not affected in practice.
+
