@@ -831,7 +831,9 @@ def stage_coding(ctx: Ctx):
                 f"${budget:.2f}). Start coding, or stop here at no model cost."))
             raise Budget("awaiting coding approval")
         names = " + ".join(PROVIDER_DISPLAY.get(c.provider, c.provider) for c, _role in plan)
-        ctx.log("info", f"coding with {names} (independent; same shared evidence; processed one after another); "
+        from .coding import parallel_providers_enabled
+        how = "at the same time" if len(plan) > 1 and parallel_providers_enabled() else "one after another"
+        ctx.log("info", f"coding with {names} (independent; same shared evidence; processed {how}); "
                         f"search and evidence are shared — nothing is searched again per provider")
     else:
         ctx.log("warn", "No AI coding provider configured — running local evidence retrieval only (manual coding mode).")

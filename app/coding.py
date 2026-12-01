@@ -6,7 +6,9 @@ import datetime as dt
 import hashlib
 import json
 import math
+import itertools
 import re
+import threading
 import time
 
 from . import db
@@ -489,34 +491,71 @@ def case_ledger(case_id: int) -> dict:
     return {"spent_total": spent_total, "spent_by": by, "attempts_by": att, "attempts_total": sum(att.values())}
 
 
+# D-073: requests in flight hold a reservation (worst-case cost and attempts) until their real charge is in the
+# ledger, so two providers coding at the same time can never pass the budget or attempt checks together.
+_RES_LOCK = threading.Lock()
+_RESERVED: dict[int, dict[int, tuple[str, float, int]]] = {}
+_RES_SEQ = itertools.count(1)
+
+
 class CaseLimits:
     """Server-side checks made before every request is sent. Reads the ledgers each time, so retries, re-runs,
-    resumed jobs and single-variable re-analysis all count against the same case limits."""
+    resumed jobs and single-variable re-analysis all count against the same case limits. Requests still in flight
+    are counted through their reservations (D-073)."""
 
     def __init__(self, case_id: int, settings: dict, budget_cap: float | None):
         self.case_id, self.s, self.cap = case_id, settings, budget_cap
 
+    def _reserved(self, provider: str | None = None) -> tuple[float, int]:
+        rows = list(_RESERVED.get(self.case_id, {}).values())
+        rows = [r for r in rows if provider is None or r[0] == provider]
+        return sum(r[1] for r in rows), sum(r[2] for r in rows)
+
     def remaining_attempts(self, provider: str) -> int:
         led = case_ledger(self.case_id)
-        rem = int(self.s.get("max_model_attempts_per_case", 100)) - led["attempts_total"]
+        rem = int(self.s.get("max_model_attempts_per_case", 100)) - led["attempts_total"] - self._reserved()[1]
         if provider == "openai":
-            rem = min(rem, int(self.s.get("max_openai_attempts_per_case", 50)) - led["attempts_by"].get("openai", 0))
+            rem = min(rem, int(self.s.get("max_openai_attempts_per_case", 50)) - led["attempts_by"].get("openai", 0)
+                      - self._reserved("openai")[1])
         return rem
 
     def check(self, provider: str, worst_cost: float) -> str | None:
         led = case_ledger(self.case_id)
-        if self.cap is not None and led["spent_total"] + worst_cost > self.cap + 1e-9:
+        if self.cap is not None and led["spent_total"] + self._reserved()[0] + worst_cost > self.cap + 1e-9:
             return f"case budget (${self.cap:.2f})"
         if provider == "openai":
             ob = float(self.s.get("openai_budget_usd", 3.0))
-            if led["spent_by"].get("openai", 0.0) + worst_cost > ob + 1e-9:
+            if led["spent_by"].get("openai", 0.0) + self._reserved("openai")[0] + worst_cost > ob + 1e-9:
                 return f"OpenAI case budget (${ob:.2f})"
         if self.remaining_attempts(provider) < 1:
             which = "OpenAI" if provider == "openai" and \
-                int(self.s.get("max_openai_attempts_per_case", 50)) - led["attempts_by"].get("openai", 0) < 1 else "model"
+                int(self.s.get("max_openai_attempts_per_case", 50)) - led["attempts_by"].get("openai", 0) \
+                - self._reserved("openai")[1] < 1 else "model"
             lim = self.s.get("max_openai_attempts_per_case", 50) if which == "OpenAI" else self.s.get("max_model_attempts_per_case", 100)
             return f"{which} attempt limit ({lim} per case)"
         return None
+
+    def reserve(self, provider: str, worst_cost: float, default_attempts: int) -> tuple[str | None, int | None, int]:
+        """Check and reserve in one step (D-073). Returns (reason refused or None, token, attempts allowed). The
+        caller must release(token) only AFTER the call's real cost is in the usage ledger (or it is known not billed)."""
+        with _RES_LOCK:
+            why = self.check(provider, worst_cost)
+            if why:
+                return why, None, 0
+            max_att = max(1, min(default_attempts, self.remaining_attempts(provider)))
+            tok = next(_RES_SEQ)
+            _RESERVED.setdefault(self.case_id, {})[tok] = (provider, float(worst_cost or 0), max_att)
+            return None, tok, max_att
+
+    def release(self, token: int | None) -> None:
+        if token is None:
+            return
+        with _RES_LOCK:
+            d = _RESERVED.get(self.case_id)
+            if d is not None:
+                d.pop(token, None)
+                if not d:
+                    _RESERVED.pop(self.case_id, None)
 
 
 def _call(client, system, prompt, max_out, schema, max_attempts):
@@ -947,6 +986,7 @@ def run_coding(case: dict, settings: dict, client, job_id: int | None, log, budg
                     "evidence_hash": evidence_hash(ids, pmap), "max_output_tokens": max_out, "cache_key": key,
                     "settings_json": json.dumps(client.generation_settings() if hasattr(client, "generation_settings") else {})}
             call_id = None
+            res_token = None  # D-073: reservation held while this request is in flight
             try:
                 if cached is not None:
                     resp = cached
@@ -955,7 +995,7 @@ def run_coding(case: dict, settings: dict, client, job_id: int | None, log, budg
                                             "cost_usd": 0.0})
                     log("info", f"batch {bi+1}/{len(batches)} [{PROVIDER_DISPLAY.get(provider, provider)}]: reused cached model reply (no charge)")
                 else:
-                    why = limits.check(provider, worst_cost)
+                    why, res_token, max_attempts = limits.reserve(provider, worst_cost, default_attempts)
                     if why:
                         _record_call({**call, "status": "skipped_limit", "http_attempts": 0, "error": why,
                                       "cache_status": "none"})
@@ -968,7 +1008,6 @@ def run_coding(case: dict, settings: dict, client, job_id: int | None, log, budg
                     if hasattr(client, "preflight") and not preflight_done:
                         client.preflight()  # free availability check; raises a configuration error
                         preflight_done = True
-                    max_attempts = max(1, min(default_attempts, limits.remaining_attempts(provider)))
                     t0 = time.time()
                     # Written BEFORE sending: if the server stops mid-request, startup finds this 'sending' row and
                     # counts the request at its worst-case cost instead of losing track of it (D-033).
@@ -1068,6 +1107,9 @@ def run_coding(case: dict, settings: dict, client, job_id: int | None, log, budg
                     _store(case["id"], run_id, f["name"], "", "model_error", f"Model call failed: {msg[:200]}",
                            basis="none", meta={**meta, "call_id": call_id})
                 continue
+            finally:
+                # D-073: the real (or worst-case) charge is in the usage ledger by now; release the reservation
+                limits.release(res_token)
             by_name = {str(r.get("variable", "")).strip(): r for r in results if isinstance(r, dict)}
             # D-053: each passage carries its source's title and type so a headline can be checked where allowed
             allowed = {i: {**pmap[i], "source_title": (smeta.get(pmap[i]["source_id"]) or {}).get("title") or "",
@@ -1166,41 +1208,88 @@ def group_primary_rows(case_id: int, group_id: str) -> dict:
     return out
 
 
+def parallel_providers_enabled() -> bool:
+    """D-073: independent providers code at the same time unless WFD_PROVIDER_PARALLEL=0 (earlier, one-after-another
+    behaviour). Results are identical either way: same evidence, same prompt, neither provider sees the other."""
+    import os
+    return (os.environ.get("WFD_PROVIDER_PARALLEL", "1").strip().lower() not in ("0", "false", "no", "off"))
+
+
 def run_coding_plan(case: dict, settings: dict, plan: list, job_id: int | None, log, budget_cap: float | None,
                     variables: list[str] | None = None, cancelled=lambda: False, mode: str = "single",
                     group_id: str | None = None, on_status=None, derive: bool = True) -> dict:
     """Run every provider in the plan on ONE shared evidence preparation (search/fetch already happened once).
-    Every provider receives the identical prompt and never sees another provider's result (D-036). Providers run one
-    after another to keep the server responsive; the order carries no meaning."""
+    Every provider receives the identical prompt and never sees another provider's result (D-036). Independent
+    providers run at the same time (D-073; WFD_PROVIDER_PARALLEL=0 runs them one after another). The combined case
+    budget and attempt limits stay strict through reservations (CaseLimits.reserve); the order carries no meaning."""
     import uuid
     prep = prepare(case, settings, variables)
     resumed = group_id is not None
     group_id = group_id or uuid.uuid4().hex[:12]
     reps, primary_rows = [], None
-    status = on_status or (lambda *a, **k: None)
+    raw_status = on_status or (lambda *a, **k: None)
+    status_lock = threading.Lock()
+
+    def status(*a, **k):  # job-state updates from two coding threads are made one at a time
+        with status_lock:
+            raw_status(*a, **k)
+
     if not plan:
         reps.append(run_coding(case, settings, None, job_id, log, None, variables, cancelled, group_id=group_id,
                                mode=mode, prepared=prep, derive=False))
-    for i, (client, role) in enumerate(plan):
-        rows = None
-        if role == "reviewer":
-            rows = primary_rows if primary_rows is not None else group_primary_rows(case["id"], group_id)
+
+    def code_one(i, client, role, rows):
         prov = client.provider
         status(prov, "running")
         rep = run_coding(case, settings, client, job_id, log, None, variables, cancelled, role=role, group_id=group_id,
                          mode=mode, prepared=prep, primary_rows=rows, derive=False,
                          store_system_rows=(i == 0 and not resumed), budget_cap=budget_cap,
                          stop_check=lambda p=prov: provider_stop_reason(job_id, p))
-        reps.append(rep)
         status(prov, "stopped" if rep["stopped"] else ("failed" if rep["config_error"] else "done"),
                stopped_variables=rep["stopped_variables"], calls=rep["calls"], failed_calls=rep["failed_calls"],
                cache_hits=rep["cache_hits"], spent_usd=rep["spent_usd"], config_error=rep["config_error"])
-        if role != "reviewer":  # only used by the legacy cross-model review path (disabled, D-036)
-            primary_rows = {"_label": f"{PROVIDER_LABELS.get(client.provider, client.provider)} {client.model}"}
-            for s in db.q("SELECT * FROM suggestions WHERE run_id=?", (rep["run_id"],)):
-                primary_rows[s["variable"]] = {"value": s["value"], "status": s["status"], "rationale": s["rationale"],
-                                               "evidence": json.loads(s["evidence_json"] or "[]"),
-                                               "counter": json.loads(s["counter_json"] or "[]")}
+        return rep
+
+    parallel = (len(plan) > 1 and parallel_providers_enabled()
+                and all(role != "reviewer" for _c, role in plan))  # the legacy reviewer needs the first result
+    if parallel:
+        results, errors = [None] * len(plan), [None] * len(plan)
+
+        def worker(i):
+            try:
+                from .jobs import lower_thread_priority
+                lower_thread_priority()  # same low CPU priority as the job worker, so pages stay responsive
+            except Exception:
+                pass
+            try:
+                results[i] = code_one(i, plan[i][0], plan[i][1], None)
+            except BaseException as e:  # re-raised in the job thread after both providers have finished
+                errors[i] = e
+
+        threads = [threading.Thread(target=worker, args=(i,), daemon=True, name=f"wfd-coding-{i}")
+                   for i in range(1, len(plan))]
+        for t in threads:
+            t.start()
+        worker(0)  # the first provider runs in the job's own thread
+        for t in threads:
+            t.join()
+        for e in errors:
+            if e is not None:
+                raise e
+        reps.extend(results)
+    else:
+        for i, (client, role) in enumerate(plan):
+            rows = None
+            if role == "reviewer":
+                rows = primary_rows if primary_rows is not None else group_primary_rows(case["id"], group_id)
+            rep = code_one(i, client, role, rows)
+            reps.append(rep)
+            if role != "reviewer":  # only used by the legacy cross-model review path (disabled, D-036)
+                primary_rows = {"_label": f"{PROVIDER_LABELS.get(client.provider, client.provider)} {client.model}"}
+                for s in db.q("SELECT * FROM suggestions WHERE run_id=?", (rep["run_id"],)):
+                    primary_rows[s["variable"]] = {"value": s["value"], "status": s["status"], "rationale": s["rationale"],
+                                                   "evidence": json.loads(s["evidence_json"] or "[]"),
+                                                   "counter": json.loads(s["counter_json"] or "[]")}
     if derive and not resumed:
         derive_fields(case, prep["schema"], reps[0]["run_id"], prep["targets"], group_id=group_id)
     comp = {}

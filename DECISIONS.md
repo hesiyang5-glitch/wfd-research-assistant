@@ -843,3 +843,23 @@ pages).**
   job that is running is not interrupted; other jobs keep their order; the latest click wins. Costs and budgets are
   unchanged (order only).
 
+## D-073 · 2026-12-01 · Both providers code at the same time — Accepted (owner approval 2026-12-01: "批准1"; branch, not merged)
+- **Why:** with both models selected, coding time was the two providers added together (first measurement, Northern
+  California case: Claude ~5.7 min + GPT ~6.8 min, one after another; D-069 timing records).
+- **Decision:** in a coding job with two independent providers, each runs in its own thread at the same time on the same
+  shared evidence preparation, with the same prompt. Neither sees the other's answer (D-036 unchanged); separate runs,
+  same evidence snapshot and analysis version. Amends D-030's "Not chosen" (parallel threads), which named the two
+  conditions now met: budget reservations and safe database writes.
+- **Budget stays strict (reservations):** before a request is sent, `CaseLimits.reserve` checks and reserves its
+  worst-case cost and its allowed attempts in one locked step; the reservation is released only after the real charge
+  (or the worst-case charge of a possibly billed failure) is in the usage ledger. Every check counts spend + all
+  requests in flight, so two providers can never pass the case budget, the OpenAI budget or the attempt limits
+  together. With one provider nothing changes (no other reservation exists).
+- **Unchanged:** stop/resume per provider (D-030), no automatic retry of possibly billed calls, failed and truncated
+  replies never cached, one shared evidence preparation, derived fields computed once after both finish.
+- **Failures:** a provider's errors stay its own; an unexpected error in either thread is reported by the job after
+  both threads have finished (results already stored are kept).
+- **Switch:** environment variable `WFD_PROVIDER_PARALLEL=0` restores one-after-another. The legacy reviewer role
+  (disabled) always runs one after another.
+- **Not chosen:** running two cases at the same time (512 MB / 0.5 CPU, high risk); several batches of one provider at
+  once (rate limits; no measured need).
