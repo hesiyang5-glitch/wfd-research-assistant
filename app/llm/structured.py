@@ -136,6 +136,26 @@ def generic_reply_schema() -> dict:
             "properties": {"results": {"type": "array", "items": item}}}
 
 
+def required_reply_schema(fields: list[dict]) -> dict:
+    """D-074: Claude's follow-up request for variables an earlier reply omitted (D-055). Same item shape as
+    `generic_reply_schema()`, but `results` is an object with ONE REQUIRED entry per omitted variable (keys as in
+    `build_batch_schema`, exact name in a one-value `variable` enum), so a schema-valid reply cannot leave one out.
+    No code lists and no passage ids (those made the per-batch schema too large for Anthropic, D-048); codes, quotes and
+    passage ids are checked by the server validator as for every reply."""
+    item = generic_reply_schema()["properties"]["results"]["items"]
+    props, keys = {}, []
+    for i, f in enumerate(fields):
+        k = prop_key(i, f["name"])
+        keys.append(k)
+        it = json.loads(json.dumps(item))
+        it["description"] = f"Coding of variable {f['name']}"
+        it["properties"]["variable"] = {"type": "string", "enum": [f["name"]]}
+        props[k] = it
+    return {"type": "object", "additionalProperties": False, "required": ["results"],
+            "properties": {"results": {"type": "object", "additionalProperties": False, "required": keys,
+                                       "properties": props}}}
+
+
 def schema_complexity(schema) -> dict:
     """Counts what Anthropic limits (optional properties, union types) plus overall size — for tests and the live check."""
     acc = {"optional": 0, "union": 0, "enum_values": 0, "properties": 0, "refs": 0}

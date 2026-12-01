@@ -147,24 +147,32 @@ class AnthropicClient(LLMClient):
             raise LLMError(f"Anthropic availability check returned HTTP {r.status_code}; could not verify now.")
         _AVAILABLE_OK[("anthropic", self.model)] = time.time()
 
-    def complete(self, system, user, max_tokens=4000, max_attempts=4):
+    def complete(self, system, user, max_tokens=4000, max_attempts=4, schema=None):
         # No `temperature`: current Claude models reject it ("temperature is deprecated for this model").
         body = {"model": self.model, "max_tokens": max_tokens, "system": system,
                 "messages": [{"role": "user", "content": user}]}
         if self.structured:
             from .structured import generic_reply_schema
-            body["output_config"] = {"format": {"type": "json_schema", "schema": generic_reply_schema()}}
-            try:
-                return self._send(body, max_attempts)
-            except LLMError as e:
-                if not _schema_rejected(e):
-                    raise
-                # The schema itself was refused before any generation (HTTP 400, not billed): send the same request once
-                # without it. This is not a retry of a possibly-billed call.
-                body = {k: v for k, v in body.items() if k != "output_config"}
-                out = self._send(body, max_attempts)
-                out["structured_fallback"] = f"reply schema refused by Anthropic ({str(e)[:160]}); sent without it"
-                return out
+            # D-074: a follow-up for omitted variables carries its own schema (every omitted variable required); if
+            # Anthropic refuses it, the fixed schema is tried, then none. Each refusal happens before any generation
+            # (HTTP 400, not billed), so these are not retries of a possibly-billed call.
+            tries = ([("required-variable schema", schema)] if schema is not None else []) + \
+                    [("fixed reply schema", generic_reply_schema())]
+            notes = []
+            for label, sch in tries:
+                b = {**body, "output_config": {"format": {"type": "json_schema", "schema": sch}}}
+                try:
+                    out = self._send(b, max_attempts)
+                    if notes:
+                        out["structured_fallback"] = "; ".join(notes) + f"; sent with the {label}"
+                    return out
+                except LLMError as e:
+                    if not _schema_rejected(e):
+                        raise
+                    notes.append(f"{label} refused by Anthropic ({str(e)[:160]})")
+            out = self._send(dict(body), max_attempts)
+            out["structured_fallback"] = "; ".join(notes) + "; sent without a schema"
+            return out
         return self._send(body, max_attempts)
 
     def _send(self, body, max_attempts):

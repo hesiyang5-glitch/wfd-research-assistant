@@ -2,6 +2,15 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
+## 2026-12-01 — Claude's follow-up for omitted variables requires each of them (branch `fix/claude-followup-required`, not merged) — D-074
+- `app/llm/structured.py`: `required_reply_schema(fields)` — `results` object with one required entry per omitted
+  variable (exact name enum), same item fields as the fixed schema, no code lists / passage ids.
+- `app/llm/clients.py`: `AnthropicClient.complete(..., schema=None)`; refused schema (HTTP 400, not billed) → fixed
+  schema → no schema, noted in `structured_fallback`; each attempt builds its own request body.
+- `app/coding.py`: a Claude follow-up batch (D-055) is sent with the required-variable schema and read by shape
+  (object → `normalize_structured`; list after a fallback → as before).
+- `tests/test_claude_followup_required.py` (19 checks).
+
 ## 2026-12-01 — Both providers code at the same time (merged to main 2026-12-01, owner approval) — D-073
 - `app/coding.py`: `CaseLimits.reserve` / `release` — worst-case cost and attempts of requests in flight are reserved
   under one lock and counted by every budget / attempt check until the real charge is in the ledger. `run_coding`
