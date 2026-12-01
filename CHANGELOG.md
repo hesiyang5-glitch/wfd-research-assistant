@@ -13,6 +13,14 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 - `web/app.js`: batch page and case Progress page show "Stop and pause queue" (asks first; cancels the running job
   before its next request and starts nothing else) and, when paused, a banner with "Resume queue".
 - `tests/test_queue_pause.py` (11 checks, worker loop + browser).
+## 2026-11-30 — Timing records (branch `feature/timing-records`, NOT merged) — D-069
+- `app/research.py`: each job records working seconds per stage (paused time excluded, summed over resumes), each
+  provider's coding seconds, and the server's resident memory sampled at every saved step (`timing_summary`).
+- `app/server.py`: the job API returns `timing`; `web/app.js`: Progress page shows "Time (working)" and the sampled
+  memory peak. `app/export.py`: new Timing sheet (one row per job and stage; also in the batch full-detail export).
+  `app/batches.py`: working minutes per case on the batch overview and in Batch_Summary.
+- Behaviour, costs, prompts, versions and caches are unchanged. `tests/test_timing.py` (10 checks).
+
 ## 2026-11-30 — Reuse identity-check results during discovery (merged to main 2026-11-30, owner approval) — D-068
 - `app/research.py` recovers successful identity leads from the current job and case, and uses the full word count when deciding whether to quote a case label.
 - `tests/test_identity_discovery.py`: two focused offline tests passed. No live case rerun or deployment.

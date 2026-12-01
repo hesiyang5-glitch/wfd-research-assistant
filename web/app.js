@@ -780,12 +780,13 @@ async function tabProgress(c, body) {
       ${searchOnly && j.status === "done" ? `<div class="callout ok small">${L("只搜索已成功完成：来源查找、去重、相关性检查、排序和读取都已完成。没有运行证据缺口检查、补充搜索或编码分析——这是正常结果，不是分析失败。可以在“来源”页查看、选择和导出来源；需要时点“分析已选来源”。", "Search only finished successfully: source discovery, de-duplication, relevance check, ranking and retrieval are done. No evidence-gap check, follow-up search or coding analysis was run — this is the expected outcome, not a failed analysis. View, select and export sources on the Sources tab; choose Analyze selected sources when needed.")}</div>` : ""}
       ${j.error ? `<div class="callout bad">${esc(j.error)}</div>` : ""}${needs}
       ${providerPanel(j)}
-      ${!cov && j.retrieval ? `<div class="kv">${retrievalRows(j.retrieval)}</div>` : ""}
+      ${!cov && j.retrieval ? `<div class="kv">${retrievalRows(j.retrieval)}${timingRows(j.timing)}</div>` : ""}
       ${cov ? `<h3>${t("coverage")}</h3>${!cov.automatic_search_ran ? `<div class="callout warn">${LANG === "zh" ? "未进行自动网页搜索（未配置搜索服务，或本次只是重新分析）。结果只基于已有或手动补充的资料。" : "No automatic web search in this run (no search provider configured, or this was a re-analysis). Results rest only on existing or manually added sources."}</div>` : cov.research_complete ? `<div class="callout ok">${t("complete_note")}</div>` : `<div class="callout warn">${t("incomplete")}<br><span class="small">${esc((cov.limits_hit || []).join("; "))}</span></div>`}
         ${cov.search_is_test_fixture ? `<div class="callout bad">${t("svc_test")}</div>` : ""}
         <div class="kv"><div>${t("case_spend")}</div><div>${money(cov.spent_usd)} / ${money(cov.budget_usd)}${cov.search_provider && !cov.search_price_configured && !cov.search_is_test_fixture ? ` <span class="badge warn">${t("search_price_missing")}</span>` : ""}</div>
         <div>${LANG === "zh" ? "搜索服务" : "Search service"}</div><div>${esc(cov.search_provider ? searchName(cov.search_provider) : t("none"))}</div>
         ${retrievalRows(j.retrieval)}
+        ${timingRows(j.timing)}
         <div>${LANG === "zh" ? "搜索（成功/失败）" : "Queries ok / failed"}</div><div>${cov.queries_ok} / ${cov.queries_failed} (${LANG === "zh" ? "轮次" : "rounds"} ${cov.rounds})</div>
         <div>${LANG === "zh" ? "已读取 / 获取失败" : "Sources read / failed"}</div><div>${cov.sources_ok} / ${cov.sources_failed}</div>
         <div>${LANG === "zh" ? "重复 / 转载" : "Duplicates / syndicated"}</div><div>${cov.exact_duplicates} / ${cov.near_duplicates}</div>
@@ -1126,6 +1127,17 @@ async function openBulkConfirm(c) {
   };
 }
 function agTextFromLabel(label) { const k = Object.keys(AG_TEXT).find((x) => AG_TEXT[x][1] === label); return k ? agText(k) : label; }
+// D-069: where this job's time went (working time only; time paused waiting for you is not counted)
+function timingRows(t) {
+  if (!t || !t.working_seconds) return "";
+  const mmss = (x) => { const v = Math.round(Number(x) || 0); return `${Math.floor(v / 60)}:${String(v % 60).padStart(2, "0")}`; };
+  const names = { identify: L("识别", "identify"), search: L("搜索", "search"), fetch: L("读取", "reading"), gaps: L("缺口检查", "gap check"),
+    followup: L("补充搜索", "follow-up"), coding: L("编码", "coding"), review: L("完成", "finish"), sources: L("完成", "finish"), start: L("开始", "start") };
+  const st = Object.entries(t.stages || {}).filter(([, v]) => v >= 1).map(([k, v]) => `${names[k] || k} ${mmss(v)}`).join(" · ");
+  const prov = Object.entries(t.coding_by_provider || {}).map(([k, v]) => `${k === "anthropic" ? "Claude" : k === "openai" ? "GPT" : k} ${mmss(v)}`).join(" · ");
+  return `<div>${L("用时（工作时间）", "Time (working)")}</div><div>${L("合计", "total")} ${mmss(t.working_seconds)}${st ? ` — ${st}` : ""}${prov ? ` · ${L("编码按模型", "coding by model")}: ${prov}` : ""}</div>`
+    + (t.memory_peak_mb ? `<div>${L("服务器内存（抽样峰值）", "Server memory (sampled peak)")}</div><div>${Math.round(t.memory_peak_mb)} MB / 512 MB</div>` : "");
+}
 function retrievalRows(r) {  // D-054: retrieval method and embedding cost on the Progress page
   if (!r) return "";
   const usd = (x) => (x > 0 && x < 0.001 ? "<$0.001" : money(x));

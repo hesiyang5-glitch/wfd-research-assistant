@@ -811,3 +811,14 @@ pages).**
 - **Basis:** case #36's Search_Log quotes the entire five-word Denver incident label in core queries. Code inspection showed that successful identity-check leads were logged but only entered the fetch queue if discovered again.
 - **Decision:** count the words in the original label when applying the existing three-word exact-phrase threshold. Recover successful identity-check leads for the same job and case, re-score them against current incident terms, and pass them through the existing ranking, deduplication and fetch limits.
 - **Verification:** two focused offline regression tests passed. Live retrieval quality and end-to-end batch behavior await verification. Previously collected sources require a separate research run to benefit from this change.
+
+## D-069 · 2026-11-30 · Timing records before any speed-up — Proposed (branch `feature/timing-records`, not merged)
+- **Owner plan (2026-11-30):** ① both models concurrently within a case, ② a few downloads concurrently, ③ two cases
+  concurrently only after measuring. Risk review: ① needs atomic budget reservations (today's check counts only
+  finished requests, so two in-flight requests could together exceed the cap), a both-stopped rule for pausing and
+  resume, and restart tests; ② must keep ranking order for saving / dedupe / counting (reproducible evidence), one
+  request per site, PDFs extracted one at a time, and crash-skip for every in-flight page; ③ memory and rate limits.
+- **Decision (owner: "可做用时记录"):** first record where the time goes, without changing behaviour: working seconds
+  per stage and per coding provider, sampled memory. The speed-up steps are decided on these numbers.
+- Memory is sampled at saved steps, so short spikes between samples can be missed.
+

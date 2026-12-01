@@ -413,6 +413,24 @@ def xlsx(case_id: int, include_unreviewed=False) -> bytes:
                    mode_display(r.get("coding_mode")),
                    r.get("group_id"), r.get("evidence_snapshot_id") or "", r.get("analysis_spec_id") or ""])
 
+    # D-069: where the time went — one row per job and stage (working time only; time paused waiting for the
+    # researcher is not counted), coding time per provider, and sampled server memory
+    from .research import timing_summary
+    wt = wb.create_sheet("Timing")
+    wt.append(["Job id", "Job kind", "Job status", "Started", "Stage / part", "Working seconds", "Working minutes",
+               "Server memory sampled (MB, max)", "Note"])
+    for j in db.q("SELECT id, kind, status, created_at, state_json FROM jobs WHERE case_id=? ORDER BY id", (case_id,)):
+        ts = timing_summary(json.loads(j["state_json"] or "{}"))
+        started = dt.datetime.fromtimestamp(j["created_at"]).isoformat(timespec="seconds") if j["created_at"] else ""
+        rows = [(k, v, ts["memory_mb"].get(k), "") for k, v in ts["stages"].items()]
+        rows += [(f"coding: {provider_api(p)}", v, None, "this provider's share of the coding stage") for p, v in
+                 ts["coding_by_provider"].items()]
+        if ts["working_seconds"] is not None:
+            rows.append(("TOTAL (working time)", ts["working_seconds"], ts["memory_peak_mb"], "paused time not counted"))
+        for name, sec, mem, note in rows:
+            wt.append([j["id"], j["kind"], j["status"], started, name, sec, round(sec / 60, 2) if sec is not None else None,
+                       mem, note])
+
     wm = wb.create_sheet("Field_Mapping")
     wm.append(["Position", "Workbook header", "Codebook variable", "Type", "Multi", "Class", "Codebook reference", "Issues"])
     for row in res["rows"]:
