@@ -48,15 +48,23 @@ def secret_status() -> dict:
 
 
 def load_pricing() -> dict:
-    """Edited prices live in the data folder (persistent across updates); config/pricing.json is the shipped default."""
-    for p in (DATA_DIR / "pricing.json", CONFIG_DIR / "pricing.json"):
+    """Edited prices live in the data folder (persistent across updates); config/pricing.json is the shipped default.
+    D-080: the two are merged entry by entry (an edited entry wins), so a price shipped later (e.g. claude-haiku-5-5,
+    Claude web search) is not hidden by an older edited file."""
+    out = {"models": {}, "search": {}}
+    for p in (CONFIG_DIR / "pricing.json", DATA_DIR / "pricing.json"):
         if p.exists():
-            return json.loads(p.read_text(encoding="utf-8"))
-    return {"models": {}, "search": {}}
+            d = json.loads(p.read_text(encoding="utf-8"))
+            for k, v in d.items():
+                if isinstance(v, dict) and isinstance(out.get(k), dict):
+                    out[k] = {**out[k], **v}
+                else:
+                    out[k] = v
+    return out
 
 
 DEFAULT_SETTINGS = {
-    "search_provider": "auto",          # auto | brave | tavily | searxng | none
+    "search_provider": "auto",          # auto (= claude, D-080) | claude | brave | tavily | searxng | none
     "model_provider": "auto",           # auto | anthropic | openai | none
     "model_name": "claude-sonnet-5-5",
     "max_search_rounds": 3,             # follow-up rounds after the initial sweep
@@ -84,6 +92,10 @@ DEFAULT_SETTINGS = {
     "max_openai_attempts_per_case": 50,         # every request sent to OpenAI, incl. retries and re-runs
     "max_model_attempts_per_case": 100,         # every request sent to any model provider
     "pause_before_coding": False,
+    # D-080: when our own download of a page fails, ask Claude's web fetch to read it (Haiku 5.5, worst-case cost reserved
+    # first, never retried). Counted per case across all runs.
+    "claude_fetch_fallback": True,
+    "max_claude_fetches_per_case": 15,
     # D-045: "search_only" stops after source discovery and retrieval (no gap check, no follow-up, no coding);
     # "search_analyze" is the full pipeline. Cases created by older clients (no run_mode) keep the full pipeline.
     "run_mode": "search_analyze",               # first research run: pause after research, before any paid model request

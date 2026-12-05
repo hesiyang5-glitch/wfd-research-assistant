@@ -38,6 +38,17 @@
       "output_per_mtok": 0.0,
       "notes": "Embeddings for retrieval (D-051); billed on input tokens only.",
       "verified": "developers.openai.com/api/docs/models/text-embedding-3-small, 2026-11-29"
+    },
+    "claude-haiku-5-5": {
+      "provider": "anthropic",
+      "input_per_mtok": 0.1,
+      "output_per_mtok": 0.5,
+      "long_context": {
+        "threshold_input_tokens": 100000,
+        "input_multiplier": 5,
+        "output_multiplier": 5
+      },
+      "verified": "platform.claude.com/docs/en/about-claude/pricing, 2026-12-04"
     }
   },
   "search": {
@@ -54,6 +65,16 @@
     "searxng": {
       "usd_per_1000_queries": 0,
       "pricing_page": "self-hosted (free)"
+    },
+    "claude": {
+      "usd_per_1000_queries": 30.0,
+      "pricing_page": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "basis": "D-080: Claude web search = $10 per 1,000 searches + the model's tokens (claude-haiku-5-5, checked 2026-12-04). This figure is the WORST-CASE RESERVE per query used by the budget check and the estimate ($0.03); each query's real cost (search fee + tokens) is recorded from Anthropic's reply."
+    },
+    "claude_web_fetch": {
+      "worst_case_usd_per_fetch": 0.15,
+      "pricing_page": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-fetch-tool",
+      "basis": "D-080: web fetch has no fee; the fetched page is billed as input tokens. Text pages are capped at 30,000 tokens; a PDF is not capped by the tool and a long one can exceed Haiku 5.5's 100K-token price step ($0.50/M). $0.15 is reserved per fetch; the real cost is recorded from the reply."
     }
   }
 }

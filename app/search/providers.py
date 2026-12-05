@@ -15,7 +15,14 @@ TIMEOUT = httpx.Timeout(25.0, connect=10.0)
 
 
 class SearchError(Exception):
-    pass
+    """cost_usd: what the failed request cost, when known (Claude search bills tokens even when the search fails).
+    possibly_billed: the request may have been charged but its cost is unknown; it is recorded at the worst case."""
+
+    def __init__(self, msg: str, cost_usd: float | None = None, possibly_billed: bool = False, usage: dict | None = None):
+        super().__init__(msg)
+        self.cost_usd = cost_usd
+        self.possibly_billed = possibly_billed
+        self.usage = usage or {}
 
 
 class SearchProvider:
@@ -99,6 +106,32 @@ class SearxngSearch(SearchProvider):
         return out
 
 
+class ClaudeSearch(SearchProvider):
+    """Claude web search (D-080): Anthropic's server-side web_search tool, one search per request, run by a small model
+    (default claude-haiku-5-5). Needs ANTHROPIC_API_KEY. Cost per query = $0.01 search fee + the model's tokens, recorded
+    exactly from the reply; the budget check reserves the worst case (pricing.json search.claude)."""
+    name = "claude"
+    supports_paging = False
+
+    def __init__(self, key: str, model: str = ""):
+        from .claude_web import DEFAULT_MODEL
+        self.key = key
+        self.model = model or DEFAULT_MODEL
+
+    def search(self, query, page=1, count=10):
+        return self.search_with_usage(query, page, count)[0]
+
+    def search_with_usage(self, query, page=1, count=10, context: str = ""):
+        from .claude_web import ClaudeWebError, claude_search
+        if page > 1:
+            return [], None
+        try:
+            results, usage = claude_search(self.key, query, context=context, model=self.model)
+        except ClaudeWebError as e:
+            raise SearchError(str(e), cost_usd=e.cost_usd, possibly_billed=e.possibly_billed, usage=e.usage) from e
+        return results[:max(count * 2, 10)], usage
+
+
 class FixtureSearch(SearchProvider):
     """TEST ONLY. Replays saved results from a JSON file named by WFD_TEST_FIXTURE, for automated tests in
     environments without internet. Every query it answers is logged with provider 'TEST-FIXTURE' so it can
@@ -126,8 +159,12 @@ class FixtureSearch(SearchProvider):
 def get_provider(choice: str = "auto") -> SearchProvider | None:
     if os.environ.get("WFD_TEST_FIXTURE"):
         return FixtureSearch(os.environ["WFD_TEST_FIXTURE"])
-    order = [choice] if choice not in ("auto", "", None) else ["tavily", "brave", "searxng"]
+    # D-080 (owner decision 2026-12-04): automatic choice uses Claude web search; Tavily is no longer chosen
+    # automatically (it can still be picked explicitly in Settings).
+    order = [choice] if choice not in ("auto", "", None) else ["claude", "brave", "searxng"]
     for c in order:
+        if c == "claude" and env("ANTHROPIC_API_KEY") and env("WFD_CLAUDE_WEB") != "0":
+            return ClaudeSearch(env("ANTHROPIC_API_KEY"), env("WFD_CLAUDE_SEARCH_MODEL") or "")
         if c == "brave" and env("BRAVE_API_KEY"):
             return BraveSearch(env("BRAVE_API_KEY"))
         if c == "tavily" and env("TAVILY_API_KEY"):

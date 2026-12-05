@@ -16,7 +16,7 @@ const provApi = (p) => (PROV[p] ? `${PROV[p]} — ${PROV_API[p]}` : p);         
 // coding lines name the model family (owner choice 2026-10-06): "Claude coding — Anthropic API", "GPT coding — OpenAI API"
 const CODER = { anthropic: "Claude", openai: "GPT", openai_compatible: "OpenAI-compatible" };
 const provCoding = (p) => (CODER[p] ? `${CODER[p]} ${L("编码", "coding")} — ${PROV_API[p]}` : p);
-const SEARCH_API = { tavily: "Tavily Search API", brave: "Brave Search API", searxng: "SearXNG" };
+const SEARCH_API = { claude: "Claude web search (Anthropic API)", tavily: "Tavily Search API", brave: "Brave Search API", searxng: "SearXNG" };
 const searchName = (n) => SEARCH_API[n] || n;
 // model identifiers already supplied by /api/status (Claude: the model_name setting; OpenAI: OPENAI_MODEL on the server)
 const provModel = (p) => (p === "anthropic" ? ((STATUS || {}).settings || {}).model_name : ((((STATUS || {}).providers || {}).openai) || {}).model) || "";
@@ -251,7 +251,7 @@ const SET_LABELS = {
   require_approval_over_budget: ["超出预算时暂停并请求批准", "Pause for approval when over budget"],
 };
 const OPT_LABELS = {
-  search_provider: { auto: ["自动（第一个已配置的服务）", "Automatic (first configured service)"], tavily: ["Tavily Search API", "Tavily Search API"], brave: ["Brave Search API", "Brave Search API"], searxng: ["SearXNG", "SearXNG"], none: ["无（只用手动资料）", "None (manual sources only)"] },
+  search_provider: { auto: ["自动（Claude 网页搜索）", "Automatic (Claude web search)"], claude: ["Claude 网页搜索（Anthropic API）", "Claude web search (Anthropic API)"], tavily: ["Tavily Search API", "Tavily Search API"], brave: ["Brave Search API", "Brave Search API"], searxng: ["SearXNG", "SearXNG"], none: ["无（只用手动资料）", "None (manual sources only)"] },
   model_provider: { auto: ["自动", "Automatic"], anthropic: ["Anthropic API（Claude）", "Anthropic API (Claude)"], openai: ["OpenAI API", "OpenAI API"], none: ["无（人工编码）", "None (manual coding)"] },
 };
 const optLabel = (n, o) => ((OPT_LABELS[n] || {})[o] ? L(OPT_LABELS[n][o][0], OPT_LABELS[n][o][1]) : o);
@@ -1501,7 +1501,7 @@ async function renderSettings() {
       const oa = STATUS.providers && STATUS.providers.openai.configured;
       return [
         sec("网页研究", "Web research"),
-        sel("search_provider", ["auto", "tavily", "brave", "searxng", "none"]),
+        sel("search_provider", ["auto", "claude", "tavily", "brave", "searxng", "none"]),
         ...["max_search_rounds", "max_queries", "pages_per_query", "results_per_query", "max_fetch"].map(inp),
         yesno("follow_links"),
         sec("编码", "Coding"),

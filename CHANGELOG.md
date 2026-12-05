@@ -2,6 +2,24 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
+## 2026-12-04 — Claude web search and web fetch replace Tavily (merged to main 2026-12-04, owner approval) — D-080
+- `app/search/claude_web.py` (new): `claude_search` (one `web_search` per request) and `claude_fetch` (one `web_fetch`),
+  real cost from `usage` (+ $0.01 per search), retry only when not sent / 429 / 529, `ClaudeWebError(possibly_billed)`.
+- `app/search/providers.py`: `ClaudeSearch` provider (`search_with_usage`); automatic choice = Claude; Tavily only when
+  chosen; `WFD_CLAUDE_WEB=0` off switch; `SearchError` carries the cost of a failed request.
+- `app/research.py`: `run_query` records Claude search cost exactly and logs refined queries; failed searches recorded
+  (worst case when possibly billed), never cached; `claude_fetch_fallback` after a failed download (per-case count,
+  budget reserve, off for TEST-FIXTURE runs); PDFs from Claude are extracted and not kept on disk.
+- `app/config.py`: settings `claude_fetch_fallback` (on), `max_claude_fetches_per_case` (15). `config/pricing.json`:
+  `claude-haiku-5-5` (with the 100K-token price step), `search.claude` ($0.03 reserve per query),
+  `search.claude_web_fetch` ($0.15 reserve per fetch). `app/server.py`: usage totals `web_fetch_usd`, `web_fetches`.
+- `web/app.js`, `app/display.py`: "Claude web search (Anthropic API)" labels.
+- `app/config.py` `load_pricing`: shipped and edited price files are merged entry by entry (an edited entry wins), so
+  the new Haiku 5.5 / Claude search prices are not hidden by an older edited `pricing.json` on the server. A reply
+  whose cost cannot be priced is recorded at the worst-case reserve.
+- `tests/test_claude_search.py` (32 checks); `tests/test_ui_labels.py` expects "Claude web search" as the search
+  service; `tests/test_providers.py` sets `WFD_CLAUDE_WEB=0`.
+
 ## 2026-12-01 — Take a case out of its batch (merged to main 2026-12-01, owner approval) — D-076
 - `app/server.py`: `POST /api/cases/{cid}/leave_batch` (case kept; former batch recorded in settings; 400 if not in a
   batch). `web/app.js`: "Remove from batch" button with an in-page confirmation on the case page.

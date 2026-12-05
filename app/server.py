@@ -191,7 +191,7 @@ def api_put_settings(h, body, **_):
             continue
         if k == "coding_mode":
             v = check_mode(v, {**DEFAULT_SETTINGS, **cur}) or "single"
-        elif k in ("pause_before_coding", "claude_structured_output"):
+        elif k in ("pause_before_coding", "claude_structured_output", "claude_fetch_fallback"):
             v = bool(v)
         elif k == "openai_reasoning_effort" and v not in REASONING_EFFORTS:
             raise ApiError(400, f"openai_reasoning_effort must be one of {', '.join(REASONING_EFFORTS)}")
@@ -1174,6 +1174,8 @@ def api_usage(h, cid, **_):
            "search_usd": sum(r["cost_usd"] or 0 for r in rows if r["kind"] == "search"),
            "search_queries_billed": sum(1 for r in rows if r["kind"] == "search"),
            "search_price_unknown": any(r["kind"] == "search" and r["cost_usd"] is None for r in rows),
+           "web_fetch_usd": sum(r["cost_usd"] or 0 for r in rows if r["kind"] == "fetch"),  # D-080 Claude web fetch
+           "web_fetches": sum(1 for r in rows if r["kind"] == "fetch"),
            "input_tokens": sum(r["input_tokens"] or 0 for r in rows), "output_tokens": sum(r["output_tokens"] or 0 for r in rows)}
     calls = db.q("SELECT id, run_id, group_id, provider, model, role, batch_no, n_batches, status, incomplete_reason, error, "
                  "http_attempts, request_id, input_tokens, cached_input_tokens, output_tokens, reasoning_tokens, "

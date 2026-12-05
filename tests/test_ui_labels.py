@@ -224,7 +224,7 @@ def main():
 
     en = lambda k: T[k]
     s = en("en_services")
-    check("1 Services: Web search — Tavily Search API", "Web search — Tavily Search API" in s, s[:300])
+    check("1 Services: Web search — Claude web search (Anthropic API) (D-080: automatic choice; Tavily only when chosen)", "Web search — Claude web search (Anthropic API)" in s, s[:300])
     check("1b Services: Claude coding — Anthropic API, with model and status",
           "Claude coding — Anthropic API" in s and f"Model: {claude_model}" in s and "Status: configured" in s)
     check("1c Services: GPT coding — OpenAI API, with model", "GPT coding — OpenAI API" in s and f"Model: {openai_model}" in s)
@@ -270,7 +270,7 @@ def main():
               "to protect server responsiveness." in ch)
     e1, e2 = en("en_est_anthropic_only"), en("en_est_dual_independent")
     check("4 Cost estimate: standardized names",
-          "Shared web research — Tavily Search API" in e2 and f"Claude coding — Anthropic API · {claude_model}" in e2
+          "Shared web research — Claude web search (Anthropic API)" in e2 and f"Claude coding — Anthropic API · {claude_model}" in e2
           and f"GPT coding — OpenAI API · {openai_model}" in e2 and "Expected cost" in e2 and "Maximum estimated cost" in e2, e2)
     check("4b Cost estimate: unselected provider shows 'Not selected — $0.00'", "Not selected — $0.00" in e1, e1)
     check("12 Cost estimate: the numbers shown are exactly the backend's numbers (same money formatting)",

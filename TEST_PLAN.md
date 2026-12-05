@@ -123,6 +123,9 @@ Run after each deploy that changes research or coding behavior. Set "Cost cap pe
 | O7 | Recorded OpenAI spend vs OpenAI usage dashboard | app ≥ actual | PARTIAL — owner saw about $0.01 on the OpenAI dashboard and about $1.29 total on the Anthropic console (2026-10-01); not yet compared line by line with the app's ledger |
 | O8 | Wrong `OPENAI_MODEL` | job pauses with "not available to this API project"; no paid call | pending |
 | O9 | Stop OpenAI during a dual run, then Resume OpenAI | Claude unaffected; only stopped OpenAI variables re-coded; spend matches calls actually sent | pending |
+| C1 | First live research run with Claude web search (D-080) | search log provider = Claude web search; usage rows show the real cost per query (about $0.01 + tokens) and any refined query; total search cost per case within the $0.03-per-query reserve | pending |
+| C2 | A page our server cannot download (e.g. WBIR, Sage) during a live run | Claude web fetch tried once; source stored with "read via Claude web fetch" and passages, or failed with both reasons; fetch cost recorded | pending |
+| C3 | Pilot on the 10 low-coverage cases, Search only | Drive files read: more than 19 of 54 (baseline 2026-12-04) | pending |
 
 ## 4. Benchmark cases
 
