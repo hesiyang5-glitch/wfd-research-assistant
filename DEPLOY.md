@@ -36,7 +36,10 @@ Prices are from Render's pricing page, checked 2026-09-30. The free instance won
 
 1. **团队密码** — 用密码管理器生成一个长密码（至少 16 个字符或 4 个以上随机单词）。不要用任何文档里出现过的示例。团队成员用它登录。
    **Team password** — generate a long one with a password manager (16+ characters or 4+ random words). Don't reuse any example you've seen in a document. Team members sign in with it.
-2. **搜索服务密钥** · **Search key** (the Blueprint asks for Tavily only):
+2. **搜索服务密钥** · **Search key** — since D-080 (2026-12-04) automatic search uses **Claude web search** with the
+   existing `ANTHROPIC_API_KEY`; no extra key is needed. Optional: `WFD_CLAUDE_SEARCH_MODEL` (default
+   `claude-haiku-5-5`), `WFD_CLAUDE_WEB=0` to switch Claude web search and fetch off. Tavily (below) is used only
+   if chosen explicitly in Settings:
    - Tavily：在 https://tavily.com 注册 → 在控制台的 **API Keys** 复制以 `tvly-` 开头的密钥。不需要 “Copy Prompt”。先不要开启 pay-as-you-go：免费版每月 1,000 credits，用完只会暂停搜索。
      Tavily: sign up at https://tavily.com → copy the key starting with `tvly-` under **API Keys**. You don't need "Copy Prompt". Leave pay-as-you-go off for now: the free plan gives 1,000 credits a month and searches simply stop when they run out.
 3. **Claude 密钥** · **Claude key**：https://console.anthropic.com → API Keys → Create Key，并在 Billing 里充值。

@@ -4,6 +4,29 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
+## D-080 · 2026-12-04 · Claude web search and web fetch replace Tavily — Accepted (owner decision 2026-12-04: "ok用Claude，写完合并，不用tavily"; merged to main 2026-12-04)
+- **Evidence:** review of the 10 lowest-coverage cases of batch "Batch 2026-11-30 20:27": of 54 files in the
+  researchers' Drive folders the tool read 19, failed to download 8 and never found 27; several searches drifted to
+  the wrong year or to background material. Cost analysis 2026-12-04: a case run once costs about $1.69, search $0.32.
+- **Decision:** automatic search uses Claude web search (Anthropic `web_search_20250305`, ONE search per request, model
+  `claude-haiku-5-5`). Claude receives the incident (name, place, date, details) and the planned query and may make the
+  query more specific; the query it sent is logged. Only the result list (URL, title, page age) is used: the app
+  still downloads, extracts and stores every page itself. When our download fails, Claude web fetch
+  (`web_fetch_20250910`, one fetch, text capped at 30,000 tokens) reads the page once; the text or PDF it returns is
+  stored as an ordinary source marked "read via Claude web fetch". Tavily is no longer chosen automatically (still
+  selectable in Settings; its key can stay).
+- **Independence (D-036):** search and fetch happen before coding, once per case, and the stored sources are shared by
+  both coders; neither coder sees the other's answers. Which tool found or read each source is recorded (search log
+  provider, usage rows, the source's `found_via` / content type).
+- **Cost rules:** search = $0.01 per search + tokens, fetch = tokens only; real costs come from Anthropic's reply. The
+  budget check reserves the worst case first ($0.03 per query, $0.15 per fetch; `config/pricing.json`); a request that
+  may already have been billed is never retried and is recorded at the worst case; failed replies are never cached.
+  At most 15 Claude fetches per case (all runs; setting `max_claude_fetches_per_case`), and the fetch fallback can be
+  switched off (`claude_fetch_fallback`). `WFD_CLAUDE_WEB=0` switches both off; `WFD_CLAUDE_SEARCH_MODEL` changes the model.
+- **Not chosen:** OpenAI web search (it does not return page text, so blocked pages stay blocked; its cheapest model's
+  search support could not be confirmed); letting Claude search during coding (would break the shared evidence).
+- **Tested:** offline only (`tests/test_claude_search.py`, fake Anthropic replies). The first live research run is the
+  first real check (K-83).
 ## D-001 · 2026-09-30 · Stack: Python standard library server + SQLite + no-build HTML/JS — Active
 **Decision.** Use `http.server.ThreadingHTTPServer`, SQLite (WAL) and a plain JavaScript single-page interface instead of FastAPI/React.
 **Why.** The build environment could not install FastAPI or npm packages; this stack installs with one `pip install` and runs on any machine or container. Easy for a non-developer owner to start (`start.command` / `start.bat`).

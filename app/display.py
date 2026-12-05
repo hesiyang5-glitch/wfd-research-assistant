@@ -8,7 +8,7 @@ a run-log line. The machine-readable JSON export keeps the raw identifiers on pu
 from __future__ import annotations
 
 PROVIDER_API = {"anthropic": "Anthropic API", "openai": "OpenAI API", "openai_compatible": "OpenAI-compatible API",
-                "tavily": "Tavily Search API", "brave": "Brave Search API", "searxng": "SearXNG"}
+                "claude": "Claude web search (Anthropic API)", "claude_web_fetch": "Claude web fetch (Anthropic API)", "tavily": "Tavily Search API", "brave": "Brave Search API", "searxng": "SearXNG"}
 PROVIDER_CODING = {"anthropic": "Claude — Anthropic API", "openai": "GPT — OpenAI API",
                    "openai_compatible": "OpenAI-compatible API"}
 MODE_DISPLAY = {

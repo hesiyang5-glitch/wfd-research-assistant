@@ -122,6 +122,7 @@ python3 -m tests.test_parallel_providers # both providers at the same time; rese
 python3 -m tests.test_claude_followup_required # Claude's follow-up for omitted variables requires each of them; schema fallback (D-074)
 python3 -m tests.test_leave_batch      # take a case out of its batch; case kept intact; batch page/exports/navigation exclude it (D-076)
 python3 -m tests.test_near_duplicate_family # near-duplicate copies share one 3-passage allowance; identical text not chosen twice (D-075)
+python3 -m tests.test_claude_search   # Claude web search replaces Tavily; Claude web fetch after a failed download; costs, limits (D-080)
 python3 -m tests.test_retrieval_diagnostics # read-only retrieval diagnostics: candidates / selected / cited with existing scores, export (D-072)
 python3 -m tools.claude_schema_live_check # ONE small PAID live request (asks first): does Anthropic accept Claude's fixed reply schema? (K-70)
 ```
@@ -135,7 +136,7 @@ Project under `WFD project/sources/20250704-TX01/`). Tests run fully offline.
 |---|---|
 | `app/schema_loader.py` | codebook + workbook → variable dictionary, field mapping, rule-issue flags |
 | `app/research.py` | pipeline: identify → search → fetch → gap check → follow-up → coding; budgets; Search only stops after fetch (D-045) |
-| `app/search/providers.py` | Tavily / Brave / SearXNG adapters; `TEST-FIXTURE` provider for tests only |
+| `app/search/providers.py`, `app/search/claude_web.py` | Claude web search (automatic, D-080) / Tavily / Brave / SearXNG adapters; Claude web fetch fallback; `TEST-FIXTURE` provider for tests only |
 | `app/search/expansion.py` | non-U.S. country/language queries and keyword discovery (search leads only, D-043) |
 | `app/ingest.py` | fetching, HTML/PDF/DOCX extraction, OCR status, passages, dedupe, source typing |
 | `app/retrieval.py` | BM25 + semantic (LSA or embeddings) evidence retrieval |

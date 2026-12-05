@@ -15,8 +15,8 @@ from urllib.parse import urlparse
 
 from . import db
 from .config import DEFAULT_SETTINGS, load_pricing
-from .ingest import (FetchError, classify_source, containment, content_hash, extract_file, extract_html,
-                     extract_text_plain, fetch_url, make_passages, shingles)
+from .ingest import (FILES, FetchError, classify_source, containment, content_hash, extract_file, extract_html,
+                     extract_text_plain, fetch_url, make_passages, shingles, url_key)
 from .search.expansion import detect_country, discover_keywords, discovery_queries, localized_templates
 from .search.providers import SearchError, get_provider
 
@@ -343,6 +343,18 @@ def run_query(ctx: Ctx, query: str, purpose: str, round_no: int, page: int = 1, 
         if cached is not None:
             results = cached
             ctx.log("info", f"search (cached, no charge): {query} [p{page}]")
+        elif hasattr(prov, "search_with_usage"):
+            # D-080 Claude web search: the real cost (search fee + tokens) comes back with the reply and is recorded
+            # exactly; Claude may make the query more specific to the incident, and the query it sent is logged.
+            results, u = prov.search_with_usage(query, page=page, count=int(ctx.settings["results_per_query"]),
+                                                context=search_context(ctx))
+            if u is not None:
+                if u.get("cost_usd") is None:  # no token price configured: count the worst-case reserve instead
+                    u["cost_usd"], u["estimated"] = ctx.next_query_cost(), 1
+                db.cache_put(key, results)  # only complete, successful replies are cached
+                _record_search_usage(ctx, prov, query, u)
+                if (u.get("used_query") or query) != query:
+                    ctx.log("info", f"Claude search refined the query: {query} -> {u['used_query']}")
         else:
             results = prov.search(query, page=page, count=int(ctx.settings["results_per_query"]))
             db.cache_put(key, results)
@@ -353,6 +365,14 @@ def run_query(ctx: Ctx, query: str, purpose: str, round_no: int, page: int = 1, 
         db.update("search_queries", qid, {"status": "ok", "result_count": len(results)})
     except SearchError as e:
         db.update("search_queries", qid, {"status": "error", "error": str(e)[:300]})
+        if getattr(e, "cost_usd", None) is not None or getattr(e, "possibly_billed", False):
+            # a failed Claude search still bills its tokens; one that may have been billed at an unknown cost is
+            # counted at the worst-case reserve. Never retried.
+            u = dict(getattr(e, "usage", {}) or {})
+            if u.get("cost_usd") is None:
+                u["cost_usd"] = e.cost_usd if e.cost_usd is not None else ctx.next_query_cost()
+                u["estimated"] = 1
+            _record_search_usage(ctx, prov, query, u, failed=True)
         ctx.log("error", f"search failed: {query}: {e}")
         return []
     out = []
@@ -367,6 +387,23 @@ def run_query(ctx: Ctx, query: str, purpose: str, round_no: int, page: int = 1, 
     return out
 
 
+def search_context(ctx: Ctx) -> str:
+    """Incident description given to Claude web search so it can make a query more specific (D-080)."""
+    c = ctx.case
+    return (f"Incident under study: {c.get('name') or ''} | location: {c.get('location') or ''} | date: {c.get('date_text') or ''}"
+            + (f" | details: {c['details']}" if c.get("details") else ""))
+
+
+def _record_search_usage(ctx: Ctx, prov, query: str, u: dict, failed: bool = False, kind: str = "search",
+                         note: str | None = None):
+    db.insert("usage", {"case_id": ctx.case["id"], "job_id": ctx.id, "kind": kind, "provider": prov.name if prov else "claude",
+                        "model": u.get("model"), "input_tokens": u.get("input_tokens"), "output_tokens": u.get("output_tokens"),
+                        "units": 1, "cost_usd": u.get("cost_usd"), "estimated": int(bool(u.get("estimated"))),
+                        "at": time.time(), "request_id": u.get("response_id"),
+                        "note": (note or (("FAILED " if failed else "") + query
+                                          + (f" -> {u['used_query']}" if u.get("used_query") and u["used_query"] != query else "")))[:240]})
+
+
 def stage_identify(ctx: Ctx):
     ctx.stage("identify", 0.05, "Confirming incident identity")
     if ctx.params.get("identity_confirmed"):
@@ -374,7 +411,8 @@ def stage_identify(ctx: Ctx):
         return
     if not ctx.provider:
         ctx.log("warn", "No search provider configured: automatic identity check and discovery are unavailable. "
-                        "Add BRAVE_API_KEY, TAVILY_API_KEY or SEARXNG_URL, or supply sources manually.")
+                        "Add ANTHROPIC_API_KEY (Claude web search), BRAVE_API_KEY, TAVILY_API_KEY or SEARXNG_URL, "
+                        "or supply sources manually.")
         return
     results = []
     for q in [core_query(ctx.case), f"{ctx.case['name']} {ctx.case['location']} emergency alert",
@@ -662,6 +700,9 @@ def _fetch_one(ctx: Ctx, url: str, meta: dict) -> int:
         ctx.log("info", f"retrieved S{sid}: {meta.get('title') or url} ({res['content_type']})")
         return 1
     except FetchError as e:
+        got = claude_fetch_fallback(ctx, url, meta, str(e))
+        if got is not None:
+            return got
         sid = save_source(ctx.case["id"], meta, None, "failed", str(e))
         ctx.log("warn", f"retrieval failed S{sid}: {url}: {e}")
         return 0
@@ -669,6 +710,76 @@ def _fetch_one(ctx: Ctx, url: str, meta: dict) -> int:
         sid = save_source(ctx.case["id"], meta, None, "failed", f"extraction error: {type(e).__name__}: {e}")
         ctx.log("warn", f"extraction failed S{sid}: {url}: {e}")
         return 0
+
+
+def claude_fetch_reserve() -> float:
+    """Worst-case cost of one Claude web fetch, reserved before sending (pricing.json search.claude_web_fetch)."""
+    v = (load_pricing().get("search", {}).get("claude_web_fetch") or {}).get("worst_case_usd_per_fetch")
+    return float(v) if v is not None else 0.15
+
+
+def claude_fetch_fallback(ctx: Ctx, url: str, meta: dict, our_error: str):
+    """D-080: our download failed; try Claude's web fetch once. Returns 1/0 when Claude's fetch was used (source saved),
+    or None when it was not tried (switched off, no key, per-case count or budget reached), so the caller records the
+    original failure. Never retried; a failed fetch is recorded with its real (or worst-case) cost."""
+    from .config import env
+    from .search.claude_web import ClaudeWebError, claude_fetch
+    if not ctx.settings.get("claude_fetch_fallback", True) or not env("ANTHROPIC_API_KEY") or env("WFD_CLAUDE_WEB") == "0":
+        return None
+    if ctx.provider is not None and ctx.provider.is_test:
+        return None  # TEST-FIXTURE runs never call a paid service
+    used = db.q1("SELECT COUNT(*) n FROM usage WHERE case_id=? AND kind='fetch'", (ctx.case["id"],))["n"]
+    cap = int(ctx.settings.get("max_claude_fetches_per_case", 15))
+    if used >= cap:
+        if "claude_fetch_cap" not in ctx.state:
+            ctx.state["claude_fetch_cap"] = True
+            ctx.log("info", f"Claude web fetch not tried: {cap} fetches already used for this case")
+        return None
+    reserve = claude_fetch_reserve()
+    if ctx.spent() + reserve > ctx.budget() + 1e-9:
+        ctx.log("info", f"Claude web fetch not tried for {url}: the case budget cannot cover its worst case (${reserve:.2f})")
+        return None
+    model = env("WFD_CLAUDE_SEARCH_MODEL") or "claude-haiku-5-5"
+
+    class _P:  # usage rows name the tool, not the search provider
+        name = "claude_web_fetch"
+    try:
+        doc, u = claude_fetch(env("ANTHROPIC_API_KEY"), url, model=model)
+    except ClaudeWebError as e:
+        uu = dict(e.usage or {})
+        if uu.get("cost_usd") is None:
+            uu["cost_usd"] = e.cost_usd if e.cost_usd is not None else (reserve if e.possibly_billed else 0.0)
+            uu["estimated"] = 1
+        uu.setdefault("model", model)
+        _record_search_usage(ctx, _P, url, uu, failed=True, kind="fetch", note=f"FAILED web fetch: {url} ({e})")
+        sid = save_source(ctx.case["id"], meta, None, "failed", f"{our_error}; Claude web fetch also failed: {e}")
+        ctx.log("warn", f"retrieval failed S{sid}: {url}: {our_error}; Claude web fetch: {e}")
+        return 0
+    if u.get("cost_usd") is None:  # no token price configured: count the worst-case reserve instead
+        u["cost_usd"], u["estimated"] = reserve, 1
+    _record_search_usage(ctx, _P, url, u, kind="fetch", note=f"web fetch: {url}")
+    if doc["kind"] == "pdf":
+        path = FILES / f"{url_key(url)}-claude.pdf"
+        path.write_bytes(doc["pdf_bytes"])
+        ex = extract_file(str(path))
+        ctype = "application/pdf"
+        try:
+            path.unlink()  # extracted text is stored; the PDF itself is not kept (disk space, K-80)
+        except OSError:
+            pass
+    else:
+        ex = extract_text_plain(doc["text"])
+        ctype = "text/plain"
+    final = doc.get("url") or url
+    if db.q1("SELECT id FROM sources WHERE case_id=? AND final_url=?", (ctx.case["id"], final)):
+        return 0
+    meta = {**meta, "final_url": final, "content_type": f"{ctype} (via Claude web fetch)", "path": "",
+            "title": meta.get("title") or doc.get("title") or "",
+            "found_via": (meta.get("found_via") or "") + " [read via Claude web fetch]"}
+    sid = save_source(ctx.case["id"], meta, ex, "ok", terms=ctx.terms)
+    ctx.log("info", f"retrieved S{sid} via Claude web fetch after our download failed ({our_error}): "
+                    f"{meta.get('title') or url}")
+    return 1
 
 
 LINK_HINT = re.compile(r"after[- ]action|\baar\b|report|findings|investigation|review|timeline|assessment|testimony|minutes|"
