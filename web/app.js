@@ -696,6 +696,14 @@ async function analyzeBatch(b) {
 }
 
 // ------------------------------------------------------------------ case shell
+// D-078: the incident check's label for a source (shown under its relevance)
+function incidentTag(s) {
+  if (!s.incident_label) return "";
+  const txt = { this_incident: L("本事件", "this incident"), different_incident: L("另一事件", "different incident"),
+    background: L("背景资料", "background"), unsure: L("不确定", "unsure") }[s.incident_label] || s.incident_label;
+  const cls = s.incident_label === "this_incident" ? "ok" : s.incident_label === "different_incident" ? "bad" : "warn";
+  return `<div class="small" style="margin-top:4px"><span class="badge ${cls}" title="${esc((s.incident_note || "") + (s.incident_quote ? " — “" + s.incident_quote + "”" : ""))}">${esc(L("事件检查", "Incident check"))}: ${esc(txt)}</span></div>`;
+}
 async function renderCase(id, tab) {
   const c = await api("GET", `/api/cases/${id}`);
   const tabs = ["progress", "review", "sources", "searches", "export"];
@@ -1360,7 +1368,7 @@ async function tabSources(c, body) {
       ${s.fetch_status !== "ok" && s.snippet ? `<div class="small"><span class="badge">${L("搜索结果摘要 — 不是读取到的正文", "Search-result snippet — not retrieved text")}</span> <span class="muted">${esc(s.snippet.slice(0, 220))}</span></div>` : ""}</td>
       <td><select data-type="${s.id}" style="width:auto">${TYPES.map((x) => `<option ${x === s.source_type ? "selected" : ""}>${x}</option>`).join("")}</select></td>
       <td><span class="badge ${s.relevance_status === "relevant" ? "ok" : s.relevance_status === "irrelevant" ? "bad" : "warn"}">${esc(s.relevance_status)}</span>
-        <div class="small muted">${esc(s.relevance_reason || "")}</div></td>
+        <div class="small muted">${esc(s.relevance_reason || "")}</div>${incidentTag(s)}</td>
       <td>${s.fetch_status === "ok" ? `<span class="badge ok">${L("已读取", "retrieved")}</span><div class="small muted">${s.n_pages ? s.n_pages + " pp · " : ""}${s.n_passages || 0} passages</div>` : `<span class="badge bad">${L("未读取", "not retrieved")}</span><div class="small">${esc(s.fetch_error || s.fetch_status)}</div><div class="small muted">${L("不作为证据使用", "not used as evidence")}</div>`}</td>
       <td class="small">${s.duplicate_of ? `<span class="badge bad">${t("dup_of")} S${s.duplicate_of}</span> ` : ""}${s.near_duplicate_of ? `<span class="badge warn">${t("near_of")} S${s.near_duplicate_of} (${Math.round((s.similarity || 0) * 100)}%)</span> ` : ""}${s.excluded ? `<span class="badge bad">${L("未选中", "not selected")}</span> ${esc(s.exclude_reason || "")}` : ""}
         ${s.ocr_status && !["not_needed", "not_applicable"].includes(s.ocr_status) ? `<div class="muted">${esc(s.ocr_status)}</div>` : ""}</td>

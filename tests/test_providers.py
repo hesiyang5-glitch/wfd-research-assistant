@@ -25,6 +25,7 @@ for k in ("ANTHROPIC_API_KEY", "TAVILY_API_KEY", "BRAVE_API_KEY", "OPENAI_API_KE
           "WFD_TEST_FIXTURE", "WFD_PASSWORD"):
     os.environ.pop(k, None)
 os.environ["WFD_CLAUDE_WEB"] = "0"  # D-080: fake Anthropic keys below must never reach Claude web search / fetch
+os.environ["WFD_INCIDENT_CHECK"] = "0"  # D-078 incident check is tested in tests/test_incident_check.py, not here
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 

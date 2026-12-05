@@ -83,6 +83,9 @@ DEFAULT_SETTINGS = {
     "coding_mode": "single",            # single (original: one provider via model_provider) | anthropic_only | openai_only |
                                         # dual_independent | anthropic_primary_openai_review | openai_primary_anthropic_review
     "claude_structured_output": True,           # D-048: Claude replies constrained by one fixed reply schema (off = JSON-in-text)
+    "incident_check": True,                     # D-078: before analysis, a small model labels each source; "different incident" excluded
+    "incident_check_model": "claude-haiku-5-5", # D-078/D-081: model used for the incident check (price in config/pricing.json)
+    "incident_check_in_search_only": False,     # D-081: also run the incident check in Search only (paid; owner to decide)
     "max_embedding_usd_per_case": 0.50,         # D-051: cap on embedding spend per case (all runs); used only if EMBEDDING_MODEL is set
     "openai_reasoning_effort": "medium",        # low | medium | high | xhigh | max (gpt-6.1-sol default: medium)
     "openai_reasoning_reserve_tokens": 16000,   # added to the visible-output allowance (reasoning counts as output)

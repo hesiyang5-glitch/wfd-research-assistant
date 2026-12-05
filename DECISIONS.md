@@ -4,6 +4,28 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
+## D-081 · 2026-12-05 · Incident check v2 on Claude Haiku 5.5; background capped in retrieval — Proposed (owner 2026-12-05: "先将Claude接入"; branch `feature/incident-check-claude`, NOT merged; merge needs approval)
+- **Why:** the owner asked how downloaded files are kept to the right incident. The word-matching relevance score
+  (D-070) cannot do it (Denver crime / weather pages, other Johnson Counties, Ridgecrest 2019 vs 2020). Literature
+  review 2026-12-05: event databases (GTD, ACLED, AI Incident Database) automate narrowing but keep people for "is
+  this the same event"; event identity = action + time + place + participants; LLM relevance judges agree with humans
+  in aggregate but over-rate documents that contain the query words, so their "not relevant" labels are more reliable
+  than their "relevant" ones; LLM screening must be validated on the domain's own data first.
+- **Decision:** D-078 merged with D-080 and changed: (1) default model `claude-haiku-5-5` (about $0.01–0.02 per case
+  instead of $0.09–0.15); (2) instructions v2 (`incident-check-v2`): this_incident must describe THIS event (which
+  alert, what went wrong, place and date) or its direct aftermath; shared place or alert words are explicitly not
+  enough; an exact quote is required for this_incident and different_incident, and an unverifiable this_incident
+  becomes "unsure"; (3) excerpt = opening 2,000 characters + later passages that mention the incident's name words (a
+  long report with one relevant section); (4) labels are used to EXCLUDE (verified different incident, as in D-078)
+  and to RANK: at most 2 of a variable's passages from "background" sources (4 for REGULATORY_OR_POLICY_FRAMEWORK
+  and TRAINING_AND_PROCEDURAL_CONTEXT), and both providers see a GENERAL BACKGROUND / UNSURE flag with the passage and
+  in the source inventory. A "this incident" label never confirms a source; researchers remain the final check.
+- **Search only:** the check still does not run in Search only by default (the Search-only screen says no AI is
+  used). New setting `incident_check_in_search_only` (off) lets the owner turn it on; owner to decide.
+- **Evidence identity:** the snapshot fingerprint includes a source's background / unsure / different label and the
+  background cap only when a background source exists, so evidence without labels keeps its identity.
+- **Tested:** offline only (`tests/test_incident_check.py`, 28 checks with a scripted stand-in). Real accuracy unknown:
+  measure on the 10 low-coverage cases against the researchers' Drive files (K-81).
 ## D-080 · 2026-12-04 · Claude web search and web fetch replace Tavily — Accepted (owner decision 2026-12-04: "ok用Claude，写完合并，不用tavily"; merged to main 2026-12-04)
 - **Evidence:** review of the 10 lowest-coverage cases of batch "Batch 2026-11-30 20:27": of 54 files in the
   researchers' Drive folders the tool read 19, failed to download 8 and never found 27; several searches drifted to
@@ -930,4 +952,24 @@ pages).**
   absence codes): those still need the model's reading of the passages under the existing rules.
 - The combined rank score is a rank fusion (relative); keyword score and meaning similarity are the absolute scores
   a future threshold could use. Diagnostics are recorded only for analyses run after this change.
+
+## D-078 · 2026-12-01 · Incident check before analysis — Accepted (owner 2026-12-01: option b, "选b，用Claude Haiku 4.5"; branch, not merged)
+- **Why:** the batch review found whole sources about other incidents (same place / same hazard / other year) used as
+  evidence; source-level checking catches most of them. Owner asked for a model to judge sources before analysis.
+- **Decision:** before analysis (new research and re-analysis; never in Search only, never before an owner's
+  "pause before coding" approval), Claude Haiku 4.5 (`incident_check_model`) reads each unchecked usable source's title,
+  date and first ~3,500 characters with the case's name / place / date, 5 sources per request, and labels it
+  this incident / different incident / background / unsure with a quote and a reason. Labels are shown on the Sources
+  tab and in the Excel Sources sheet.
+- **Automatic exclusion (option b):** only "different incident" AND only when the quote is found in that source's text
+  (otherwise → unsure, kept) AND never for sources added by hand (upload, pasted text, URL entered). The reason
+  (model, other incident, quote) is recorded; the researcher can select the source again; a source is not re-excluded
+  once checked. Suggestions citing an excluded source become stale (as for a researcher's exclusion).
+- **Cost safety:** every request is reserved against the case budget first (D-073), recorded in the usage ledger
+  ("incident check"), never retried when it may have been billed (counted at worst case; sources stay unchecked and
+  kept); a cut-off or unreadable reply labels nothing as different and is never cached. Results are cached by (model,
+  check version, case name/place/date, source content). Estimated ~$0.10–0.15 per case.
+- **Switches:** setting `incident_check` (default on), `incident_check_model` (default `claude-haiku-4-5`), environment
+  `WFD_INCIDENT_CHECK=0` turns it off. D-036 unchanged: both analysis models receive the same evidence; the check produces
+  no code.
 

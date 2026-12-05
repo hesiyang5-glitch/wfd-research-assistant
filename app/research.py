@@ -1053,6 +1053,15 @@ def run_research(job: dict):
                     break
             stage_gaps(ctx)
             done.append("followup"); ctx.save()
+        # D-078: before analysis, label every unchecked source; verified "different incident" sources are excluded
+        waiting_approval = (ctx.job.get("kind") == "research" and ctx.settings.get("pause_before_coding")
+                            and not ctx.params.get("coding_approved"))  # nothing paid before the owner approves
+        if not ctx.params.get("resume") and not waiting_approval and usable_passage_count(ctx.case["id"]):
+            from .incident_check import run_incident_check
+            ctx.state["incident_check"] = run_incident_check(
+                ctx.case, ctx.settings, ctx.id, ctx.log, ctx.budget(),
+                cancelled=lambda: bool(db.q1("SELECT cancel_requested FROM jobs WHERE id=?", (ctx.id,))["cancel_requested"]))
+            ctx.save()
         # D-045: analysis needs USABLE selected text (read, not a duplicate, not deselected, not marked irrelevant) —
         # the same rule the evidence snapshot uses. No usable text → no model calls at all.
         n_pass = usable_passage_count(ctx.case["id"])
@@ -1103,6 +1112,14 @@ def finish_search_only(ctx: Ctx):
     Not run: the codebook evidence-gap check and its follow-up searches (they are organised around coding variables),
     and any model coding. Sources stay viewable and exportable; analysis can be started later (Re-analyze)."""
     ctx.state["search_only"] = True
+    if ctx.settings.get("incident_check_in_search_only") and usable_passage_count(ctx.case["id"]) \
+            and not (ctx.provider is not None and ctx.provider.is_test):
+        # D-081 (setting, off by default): label sources in Search only too, so curated source lists are screened
+        from .incident_check import run_incident_check
+        ctx.state["incident_check"] = run_incident_check(
+            ctx.case, ctx.settings, ctx.id, ctx.log, ctx.budget(),
+            cancelled=lambda: bool(db.q1("SELECT cancel_requested FROM jobs WHERE id=?", (ctx.id,))["cancel_requested"]))
+        ctx.save()
     ctx.state["coverage"] = coverage_report(ctx)
     cov = ctx.state["coverage"]
     n_ok = db.q1("SELECT COUNT(*) n FROM sources WHERE case_id=? AND fetch_status='ok'", (ctx.case["id"],))["n"]

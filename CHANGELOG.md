@@ -2,6 +2,15 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
+## 2026-12-05 — Incident check v2 on Claude Haiku 5.5; background passages capped (branch `feature/incident-check-claude`, not merged) — D-081
+- D-078 combined with D-080 (conflicts in `app/server.py`, `tests/test_providers.py`, docs resolved keeping both).
+- `app/incident_check.py`: Haiku 5.5 default; instructions v2 (identity = event, place, date; keywords not enough;
+  quote required and verified for this_incident and different_incident); excerpt adds passages naming the incident.
+- `app/coding.py`: `incident_flags` shown with passages and in the source inventory; background cap per variable
+  (`BACKGROUND_MAX_PER_VARIABLE` 2, context variables 4) with diagnostics reason; snapshot identity includes labels.
+- `app/research.py`: optional incident check in Search only (`incident_check_in_search_only`, off).
+- `app/config.py`, `app/server.py`: settings. `tests/test_incident_check.py`: 28 checks (V1–V7 new).
+
 ## 2026-12-04 — Claude web search and web fetch replace Tavily (merged to main 2026-12-04, owner approval) — D-080
 - `app/search/claude_web.py` (new): `claude_search` (one `web_search` per request) and `claude_fetch` (one `web_fetch`),
   real cost from `usage` (+ $0.01 per search), retry only when not sent / 429 / 529, `ClaudeWebError(possibly_billed)`.
@@ -19,6 +28,15 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
   whose cost cannot be priced is recorded at the worst-case reserve.
 - `tests/test_claude_search.py` (32 checks); `tests/test_ui_labels.py` expects "Claude web search" as the search
   service; `tests/test_providers.py` sets `WFD_CLAUDE_WEB=0`.
+## 2026-12-01 — Incident check before analysis (branch `feature/incident-check`, not merged) — D-078
+- `app/incident_check.py` (new): labels, verified exclusion, manual sources never excluded, budget reservations,
+  ledger, no retry, cache, cut-off handling. `app/research.py`: runs before analysis (not when resuming one provider,
+  not before a pause-before-coding approval). `app/migrations.py`: additive `2026-12-01-incident-check` (6 columns on
+  `sources`). `app/config.py`: `incident_check`, `incident_check_model`. `app/server.py`: setting accepted.
+  `app/export.py`: Sources sheet columns. `web/app.js`: label under the relevance tag.
+- `tests/test_incident_check.py` (21 checks); `PIN_SCHEMA` re-pinned in `test_ui_labels` / `test_export_labels`;
+  `WFD_INCIDENT_CHECK=0` set in tests about other behaviour (`test_export_labels`, `test_independent_providers`,
+  `test_parallel_providers`, `test_providers`).
 
 ## 2026-12-01 — Take a case out of its batch (merged to main 2026-12-01, owner approval) — D-076
 - `app/server.py`: `POST /api/cases/{cid}/leave_batch` (case kept; former batch recorded in settings; 400 if not in a

@@ -210,11 +210,30 @@ def passage_block(p: dict, src_meta: dict) -> str:
         flags.append(f"NEAR-DUPLICATE/SYNDICATED COPY of source S{m['near_duplicate_of']}")
     if m.get("relevance_status") == "uncertain":
         flags.append("RELEVANCE UNCERTAIN")
+    flags += incident_flags(m)
     return (f"[{p['id']}] (source S{p['source_id']}: {m.get('source_type','?')}; \"{(m.get('title') or '')[:200]}\"; "
             f"{m.get('published_date') or 'date unknown'}; {loc}{'; ' + '; '.join(flags) if flags else ''})\n{p['text']}")
 
 
+def incident_flags(m: dict) -> list[str]:
+    """D-081: the incident check's label shown with a source's passages (both providers see the same flags)."""
+    lab = m.get("incident_label")
+    if lab == "background":
+        return ["GENERAL BACKGROUND (incident check: describes no specific incident; do not use it for facts about "
+                "this incident's event)"]
+    if lab == "different_incident":  # only reaches the models when a researcher added the source by hand
+        return ["INCIDENT CHECK: ABOUT A DIFFERENT INCIDENT (kept because a researcher added it)"]
+    if lab == "unsure":
+        return ["INCIDENT CHECK: UNSURE WHETHER ABOUT THIS INCIDENT"]
+    return []
+
+
 MAX_PASSAGES_PER_SOURCE = 3  # D-064
+# D-081: at most this many of a variable's passages may come from sources the incident check labelled "background"
+# (laws, agency pages, statistics), so they cannot fill a variable about the incident itself; the freed places go to
+# the next-best passages from other sources. Context variables may use more.
+BACKGROUND_MAX_PER_VARIABLE = 2
+BACKGROUND_CONTEXT_VARIABLES = {"REGULATORY_OR_POLICY_FRAMEWORK": 4, "TRAINING_AND_PROCEDURAL_CONTEXT": 4}
 NEAR_DUPLICATE_FAMILY = True  # D-075: an original and its near-duplicate copies count as ONE source
 
 
@@ -243,6 +262,7 @@ def build_batches(case_id: int, fields: list[dict], settings: dict, diag: list |
     k = int(settings.get("passages_per_variable", 8))
     limit = int(settings.get("max_passages_per_call", 40))
     fam = source_families(case_id) if NEAR_DUPLICATE_FAMILY else {}
+    background = {r["id"] for r in db.q("SELECT id FROM sources WHERE case_id=? AND incident_label='background'", (case_id,))}
     per_var = {}
     for f in fields:
         # D-064: at most MAX_PASSAGES_PER_SOURCE of a variable's k passages from one source, so one very long document
@@ -254,9 +274,13 @@ def build_batches(case_id: int, fields: list[dict], settings: dict, diag: list |
         # D-072: every candidate's outcome is recorded (read-only diagnostics).
         kept, per_src, seen_text = [], {}, set()
         why = {}
+        bg_cap, n_bg = BACKGROUND_CONTEXT_VARIABLES.get(f["name"], BACKGROUND_MAX_PER_VARIABLE), 0
         for h in hits:
             if len(kept) >= k:
                 why[h["id"]] = f"not selected: below the top {k}"
+                continue
+            if h["source_id"] in background and n_bg >= bg_cap:
+                why[h["id"]] = f"not selected: {bg_cap} passages from general-background sources already (incident check)"
                 continue
             key = fam.get(h["source_id"], h["source_id"])
             if per_src.get(key, 0) >= MAX_PASSAGES_PER_SOURCE:
@@ -271,6 +295,8 @@ def build_batches(case_id: int, fields: list[dict], settings: dict, diag: list |
             per_src[key] = per_src.get(key, 0) + 1
             if nt:
                 seen_text.add(nt)
+            if h["source_id"] in background:
+                n_bg += 1
             kept.append(h)
         per_var[f["name"]] = [h["id"] for h in kept]
         if diag is not None:  # D-072: read-only record of what retrieval offered and what it selected
@@ -334,6 +360,7 @@ def source_inventory(pmap: dict, src_meta: dict) -> str:
             flags.append(f"NEAR-DUPLICATE/SYNDICATED COPY of S{m['near_duplicate_of']}")
         if m.get("relevance_status") == "uncertain":
             flags.append("RELEVANCE UNCERTAIN")
+        flags += incident_flags(m)
         if len(lines) < INVENTORY_MAX:
             title = " ".join(str(m.get("title") or "").split())[:120]
             lines.append(f"S{sid} | {st} | {m.get('published_date') or 'date unknown'} | {title}"
@@ -681,6 +708,9 @@ def evidence_snapshot(case_id: int, pmap: dict, smeta: dict, codebook: str, sett
                  "max_passages_per_source": MAX_PASSAGES_PER_SOURCE}
     if NEAR_DUPLICATE_FAMILY:
         retrieval["near_duplicate_family"] = True  # D-075 (only added when on, so earlier snapshots keep their identity)
+    if any((smeta.get(sid) or {}).get("incident_label") == "background" for sid in srcs):
+        # D-081: only when the cap can matter, so evidence without background sources keeps its identity
+        retrieval["background_cap"] = {"default": BACKGROUND_MAX_PER_VARIABLE, **BACKGROUND_CONTEXT_VARIABLES}
     h = hashlib.sha256()
     for pid in sorted(pmap):
         h.update(pid.encode()); h.update(b"\0"); h.update(pmap[pid]["text"].encode()); h.update(b"\1")
@@ -689,6 +719,8 @@ def evidence_snapshot(case_id: int, pmap: dict, smeta: dict, codebook: str, sett
         h.update(f"{sid}:{s.get('content_hash')}:{s.get('excluded')}".encode())
         # D-053: type, title and duplicate flags are shown to the models (source inventory, headline eligibility)
         h.update(f":{s.get('source_type')}:{s.get('near_duplicate_of')}:{s.get('title')}".encode())
+        if s.get("incident_label") in ("background", "different_incident", "unsure"):  # D-081: shown to the models
+            h.update(f":inc={s['incident_label']}".encode())
     h.update(codebook.encode()); h.update(json.dumps(retrieval, sort_keys=True).encode())
     fp = h.hexdigest()[:32]
     row = db.q1("SELECT id FROM evidence_snapshots WHERE case_id=? AND fingerprint=?", (case_id, fp))
