@@ -4,6 +4,15 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
+## D-087 · 2026-12-06 · Search for the alert text when message variables are gaps — Accepted for build (owner 2026-12-06, step 5 of the blank-cell plan); branch `feature/alert-text-search` (contains D-084–D-086), NOT merged
+
+**Decision.** When any MESSAGE_CHARACTERISTICS variable is an evidence gap, the follow-up round sends two queries for the
+alert's own wording (`{core} "emergency alert" message text read`, `{core} alert said screenshot wording`) instead of one
+query per message variable. The number of paid searches per round does not grow (it usually shrinks); the round limit
+still applies. **Why.** Blank-cell study: 62 cells blank because no passage reproduced the alert. **Code.**
+`research.ALERT_TEXT_QUERIES`, `gap_queries`. Test: `tests/test_alert_text_search.py`. Pasting the alert text as a source
+already works (Sources → add text).
+
 ## D-086 · 2026-12-06 · Preferred source types per variable in evidence selection — Accepted for build (owner 2026-12-06, step 4 of the blank-cell plan; the mapping is the assistant's proposal); branch `feature/source-type-pref` (contains D-084, D-085), NOT merged
 
 **Decision.** For 14 variables, up to 3 of the k passages are reserved for the best-matching passages from preferred

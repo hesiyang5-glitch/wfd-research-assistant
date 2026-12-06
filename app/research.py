@@ -813,9 +813,23 @@ GENERIC_WORDS = {"message", "characteristics", "type", "status", "flag", "indica
                  "or", "and", "the", "of", "level", "count", "source", "sources", "id", "details"}
 
 
+# D-087 (owner 2026-12-06, step 5 of the blank-cell plan): the five MESSAGE_CHARACTERISTICS variables all need the
+# alert's own wording, which researchers usually had (screenshot, quoted alert) and the tool usually did not. When any of
+# them is a gap, the follow-up round asks for the alert text itself with these queries, in place of one query per
+# message variable ("{core} language", "{core} length" ...), so the number of paid searches does not grow.
+ALERT_TEXT_QUERIES = ('{core} "emergency alert" message text read',
+                      '{core} alert said screenshot wording')
+
+
 def gap_queries(ctx: Ctx, gaps: list[dict], limit: int = 8) -> list[tuple]:
     from .retrieval import EXPANSIONS
     out, seen = [], set()
+    msg = [g["name"] for g in gaps if g["name"].startswith("MESSAGE_CHARACTERISTICS")]
+    if msg:
+        for q in ALERT_TEXT_QUERIES:
+            seen.add(q)
+            out.append(("gap: alert text", q, msg))
+        gaps = [g for g in gaps if not g["name"].startswith("MESSAGE_CHARACTERISTICS")]
     for g in gaps:
         words = [w for w in g["name"].lower().split("_") if w and w not in GENERIC_WORDS][:3]
         extra = ""
