@@ -1057,7 +1057,7 @@ async function startRecode(id, variables, btn) {
 }
 
 // ------------------------------------------------------------------ review workbench
-const CAT_BADGE = { confirmed: "ok", pending: "info", insufficient: "", disputed: "dispute", rule_missing: "bad", not_analyzed: "" };
+const CAT_BADGE = { confirmed: "ok", pending: "info", insufficient: "", disputed: "dispute", rule_missing: "bad", not_analyzed: "", manual: "" };
 function codeLabel(row, v) {
   if (!v) return "";
   const m = {}; (row.codes || []).forEach((c) => (m[String(c.code).toUpperCase()] = c.label));
@@ -1080,7 +1080,7 @@ function colSummary(parsed) {
 async function tabReview(c, body) {
   WB.data = await api("GET", `/api/cases/${c.id}/results`);
   WB.srcMap = Object.fromEntries(WB.data.sources.map((s) => [s.id, s]));
-  const cats = ["all", "pending", "confirmed", "insufficient", "disputed", "rule_missing", ...(WB.data.analyzed ? [] : ["not_analyzed"])];
+  const cats = ["all", "pending", "confirmed", "insufficient", "disputed", "rule_missing", "manual", ...(WB.data.analyzed ? [] : ["not_analyzed"])];
   if (!cats.includes(WB.filter)) WB.filter = "all";
   const counts = { all: WB.data.rows.length }; WB.data.rows.forEach((r) => (counts[r.category] = (counts[r.category] || 0) + 1));
   const sections = [...new Set(WB.data.rows.map((r) => r.section).filter(Boolean))];
@@ -1105,14 +1105,28 @@ async function tabReview(c, body) {
         : sys
         ? `<td colspan="2" class="val sys-cell"><span class="cell-tag st-system">${esc(sys.basis === "retrieval_only" ? L("仅候选证据（人工编码）", "candidates only (manual coding)") : sys.basis === "derived" ? L("计算得出", "derived") : sys.basis === "generated" ? L("系统生成", "generated") : sys.status)}</span>${sysBoth(r, sys)}</td>`
         : `<td class="val pc-anthropic">${cellHtml((r.cells || {}).anthropic, r)}</td><td class="val pc-openai">${cellHtml((r.cells || {}).openai, r)}</td>`;
-      return `<tr class="click ${WB.sel === r.name ? "sel" : ""}" data-v="${esc(r.name)}"><td class="small muted">${r.position}</td>
-        <td><b class="var-name">${varName(r.name)}</b>${r.issues.length ? ` <span class="badge warn" title="${esc(r.issues.join("\n"))}">!</span>` : ""}${s.stale ? ` <span class="badge bad">stale</span>` : ""}</td>
+      if (r.manual && !(WB.open || new Set()).has(r.name)) {
+        // D-083: researcher-entered variable, folded to one line in its codebook position
+        const pre = s.status === "manual_prefill" && s.value ? `<span class="small muted">${L("表单日期预填：", "form date: ")}<span class="mono">${esc(s.value)}</span></span>` : "";
+        const earlier = (r.providers || []).length;
+        return `<tr class="click manual-row ${WB.sel === r.name ? "sel" : ""}" data-v="${esc(r.name)}"><td class="small muted">${r.position}</td>
+        <td><b class="var-name">${varName(r.name)}</b></td>
+        <td colspan="2" class="val sys-cell"><span class="cell-tag st-system">${L("人工填写", "researcher-entered")}</span> ${pre}${earlier ? ` <button class="linkish small" data-open="${esc(r.name)}" title="${esc(L("显示以前的模型输出（不作为建议）", "Show earlier model output (not a suggestion)"))}">▸ ${L("以前的模型输出", "earlier model output")}</button>` : ""}</td>
+        <td class="val human-final">${final ? `<span class="final-val mono">${esc((rv.value || "∅").slice(0, 60))}</span>` : `<span class="muted small">—</span>`}</td>
+        <td class="ag-cell"><span class="muted small">—</span></td>
+        <td><span class="badge ${CAT_BADGE[r.category] || ""}">${t("filter_" + r.category)}</span></td></tr>`;
+      }
+      const fold = r.manual ? ` <button class="linkish small" data-close="${esc(r.name)}">▾ ${L("收起", "fold")}</button>` : "";
+      return `<tr class="click ${r.manual ? "manual-row-open " : ""}${WB.sel === r.name ? "sel" : ""}" data-v="${esc(r.name)}"><td class="small muted">${r.position}</td>
+        <td><b class="var-name">${varName(r.name)}</b>${r.issues.length ? ` <span class="badge warn" title="${esc(r.issues.join("\n"))}">!</span>` : ""}${s.stale ? ` <span class="badge bad">stale</span>` : ""}${fold}</td>
         ${provCells}
         <td class="val human-final">${final ? `<span class="final-val mono">${esc((rv.value || "∅").slice(0, 60))}</span>${rv.source_provider ? `<div class="small muted">${esc(L("采纳自", "from"))} ${esc(PROV[rv.source_provider] || rv.source_provider)}</div>` : ""}` : rv && rv.action === "deferred" ? `<span class="muted small">${L("暂缓", "deferred")}</span>` : `<span class="muted small">—</span>`}</td>
         <td class="ag-cell">${r.agreement ? `<span class="badge ${agText(r.agreement.status).length > 16 ? "wrap" : ""} ${AG_BADGE[r.agreement.status] || ""}" title="${esc(r.agreement.reason || "")}">${esc(agText(r.agreement.status))}</span>` : r.comparison ? `<span class="badge ${COMP_BADGE[r.comparison.model_status] || ""}">${esc(compText(r.comparison.model_status))}</span>${r.comparison.kind === "cross_model_review" ? `<div class="small muted">${L("跨模型复核（非独立）", "cross-model (not independent)")}</div>` : r.comparison.kind === "cross_version" ? `<div class="small muted">${L("跨版本", "cross-version")}</div>` : ""}` : `<span class="muted small">—</span>`}</td>
         <td><span class="badge ${CAT_BADGE[r.category]}">${t("filter_" + r.category)}</span></td></tr>`;
     }).join("");
     $$("#wbRows tr").forEach((tr) => (tr.onclick = () => { WB.sel = tr.dataset.v; drawRows(); drawDetail(c); }));
+    $$("#wbRows [data-open]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); (WB.open = WB.open || new Set()).add(b.dataset.open); drawRows(); }));
+    $$("#wbRows [data-close]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); (WB.open = WB.open || new Set()).delete(b.dataset.close); drawRows(); }));
   };
   $$(".chip", body).forEach((ch) => {
     ch.onclick = () => { WB.filter = ch.dataset.f; tabReview(c, body); };
@@ -1255,7 +1269,7 @@ function drawDetail(c) {
     <label>${t("value")}</label>${editor}
     <label>${t("reason")}</label><input id="edReason">
     <div class="act-group"><button id="editBtn">${t("edit")} → ${t("save")}</button><span class="spacer"></span>
-      ${["sourced", "judgment"].includes(r.field_class) && !r.rule_missing ? `<button id="recodeVar" title="${esc(L("只重新分析这一个变量；会先显示模式和费用估算", "Re-analyze only this variable; shows the mode and cost estimate first"))}">${L("只重新分析此变量", "Re-analyze this variable")}</button>` : ""}</div>
+      ${["sourced", "judgment"].includes(r.field_class) && !r.rule_missing && !r.manual ? `<button id="recodeVar" title="${esc(L("只重新分析这一个变量；会先显示模式和费用估算", "Re-analyze only this variable; shows the mode and cost estimate first"))}">${L("只重新分析此变量", "Re-analyze this variable")}</button>` : ""}</div>
     <details style="margin-top:14px"><summary>${t("manual_search")}</summary><div class="row" style="margin-top:6px"><input id="msq" placeholder="${esc(t("manual_search_ph"))}"><button id="msBtn">${t("find")}</button></div><div id="msOut"></div></details>
     <details style="margin-top:8px" id="histBox"><summary>${t("history")}</summary><div id="histOut" class="small"></div></details>`;
   if (r.type === "categorical" && r.codes.length) {

@@ -104,9 +104,9 @@ ABSENCE_FROM_SILENCE = {
     "POLICY_OR_ADMINISTRATIVE_ACTIONS": ("7", "none documented"),
     "ACCESSIBILITY_ATTRIBUTES": ("0", "not mentioned"),
     # D-082 (owner decision 2026-12-06, after comparing 46 cases with workbook v1.9: researchers enter these codes when
-    # sources say nothing — RELATED_EVENT_FLAG 0 in 40 of 41 such cells, EQUITY_IMPACT 0 in 19 of 30). This reverses
-    # the 2026-11-13 choice to keep the last three blank unless cited; they stay review-only and never bulk-confirmable.
-    "RELATED_EVENT_FLAG": ("0", "no known related"),
+    # sources say nothing — EQUITY_IMPACT 0 in 19 of 30 such cells). This reverses the 2026-11-13 choice to keep these
+    # three blank unless cited; they stay review-only and never bulk-confirmable. RELATED_EVENT_FLAG 0 (0 in 40 of 41)
+    # was in this list briefly; D-083 made it researcher-entered instead (coding.MANUAL_ONLY).
     "EQUITY_IMPACT": ("0", "no documented"),
     "FAILURE_SEVERITY (Material Impact)": ("0", "no material impact"),
     "TRUST_AND_LEGITIMACY_IMPACT": ("0", "no documented"),

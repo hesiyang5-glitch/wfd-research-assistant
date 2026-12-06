@@ -313,3 +313,9 @@ details summary:hover { color: var(--ink); }
 .code-unsure sup { font-size: 10px; font-weight: 700; margin-left: 1px; }
 .code-unsure[data-cs="CONFLICTING"] { color: var(--bad); border-bottom-color: var(--bad); }
 .code-es-line .es-badge { margin-left: 2px; }
+
+/* D-083: researcher-entered variables fold to one line in their codebook position */
+tr.manual-row td { padding-top: 3px; padding-bottom: 3px; }
+tr.manual-row .var-name { opacity: .8; }
+button.linkish { background: none; border: none; padding: 0 2px; cursor: pointer; color: var(--accent, #2563eb); white-space: nowrap; }
+button.linkish:hover:not(:disabled) { text-decoration: underline; background: none; transform: none; box-shadow: none; }

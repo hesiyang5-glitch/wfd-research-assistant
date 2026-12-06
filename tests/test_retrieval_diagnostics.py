@@ -35,8 +35,7 @@ def main():
         db.insert("passages", {"id": f"S{small}-P{i + 1}", "case_id": cid, "source_id": small, "seq": i + 1, "page": 1,
                                "para": i + 1, "text": f"Butte County sent an evacuation warning by wireless emergency alert {i}"})
     settings = {**coding.DEFAULT_SETTINGS}
-    fields = [f for f in coding.schema_for_case(case)["fields"] if f.get("field_class") in coding.MODEL_CLASSES
-              and not f.get("rule_missing")]
+    fields = [f for f in coding.schema_for_case(case)["fields"] if coding.model_coded(f)]  # D-083: same rule as prepare()
     plain = coding.build_batches(cid, fields, settings)          # without diagnostics
     prep = coding.prepare(case, settings)                         # records diagnostics
     check("1 selection is unchanged by the diagnostics", prep["per_var"] == plain[3])

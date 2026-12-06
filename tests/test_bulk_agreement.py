@@ -1,3 +1,4 @@
+# D-083: EVENT_DATE became researcher-entered, so the date-agreement checks use END_DATE (also a model-coded date).
 """Bulk confirmation of independent model agreement (D-032). Run:  python -m tests.test_bulk_agreement
 
 Offline: two scripted stand-in models ('anthropic' and 'openai') run through the real coding pipeline
@@ -113,12 +114,12 @@ def main():
     def ag(cid):
         return agreement.case_assessments(cid)
 
-    A_POL = {"SYSTEM_LEVEL": "3", "SYSTEM_INVOLVED": {"value": "WEA, LOCAL", "multi": True}, "EVENT_DATE": "2025-07-04",
+    A_POL = {"SYSTEM_LEVEL": "3", "SYSTEM_INVOLVED": {"value": "WEA, LOCAL", "multi": True}, "END_DATE": "2025-07-04",
              "DELIVERY_COVERAGE": "13.5", "FAILURE_TYPE": "2", "INTERAGENCY_COORDINATION": "1", "ALERT_APPROVAL_PROCESS": "1",
              "SUMMARY": "Kerr County did not send a CodeRED alert.", "ALERT_ORIGINATOR_PLATFORM": "Everbridge",
              "TRANSMISSION_PATHWAY": "Carrier pigeon", "ALERTING_AUTHORITY_TYPE": {"value": "3", "counter": True},
              "TRAINING_AND_PROCEDURAL_CONTEXT": {"value": "1", "src": 0}, "MESSAGE_ARCHIVAL_STATUS": "1"}
-    O_POL = {"SYSTEM_LEVEL": "3", "SYSTEM_INVOLVED": {"value": "LOCAL, WEA", "multi": True}, "EVENT_DATE": "2025-07-04",
+    O_POL = {"SYSTEM_LEVEL": "3", "SYSTEM_INVOLVED": {"value": "LOCAL, WEA", "multi": True}, "END_DATE": "2025-07-04",
              "DELIVERY_COVERAGE": "13.50", "FAILURE_TYPE": "6", "INTERAGENCY_COORDINATION": "9",
              "ALERT_APPROVAL_PROCESS": {"value": "1", "fake_quote": True}, "SUMMARY": "Kerr County did not send a CodeRED alert.",
              "ALERT_ORIGINATOR_PLATFORM": "everbridge", "TRANSMISSION_PATHWAY": "Carrier pigeon", "ALERTING_AUTHORITY_TYPE": "3",
@@ -134,7 +135,7 @@ def main():
     st = lambda v: (a.get(v) or {}).get("status")
     check("exact agreement (3 = 3) → eligible", st("SYSTEM_LEVEL") == "eligible", str(a.get("SYSTEM_LEVEL")))
     check("multi-select 'WEA, LOCAL' = 'LOCAL, WEA' → eligible", st("SYSTEM_INVOLVED") == "eligible", str(a.get("SYSTEM_INVOLVED")))
-    check("dates normalized (ISO) → eligible", st("EVENT_DATE") == "eligible", str(a.get("EVENT_DATE")))
+    check("dates normalized (ISO) → eligible", st("END_DATE") == "eligible", str(a.get("END_DATE")))
     check("numbers normalized (13.5 = 13.50) → eligible", st("DELIVERY_COVERAGE") == "eligible", str(a.get("DELIVERY_COVERAGE")))
     check("open list: listed option, case-insensitive ('Everbridge' = 'everbridge') → eligible",
           st("ALERT_ORIGINATOR_PLATFORM") == "eligible", str(a.get("ALERT_ORIGINATOR_PLATFORM")))
@@ -246,13 +247,13 @@ def main():
     import openpyxl
 
     print("\n[3] Dialog data, explicit confirmation, unchecking, protection of existing Human final")
-    server.api_review(H(), str(cA), {"variable": "EVENT_DATE", "action": "edit", "value": "2025-07-05", "reason": "AAR timeline"})
+    server.api_review(H(), str(cA), {"variable": "END_DATE", "action": "edit", "value": "2025-07-05", "reason": "AAR timeline"})
     server.api_review(H(), str(cA), {"variable": "DELIVERY_COVERAGE", "action": "defer"})
     n_rev = db.q1("SELECT COUNT(*) n FROM reviews WHERE case_id=?", (cA,))["n"]
     summ = server.api_bulk_agreements(H(), str(cA))
     names = {x["variable"] for x in summ["eligible"]}
     check("opening the dialog writes nothing", db.q1("SELECT COUNT(*) n FROM reviews WHERE case_id=?", (cA,))["n"] == n_rev)
-    check("existing Human final (EVENT_DATE) excluded from the list", "EVENT_DATE" not in names)
+    check("existing Human final (END_DATE) excluded from the list", "END_DATE" not in names)
     check("deferred variable excluded from the list", "DELIVERY_COVERAGE" not in names)
     check("dialog lists eligible variables with values and both model identifiers",
           names == {"SYSTEM_LEVEL", "SYSTEM_INVOLVED", "ALERT_ORIGINATOR_PLATFORM", "TRAINING_AND_PROCEDURAL_CONTEXT"}
@@ -264,13 +265,13 @@ def main():
         check("no write without explicit confirmation", False)
     except server.ApiError:
         check("no write without explicit confirmation", db.q1("SELECT COUNT(*) n FROM reviews WHERE case_id=?", (cA,))["n"] == n_rev)
-    chosen = ["SYSTEM_LEVEL", "ALERT_ORIGINATOR_PLATFORM", "TRAINING_AND_PROCEDURAL_CONTEXT", "EVENT_DATE", "FAILURE_TYPE"]  # SYSTEM_INVOLVED unchecked
+    chosen = ["SYSTEM_LEVEL", "ALERT_ORIGINATOR_PLATFORM", "TRAINING_AND_PROCEDURAL_CONTEXT", "END_DATE", "FAILURE_TYPE"]  # SYSTEM_INVOLVED unchecked
     r = server.api_bulk_confirm(H(), str(cA), {"variables": chosen, "confirmed": True})
     check("only the checked, still-eligible variables were confirmed",
           {x["variable"] for x in r["confirmed"]} == {"SYSTEM_LEVEL", "ALERT_ORIGINATOR_PLATFORM", "TRAINING_AND_PROCEDURAL_CONTEXT"}, str(r))
     check("existing Human final and ineligible variables were skipped with reasons",
-          {x["variable"] for x in r["skipped"]} == {"EVENT_DATE", "FAILURE_TYPE"} and all(x["reason"] for x in r["skipped"]))
-    ev = db.q1("SELECT * FROM reviews WHERE case_id=? AND variable='EVENT_DATE'", (cA,))
+          {x["variable"] for x in r["skipped"]} == {"END_DATE", "FAILURE_TYPE"} and all(x["reason"] for x in r["skipped"]))
+    ev = db.q1("SELECT * FROM reviews WHERE case_id=? AND variable='END_DATE'", (cA,))
     check("existing Human final never overwritten", ev["value"] == "2025-07-05" and ev["action"] == "edited" and not ev["method"])
     check("unchecked variable stays eligible and unreviewed", ag(cA)["SYSTEM_INVOLVED"]["status"] == "eligible"
           and not db.q1("SELECT 1 x FROM reviews WHERE case_id=? AND variable='SYSTEM_INVOLVED'", (cA,)))

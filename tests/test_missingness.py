@@ -158,9 +158,10 @@ def main():
                "MESSAGE_ARCHIVAL_STATUS": "0", "MESSAGE_RECEPTION_DOCUMENTATION": "5", "COMMUNITY_FEEDBACK_MECHANISM": "0",
                "POLICY_OR_ADMINISTRATIVE_ACTIONS": "7", "ACCESSIBILITY_ATTRIBUTES": "0",  # + ACCESSIBILITY 0 (D-050)
                # D-082 (owner 2026-12-06): researchers enter these when sources are silent
-               "RELATED_EVENT_FLAG": "0", "EQUITY_IMPACT": "0", "FAILURE_SEVERITY (Material Impact)": "0",
+               # (RELATED_EVENT_FLAG was added too, then became researcher-entered, D-083)
+               "EQUITY_IMPACT": "0", "FAILURE_SEVERITY (Material Impact)": "0",
                "TRUST_AND_LEGITIMACY_IMPACT": "0"}
-    check("32 exactly the 12 owner-approved variables get an absence code, and each code matches the codebook label",
+    check("32 exactly the 11 owner-approved variables get an absence code, and each code matches the codebook label",
           {n: absence_code(f) for n, f in F.items() if absence_code(f)} == ALLOWED and set(ABSENCE_FROM_SILENCE) == set(ALLOWED))
     ND = "Not documented: no passage discusses this."
     bad = []
@@ -208,7 +209,7 @@ def main():
           absence_code(fake) is None)
     spec_ok = all("Absence code:" in coding.field_spec_text(F[n]) for n in ALLOWED)
     spec_no = not any("Absence code:" in coding.field_spec_text(F[n]) for n in EXCLUDED)
-    check("38 prompt names the absence code only for the 12 allowed variables, and the general rule says other "
+    check("38 prompt names the absence code only for the 11 allowed variables, and the general rule says other "
           "'none' codes need a citation", spec_ok and spec_no and "Not documented:" in coding.SYSTEM_PROMPT)
 
     print("\n[2] Placeholders and the codebook's 'leave blank' rules")

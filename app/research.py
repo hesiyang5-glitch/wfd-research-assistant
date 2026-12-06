@@ -835,12 +835,12 @@ def gap_queries(ctx: Ctx, gaps: list[dict], limit: int = 8) -> list[tuple]:
 
 
 def stage_gaps(ctx: Ctx) -> list[dict]:
-    from .coding import MODEL_CLASSES, schema_for_case
+    from .coding import model_coded, schema_for_case
     from .retrieval import CorpusIndex, evidence_strength, load_case_passages, variable_query
     ctx.stage("gaps", 0.55 + 0.05 * ctx.state["round"], "Checking evidence gaps against the codebook")
     schema = schema_for_case(ctx.case)
     passages = load_case_passages(ctx.case["id"])
-    fields = [f for f in schema["fields"] if f.get("field_class") in MODEL_CLASSES and not f.get("rule_missing")]
+    fields = [f for f in schema["fields"] if model_coded(f)]
     if not passages:
         gaps = [{"name": f["name"], "strength": 0.0} for f in fields]
     else:

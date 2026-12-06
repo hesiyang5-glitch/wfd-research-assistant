@@ -254,7 +254,7 @@ def main():
     from app.export import case_results
     cats = {r["category"] for r in case_results(so["id"])["rows"]}
     check("before any analysis every variable is 'not analyzed' (never insufficient / validation failure)",
-          cats <= {"not_analyzed", "rule_missing"} and "not_analyzed" in cats, str(cats))
+          cats <= {"not_analyzed", "rule_missing", "manual"} and "not_analyzed" in cats, str(cats))  # manual: D-083
     sid_reopen = {s["id"]: s["n_passages"] for s in db.q("SELECT id, n_passages FROM sources WHERE case_id=?", (so["id"],))}
     db._conn = None  # reopen the database, as after a restart
     db.conn()

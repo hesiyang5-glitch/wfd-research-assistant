@@ -55,6 +55,9 @@ def citation_detail(v: dict) -> str:
 def review_category(f: dict, sugg: dict | None, review: dict | None) -> str:
     if review and review["action"] in ("accepted", "edited", "cleared"):
         return "confirmed"
+    from .coding import MANUAL_ONLY
+    if f.get("name") in MANUAL_ONLY:
+        return "manual"  # D-083: researcher-entered, not a model result
     if f.get("rule_missing") or (sugg and sugg["status"] == "rule_missing"):
         return "rule_missing"
     if sugg and (sugg["status"] == "disputed" or (sugg["status"] in VALUE_STATUSES and sugg.get("counter"))):
@@ -75,7 +78,7 @@ def case_results(case_id: int) -> dict:
     neutral combined view when both providers have one — never a preferred provider, D-036), every
     provider's suggestion from the latest coding run ('providers'), the provider comparison, and the human review.
     The human-reviewed value is kept separately from all model suggestions."""
-    from .coding import COMPARISON_LABELS, INTERPRETATION_LABELS, PROVIDER_LABELS, interpretation_of, suggestion_sets
+    from .coding import COMPARISON_LABELS, INTERPRETATION_LABELS, MANUAL_ONLY, PROVIDER_LABELS, interpretation_of, suggestion_sets
     case = db.q1("SELECT * FROM cases WHERE id=?", (case_id,))
     schema = schema_for_case(case)
     sets = suggestion_sets(case_id)
@@ -115,7 +118,7 @@ def case_results(case_id: int) -> dict:
             comp_out = {**comp, "status": st, "model_status": comp["status"], "label": COMPARISON_LABELS.get(st, st)}
         rows.append({
             "name": f["name"], "position": f["position"], "raw_header": f["raw_header"], "type": f["type"], "multi": f.get("multi"),
-            "field_class": f.get("field_class"), "section": f.get("section"), "definition": f.get("definition"),
+            "field_class": f.get("field_class"), "manual": f["name"] in MANUAL_ONLY, "section": f.get("section"), "definition": f.get("definition"),
             "codes": f.get("codes", []), "open_options": f.get("open_options", []), "missing_codes": f.get("missing_codes", []),
             "missing_labels": f.get("missing_labels", {}),
             "codebook_ref": f.get("codebook_ref"), "issues": f.get("issues", []), "rule_missing": f.get("rule_missing"),

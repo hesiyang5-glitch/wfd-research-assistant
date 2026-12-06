@@ -2,6 +2,15 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
+## 2026-12-06 — Researcher-entered variables (branch `feature/manual-fields`, contains D-082, not merged) — D-083
+- `app/coding.py`: MANUAL_ONLY (7 variables), `model_coded()`, `form_date()`; manual variables never the display of a
+  model result; EVENT_DATE prefill from a full form date (status `manual_prefill`, not exported until confirmed).
+- `app/research.py` gap check, `app/agreement.py` bulk agreement, cost estimate: same `model_coded()` rule.
+- `app/export.py`: category `manual`, row flag `manual`. `app/validator.py`: RELATED_EVENT_FLAG removed from absence codes.
+- `web/app.js`, `web/i18n.js`, `web/styles.css`: one-line folded rows in place, "earlier model output" toggle, filter.
+- Tests: new `test_manual_fields` (27); `test_bulk_agreement` uses END_DATE for date agreement; `test_missingness`,
+  `test_retrieval_diagnostics`, `test_search_only` expectations updated.
+
 ## 2026-12-06 — More "not documented" codes, -9 instruction, incident check v3, keyword fix (branch `feature/missing-codes-and-check-fixes`, not merged) — D-082
 - `app/validator.py`: ABSENCE_FROM_SILENCE + RELATED_EVENT_FLAG, EQUITY_IMPACT, FAILURE_SEVERITY (Material Impact),
   TRUST_AND_LEGITIMACY_IMPACT. `app/coding.py`: -9 expected when no passage gives a -9 variable; prompt version

@@ -19,6 +19,46 @@ from .retrieval import CorpusIndex, load_case_passages, variable_query
 from .validator import validate
 
 MODEL_CLASSES = {"sourced", "judgment"}
+# D-083 (owner decision 2026-12-06): researcher-entered variables. The models never code them (no prompt, no retrieval,
+# no cost); the review table shows them folded to one line in their codebook position. Earlier model output stays
+# stored and can still be opened, but it is never the display value. EVENT_DATE is prefilled from the date the
+# researcher typed on the New research form, for the researcher to confirm (never exported until confirmed).
+MANUAL_ONLY = ("EVENT_DATE", "DATE_APPROX", "UNCERTAINTY_FLAG", "UNCERTAINTY_TYPE", "RELATED_EVENT_FLAG", "RELATED_ID",
+               "SERIES_ID")
+
+
+def model_coded(f: dict) -> bool:
+    """True when the models code this field: a sourced / judgment field with a codebook rule that is not researcher-entered."""
+    return f.get("field_class") in MODEL_CLASSES and not f.get("rule_missing") and f.get("name") not in MANUAL_ONLY
+
+
+_MONTHS = {m: i for i, m in enumerate(("january", "february", "march", "april", "may", "june", "july", "august",
+                                        "september", "october", "november", "december"), 1)}
+
+
+def form_date(case: dict | None) -> str:
+    """D-083: the full date the researcher typed on the New research form, as YYYY-MM-DD; '' when it is not a full date
+    ('July 2025', '2025' and ranges give nothing — the researcher enters EVENT_DATE)."""
+    import datetime as _dt
+    for raw in ((case or {}).get("date_start") or "", (case or {}).get("date_text") or ""):
+        raw = raw.strip()
+        m = re.fullmatch(r"(\d{4})-(\d{1,2})-(\d{1,2})", raw) or re.fullmatch(r"(\d{4})/(\d{1,2})/(\d{1,2})", raw)
+        y = mo = d = None
+        if m:
+            y, mo, d = int(m[1]), int(m[2]), int(m[3])
+        else:
+            m = re.fullmatch(r"([A-Za-z]+)\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})", raw)
+            if m and m[1].lower() in _MONTHS:
+                y, mo, d = int(m[3]), _MONTHS[m[1].lower()], int(m[2])
+            m2 = re.fullmatch(r"(\d{1,2})\s+([A-Za-z]+)\.?,?\s+(\d{4})", raw)
+            if m2 and m2[2].lower() in _MONTHS:
+                y, mo, d = int(m2[3]), _MONTHS[m2[2].lower()], int(m2[1])
+        if y:
+            try:
+                return _dt.date(y, mo, d).isoformat()
+            except ValueError:
+                continue
+    return ""
 
 # The rules are shared by every provider (D-036). Since 2026-10-06 (D-038) they also ask for a provider-neutral evidence
 # status; this changed the prompt, so replies cached under earlier prompts are no longer reused for new analyses.
@@ -664,7 +704,7 @@ def prepare(case: dict, settings: dict, variables: list[str] | None = None) -> d
     """Evidence selection and batching, done ONCE per coding job and shared by every provider."""
     schema = schema_for_case(case)
     targets = [f for f in schema["fields"] if variables is None or f["name"] in variables]
-    model_fields = [f for f in targets if f.get("field_class") in MODEL_CLASSES and not f.get("rule_missing")]
+    model_fields = [f for f in targets if model_coded(f)]
     diag: list = []
     batches, pmap, index, per_var = build_batches(case["id"], model_fields, settings, diag)
     codebook = f"{schema.get('id')}:{schema.get('label')}"
@@ -893,7 +933,7 @@ def preliminary_estimate(settings: dict, mode: str) -> dict:
     from .llm.clients import price_note
     from .search.providers import get_provider
     s = settings
-    n = sum(1 for f in active_schema()["fields"] if f.get("field_class") in MODEL_CLASSES and not f.get("rule_missing"))
+    n = sum(1 for f in active_schema()["fields"] if model_coded(f))
     calls_lo, calls_hi = max(1, n // 12), max(2, -(-n // 5) + 4)
     per_call_in = _per_call_input_tokens(s)
     selected = mode_providers(mode, s)
@@ -1594,6 +1634,27 @@ def suggestion_sets(case_id: int) -> dict:
         members = [c["row"] for c in cells.values() if c["row"] is not None]
         out[var] = {"display": display, "members": members, "comparison": comparison, "previous": previous,
                     "cells": cells, "system": sys_rows[-1] if sys_rows else None}
+    # D-083: researcher-entered variables — earlier model output stays in 'cells' / 'members' (openable), but it is never
+    # the display value and is not compared; the display is a system row or, for EVENT_DATE, the form-date prefill.
+    for var in MANUAL_ONLY:
+        o = out.get(var)
+        if o:
+            o.update({"display": o["system"], "comparison": None, "previous": None})
+        if var == "EVENT_DATE" and not (o and o["display"]):
+            iso = form_date(db.q1("SELECT date_text, date_start FROM cases WHERE id=?", (case_id,)))
+            if iso:
+                o = o or {"members": [], "comparison": None, "previous": None, "system": None,
+                          "cells": {c: {"state": "not_run", "row": None} for c in ("anthropic", "openai")}}
+                o["display"] = {"id": None, "display_kind": "form_prefill", "provider": None, "model": None,
+                                "basis": "form", "value": iso, "status": "manual_prefill",
+                                "rationale": "Prefilled from the date entered on the New research form. Confirm or correct "
+                                             "it; it is not exported until a researcher confirms it.",
+                                "evidence": [], "counter": [], "validation": {}, "alternatives": [], "code_statuses": [],
+                                "unresolved": "", "stale": 0, "evidence_status": None, "evidence_review_reason": "",
+                                "missing_reason": "", "missing_evidence": ""}
+                out[var] = o
+        if var in out:
+            out[var]["manual"] = True
     return out
 
 

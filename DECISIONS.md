@@ -4,6 +4,26 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
+## D-083 · 2026-12-06 · Researcher-entered variables, folded in place; EVENT_DATE prefilled from the form — Accepted for build (owner 2026-12-06); branch `feature/manual-fields` (contains D-082), NOT merged
+
+**Decision (owner).** EVENT_DATE, DATE_APPROX, UNCERTAINTY_FLAG, UNCERTAINTY_TYPE, RELATED_EVENT_FLAG, RELATED_ID and
+SERIES_ID are entered by researchers. The models no longer code them (no prompt, retrieval, gap check, cost estimate or
+bulk confirmation). On the review page each is folded to one line in its codebook position ("Display: collapsed in
+place"); earlier model output stays stored and can be opened ("earlier model output"), but it is never the display value,
+never compared and never exported. EVENT_DATE is prefilled from a full date typed on the New research form ("July 4,
+2025", "2025-07-04"); a partial date ("July 2025", "2025") gives no prefill. The prefill is exported, and feeds WFD_ID /
+INCIDENT_DURATION, only after a researcher accepts or edits it. DATE_APPROX is left to the researcher.
+
+**Why.** In 46 cases both models were blank for RELATED_ID / SERIES_ID in every case and for RELATED_EVENT_FLAG in 41;
+these refer to other WFD records only researchers know. EVENT_DATE was blank in 17 cases where researchers had a date,
+because the researcher-entered date was not a citable passage (K-84 / PI item). Making these researcher fields removes
+that PI question for EVENT_DATE and DATE_APPROX. UNCERTAINTY_FLAG/TYPE: owner choice, although GPT often suggested values.
+
+**Supersedes.** RELATED_EVENT_FLAG's absence code from D-082 (ABSENCE_FROM_SILENCE is now 11 variables).
+**Code.** `coding.MANUAL_ONLY`, `coding.model_coded()`, `coding.form_date()`; `suggestion_sets` (manual display),
+`export.review_category` ("manual"), `agreement.assess`; `web/app.js` folded rows; `web/i18n.js` "Researcher entry" filter.
+Test: `tests/test_manual_fields.py`.
+
 ## D-082 · 2026-12-06 · Four more "not documented" codes; -9 expected where defined; incident check v3; keyword-query fix — Accepted for build (owner 2026-12-06: "执行/批准123"); branch `feature/missing-codes-and-check-fixes`, NOT merged
 - **Evidence:** 46 coded cases compared with workbook v1.9 (doc "Missing values and the San Mateo case check",
   2026-12-06): of 950 cells where both models were blank, researchers entered a real value in 72%, -9 in 9%, a codebook

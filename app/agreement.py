@@ -96,9 +96,9 @@ def _batch_hash(run_id, variable):
 
 def assess(case_id: int, field: dict, sset: dict | None, review: dict | None) -> dict | None:
     """Agreement status for one variable. Returns None for fields no model codes."""
-    from .coding import comparison_kind, is_cached, version_differences
-    if field.get("field_class") not in ("sourced", "judgment") or field.get("rule_missing"):
-        return None
+    from .coding import comparison_kind, is_cached, model_coded, version_differences
+    if not model_coded(field):
+        return None  # incl. D-083 researcher-entered variables: earlier model output is never bulk-confirmable
     cells = (sset or {}).get("cells") or {}
     a = (cells.get("anthropic") or {}).get("row")
     b = (cells.get("openai") or {}).get("row")
