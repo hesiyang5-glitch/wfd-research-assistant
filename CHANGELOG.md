@@ -2,6 +2,11 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
+## 2026-12-07 — INFERRED suggestions from indirect signals (branch `feature/inferred-suggestions`, not merged) — D-088
+- `app/coding.py`: prompt rule 3 INFERRED guidance; PROMPT_VERSION `wfd-prompt-2026-12-07`. Tests: new
+  `test_inferred_guidance` (6); prompt/cache pins updated in `test_export_labels`, `test_ui_labels`, `test_providers`,
+  and version lists in three tests. Full suite 52 pass; `test_providers` cannot run here (no openai SDK).
+
 ## 2026-12-06 — Researcher-entered rows grouped into one line with a left toggle (branch `feature/alert-text-search`)
 - `web/app.js`, `web/styles.css`: neighbouring researcher-entered rows → one line (▸ / ▾). Tests: `test_manual_fields`,
   `test_visual`, `test_ui_flow`, `test_ui_labels`, `test_candidate_accept` pass; checked by screenshot on a local copy.

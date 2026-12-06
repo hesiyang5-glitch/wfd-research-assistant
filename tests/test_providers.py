@@ -509,8 +509,8 @@ def main():
     # 2026-11-12 (was 64a04116c132078f…, D-038). Changed in D-038
     # (evidence statuses); before that it was 412c9af33b58b92e19703ae229425272d5d170ecd18f490b11267ebf03f1e86f
     check("Claude's system prompt text is pinned (changes only deliberately, with a new prompt version)",
-          __import__("hashlib").sha256(coding.SYSTEM_PROMPT.encode()).hexdigest() == "e9d2dbdd5f549a318f97b40cce63173abc385a5e5f6f35ea91b16893f5a52a58"
-          and coding.PROMPT_VERSION == "wfd-prompt-2026-12-06")  # 2026-12-06 D-082: version only (system prompt text unchanged); re-pinned 2026-11-29 (D-053: header not quotable; was 6d43c428… from 2026-11-24, D-047; was 744365c3… on 11-13, ef5ad688… on 11-12)
+          __import__("hashlib").sha256(coding.SYSTEM_PROMPT.encode()).hexdigest() == "5e07e55226073b579c10331b272cae2e3fb1e5742bea93b215f68c19bf7d36f9"  # re-pinned 2026-12-07 (D-088)
+          and coding.PROMPT_VERSION == "wfd-prompt-2026-12-07")  # 2026-12-06 D-082: version only (system prompt text unchanged); re-pinned 2026-11-29 (D-053: header not quotable; was 6d43c428… from 2026-11-24, D-047; was 744365c3… on 11-13, ef5ad688… on 11-12)
     # legacy Claude cache (pre-OpenAI key format) still reused, read-only
     cL, stL = new_case("case legacy cache")
     prepL = coding.prepare(case_row(cL), stL, ["SYSTEM_LEVEL"])

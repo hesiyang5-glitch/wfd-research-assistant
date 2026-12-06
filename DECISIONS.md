@@ -4,6 +4,19 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
+## D-088 · 2026-12-07 · Models may give INFERRED suggestions from indirect, case-specific signals — Accepted for build (owner 2026-12-06, step 6 of the blank-cell plan); branch `feature/inferred-suggestions`, NOT merged
+
+**Decision (owner).** The shared prompt now tells both providers: when a passage about THIS incident gives an indirect
+but specific signal for a judgment variable (officials publicly acknowledging the error, residents reporting confusion,
+an automatically triggered alert, a joint statement), give the value it best supports as INFERRED, quote the signal and
+name the inference in the rationale ("Inferred: …"), rather than INSUFFICIENT. Not from silence, other incidents or
+general policy, and never for dates, counts, names or identifiers. Nothing else changes: INFERRED values are review-only
+(D-038), never final automatically, never bulk-confirmed as plain agreement, never used by derived fields; citations
+are still validated. **Why.** Blank-cell study: 172 cells where researchers coded from indirect signals and the models
+answered INSUFFICIENT. **Effect.** New analysis version `wfd-prompt-2026-12-07`; earlier cached replies are not reused,
+so any re-analysis is a paid new version. **PI rules** for what counts (e.g. is a media statement a correction?) are
+still open and would sharpen these inferences. Test: `tests/test_inferred_guidance.py`.
+
 ## D-083 display update · 2026-12-06 · Neighbouring researcher-entered variables shrink to one line
 
 Owner request: folded variables shrink to one line with a marker on the left that opens them. Neighbouring

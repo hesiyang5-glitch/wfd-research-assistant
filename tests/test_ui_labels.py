@@ -46,10 +46,10 @@ PIN_SCHEMA = "8c246264060d1f8e"  # D-078 (2026-12-01): + sources.incident_label/
 # Re-pinned 2026-11-24 (D-047 per-code evidence status: prompt + OpenAI schema v3), 2026-11-13 and 2026-11-12: the prompt changed DELIBERATELY for D-039 owner decisions (wfd-prompt-2026-11-13); a label-only
 # change must still leave these values identical.
 # Re-pinned 2026-11-29 (D-053: prompt version 2026-11-29b + rule-2 text; before: llm3:992388a2… / llm3:038db96d…)
-# Re-pinned 2026-12-06 for D-082 (prompt version only; old version gives llm3:0d65c8d2… / llm3:c20a6bcb…, verified)
-PIN_CACHE = {"anthropic": "llm3:eac9d0fa0aebd9b668eb37b7f325e06737431edcea4843507c50f4c6d54fc70c",
-             "openai": "llm3:346e993af207e99a837335a4d4505da28fc6d112b5bc3498719f300872dd1861"}
-PIN_PROMPT = "e9d2dbdd5f549a31"  # re-pinned 2026-11-29: D-053 (header not quotable; was 6d43c4283532b418); re-pinned 2026-11-24: D-047 per-code evidence status (was 744365c359877c0d)
+# Re-pinned 2026-12-07 for D-088 (prompt text + version); before that 2026-12-06 for D-082 (prompt version only; old version gives llm3:0d65c8d2… / llm3:c20a6bcb…, verified)
+PIN_CACHE = {"anthropic": "llm3:cc1b33e795d62ba9668c6e33398548dc88a861b4db9c66be98a8eb46cf27e46d",
+             "openai": "llm3:446aa55bbe3c2241a80d2ef06da1265076a40744e67e4949736b6652302d9b84"}
+PIN_PROMPT = "5e07e55226073b57"  # re-pinned 2026-12-07 for D-088 (INFERRED guidance added)  # re-pinned 2026-11-29: D-053 (header not quotable; was 6d43c4283532b418); re-pinned 2026-11-24: D-047 per-code evidence status (was 744365c359877c0d)
 NEUTRAL = "Neither provider is labeled as primary or secondary."
 
 

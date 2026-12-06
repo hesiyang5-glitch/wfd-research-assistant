@@ -119,6 +119,13 @@ Rules you must follow:
      unsupported inference.
    - INFERRED: "value" is the best-supported interpretation, but assigning it needs an inference the passages do not
      directly establish. Explain the inference in "rationale".
+     When a passage about THIS incident gives an indirect but specific signal for a judgment variable (for example
+     officials publicly acknowledging the error, residents reporting confusion or anger, an alert that was triggered
+     automatically, agencies issuing a joint statement), give the value that signal best supports as INFERRED, quote
+     the signal, and name the inference in "rationale" (e.g. "Inferred: officials' public apology is treated as a
+     correction"). Prefer INFERRED over INSUFFICIENT in that case; a researcher reviews every INFERRED value and it
+     never becomes final by itself. Do NOT infer from silence, from passages about other incidents or general policy,
+     or for dates, counts, names and identifiers: those stay SUPPORTED or INSUFFICIENT.
    - AMBIGUOUS: two or more permitted values remain reasonably supported and the passages do not distinguish them. List
      them in "alternatives" (each with its own cited evidence); "value" may hold your best candidate, or "".
    - INSUFFICIENT: the passages do not establish a defensible value. "value" must be "" (the only exception is -9 =
@@ -189,7 +196,7 @@ evidence to the codebook definition. "unresolved": open questions, conflicts or 
 STRUCTURED_SYSTEM_PROMPT = PROMPT_RULES + STRUCTURED_REPLY_FORMAT
 
 # Bump when the prompt text, prompt assembly or reply handling changes; part of every cache key.
-PROMPT_VERSION = "wfd-prompt-2026-12-06"  # 2026-12-06: four more absence codes, -9 expected when no passage gives a -9 variable (D-082); 2026-11-29b: header not quotable, titles to 200 chars, headlines for media framing, source inventory (D-053); 2026-11-29: ACCESSIBILITY_ATTRIBUTES absence code 0 (D-050); 2026-11-24: per-code evidence status (D-047); 2026-11-13: PI-M4 absence codes; 2026-11-12: -9 Unknown / Not applicable (D-039)
+PROMPT_VERSION = "wfd-prompt-2026-12-07"  # 2026-12-07: INFERRED from indirect, case-specific signals for judgment variables (D-088); 2026-12-06: four more absence codes, -9 expected when no passage gives a -9 variable (D-082); 2026-11-29b: header not quotable, titles to 200 chars, headlines for media framing, source inventory (D-053); 2026-11-29: ACCESSIBILITY_ATTRIBUTES absence code 0 (D-050); 2026-11-24: per-code evidence status (D-047); 2026-11-13: PI-M4 absence codes; 2026-11-12: -9 Unknown / Not applicable (D-039)
 EVIDENCE_STATUS_SINCE = "wfd-prompt-2026-10-06"  # results from earlier prompt versions have no evidence status
 EVIDENCE_STATUSES = ("SUPPORTED", "INFERRED", "AMBIGUOUS", "INSUFFICIENT", "CONFLICTING")
 
