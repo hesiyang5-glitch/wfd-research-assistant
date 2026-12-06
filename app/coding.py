@@ -79,9 +79,12 @@ def form_date(case: dict | None) -> str:
     for raw in ((case or {}).get("date_start") or "", (case or {}).get("date_text") or ""):
         raw = raw.strip()
         m = re.fullmatch(r"(\d{4})-(\d{1,2})-(\d{1,2})", raw) or re.fullmatch(r"(\d{4})/(\d{1,2})/(\d{1,2})", raw)
+        us = re.fullmatch(r"(\d{1,2})/(\d{1,2})/(\d{4})", raw)  # US month/day/year, as on the form ("4/13/2017")
         y = mo = d = None
         if m:
             y, mo, d = int(m[1]), int(m[2]), int(m[3])
+        elif us:
+            y, mo, d = int(us[3]), int(us[1]), int(us[2])
         else:
             m = re.fullmatch(r"([A-Za-z]+)\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})", raw)
             if m and m[1].lower() in _MONTHS:
@@ -1799,6 +1802,8 @@ def current_value(case_id: int, variable: str) -> tuple[str, str]:
     if not row:
         return "", "suggestion"
     d, comp = row["display"], row.get("comparison")
+    if not d:
+        return "", "suggestion"  # D-083 hotfix: a researcher-entered variable with no prefill has no display value
     if comp and comp["status"] != "model_agreement":
         return "", "providers disagree"
     if d.get("evidence_review_reason"):

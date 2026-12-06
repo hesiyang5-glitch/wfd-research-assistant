@@ -20,6 +20,11 @@ may not use outside knowledge, and GEOCODE_SPECIFICITY depends on the LAT/LONG e
 **Code.** `coding.MANUAL_ONLY` (+2), `coding.FORM_LOCATION_PREFILL`, `coding.form_location()`, `_form_prefill_row()`;
 `export.review_category` (prefill → pending); `server.api_review` (accepting a form prefill); `web/app.js` (form value
 under the variable name, Accept enabled). Test: `tests/test_location_prefill.py`.
+## D-083 hotfix · 2026-12-06 · Crash after coding when a researcher-entered variable had old model rows and no prefill
+
+Found live on case #39 (job 116): coding finished and all results were stored, then `derive_fields` → `current_value`
+read a missing display row and the job failed. Fix: `current_value` returns nothing when there is no display value; the
+form date also accepts US month/day/year ("4/13/2017"), the format used on most cases. Test: `test_manual_fields` 15c.
 
 ## D-083 · 2026-12-06 · Researcher-entered variables, folded in place; EVENT_DATE prefilled from the form — Accepted for build (owner 2026-12-06); branch `feature/manual-fields` (contains D-082), NOT merged
 
