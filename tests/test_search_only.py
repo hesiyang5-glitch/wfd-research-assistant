@@ -254,7 +254,9 @@ def main():
     from app.export import case_results
     cats = {r["category"] for r in case_results(so["id"])["rows"]}
     check("before any analysis every variable is 'not analyzed' (never insufficient / validation failure)",
-          cats <= {"not_analyzed", "rule_missing", "manual"} and "not_analyzed" in cats, str(cats))  # manual: D-083
+          cats <= {"not_analyzed", "rule_missing", "manual", "pending"} and "not_analyzed" in cats
+          and all(r["category"] != "pending" or (r["suggestion"] or {}).get("display_kind") == "form_prefill"
+                  for r in case_results(so["id"])["rows"]), str(cats))  # manual: D-083; form prefill: D-084
     sid_reopen = {s["id"]: s["n_passages"] for s in db.q("SELECT id, n_passages FROM sources WHERE case_id=?", (so["id"],))}
     db._conn = None  # reopen the database, as after a restart
     db.conn()

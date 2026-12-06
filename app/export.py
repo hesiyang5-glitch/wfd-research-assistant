@@ -58,6 +58,8 @@ def review_category(f: dict, sugg: dict | None, review: dict | None) -> str:
     from .coding import MANUAL_ONLY
     if f.get("name") in MANUAL_ONLY:
         return "manual"  # D-083: researcher-entered, not a model result
+    if sugg and sugg.get("display_kind") == "form_prefill" and sugg.get("value"):
+        return "pending"  # D-084: a form-location prefill waits for a researcher's confirmation
     if f.get("rule_missing") or (sugg and sugg["status"] == "rule_missing"):
         return "rule_missing"
     if sugg and (sugg["status"] == "disputed" or (sugg["status"] in VALUE_STATUSES and sugg.get("counter"))):

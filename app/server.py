@@ -1037,7 +1037,8 @@ def api_review(h, cid, body, **_):
         if not sugg:
             raise ApiError(400, "nothing to accept")
         comp = sets.get("comparison") if sets else None
-        if comp and comp["status"] != "model_agreement" and not body.get("suggestion_id"):
+        if comp and comp["status"] != "model_agreement" and not body.get("suggestion_id") \
+                and sugg.get("display_kind") != "form_prefill":  # D-084: the form prefill is accepted as a human value
             raise ApiError(400, "the providers' suggestions differ — choose which suggestion to accept, or edit the value")
         if sugg["status"] in ("model_error", "validation_failed"):
             raise ApiError(400, "an invalid provider output cannot be accepted — edit the value instead")

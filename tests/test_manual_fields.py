@@ -10,7 +10,7 @@ import tests.test_model_rows as base  # same offline setup (temp data dir, netwo
 
 check, PASS, FAIL, H, TMP, ROOT = base.check, base.PASS, base.FAIL, base.H, base.TMP, base.ROOT
 MANUAL = {"EVENT_DATE", "DATE_APPROX", "UNCERTAINTY_FLAG", "UNCERTAINTY_TYPE", "RELATED_EVENT_FLAG", "RELATED_ID",
-          "SERIES_ID"}
+          "SERIES_ID", "LAT/LONG", "GEOCODE_SPECIFICITY"}  # + LAT/LONG, GEOCODE_SPECIFICITY (D-084)
 
 
 def main():
@@ -20,7 +20,7 @@ def main():
     F = {f["name"]: f for f in coding.active_schema()["fields"]}
 
     print("[1] the models never code them")
-    check("1 the list is exactly the 7 owner-chosen variables, all in the codebook", set(coding.MANUAL_ONLY) == MANUAL
+    check("1 the list is exactly the 9 owner-chosen variables, all in the codebook", set(coding.MANUAL_ONLY) == MANUAL
           and MANUAL <= set(F), sorted(MANUAL - set(F)))
     check("2 none of them is model-coded; other sourced/judgment fields still are",
           not any(coding.model_coded(F[n]) for n in MANUAL)

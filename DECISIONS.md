@@ -4,6 +4,23 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
+## D-084 · 2026-12-06 · Coordinates researcher-entered; county and city prefilled from the form — Accepted for build (owner 2026-12-06, step 2 of the blank-cell plan); branch `feature/location-prefill`, NOT merged
+
+**Decision (owner).** LAT/LONG and GEOCODE_SPECIFICITY join the researcher-entered variables (D-083: not model-coded,
+folded in place). COUNTY_OR_PARISH and CITY_OR_TOWN stay model-coded; when no model gives a value, the location typed on
+the New research form is offered as a prefill (county/parish/borough parts → county; state names, two-letter codes,
+the country and "statewide" dropped; remaining parts → cities, joined with "; "). A model value is never replaced. The
+prefill is review-pending, never exported or used by derived fields until a researcher accepts or edits it; accepting it
+is allowed even when both models were insufficient (it is a human value, from no provider).
+
+**Why.** Blank-cell study (46 cases, 2026-12-06): 63 location cells blank for both models while researchers had a value
+(LAT/LONG 32, GEOCODE_SPECIFICITY 11, city/county/vicinity 20). Researchers take coordinates from a map; the models
+may not use outside knowledge, and GEOCODE_SPECIFICITY depends on the LAT/LONG entry.
+
+**Code.** `coding.MANUAL_ONLY` (+2), `coding.FORM_LOCATION_PREFILL`, `coding.form_location()`, `_form_prefill_row()`;
+`export.review_category` (prefill → pending); `server.api_review` (accepting a form prefill); `web/app.js` (form value
+under the variable name, Accept enabled). Test: `tests/test_location_prefill.py`.
+
 ## D-083 · 2026-12-06 · Researcher-entered variables, folded in place; EVENT_DATE prefilled from the form — Accepted for build (owner 2026-12-06); branch `feature/manual-fields` (contains D-082), NOT merged
 
 **Decision (owner).** EVENT_DATE, DATE_APPROX, UNCERTAINTY_FLAG, UNCERTAINTY_TYPE, RELATED_EVENT_FLAG, RELATED_ID and

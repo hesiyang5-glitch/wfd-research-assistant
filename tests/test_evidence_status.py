@@ -1,3 +1,4 @@
+# D-084: GEOCODE_SPECIFICITY became researcher-entered; the fabricated-quote case uses ALERTING_AUTHORITY_TYPE.
 """Provider-neutral evidence status (D-038). Run:  python -m tests.test_evidence_status
 
 Offline: scripted Claude-style (JSON text) and OpenAI-style (strict structured) stand-ins, a network guard, no search,
@@ -63,7 +64,7 @@ PLAN = {
     "INTERAGENCY_COORDINATION": "AMBIGUOUS",          # two permitted values remain reasonable
     "ALERT_APPROVAL_PROCESS": "INSUFFICIENT",         # nothing in the passages
     "TRAINING_AND_PROCEDURAL_CONTEXT": "INSUFFICIENT_WITH_VALUE",  # model proposes a value anyway
-    "GEOCODE_SPECIFICITY": "FABRICATED_QUOTE",        # validation failure: quote not in the passage
+    "ALERTING_AUTHORITY_TYPE": "FABRICATED_QUOTE",        # validation failure: quote not in the passage
     "REDUNDANCY_AND_CHANNEL_BEHAVIOR": "INVALID_CODE",  # validation failure: code not in the codebook
     "ALERT_INITIATION_AUTHORITY": "BAD_STATUS",       # malformed evidence status (Claude only; OpenAI schema forbids it)
 }
@@ -259,7 +260,7 @@ def main():
         ph = s["SYSTEM_INVOLVED"]
         check(f"18 {label}: cause uncertainty does not erase the separately supported failure phenomenon",
               ph["evidence_status"] == "SUPPORTED" and ph["value"] == "LOCAL" and ph["status"] == "suggested")
-        g = s["GEOCODE_SPECIFICITY"]
+        g = s["ALERTING_AUTHORITY_TYPE"]
         check(f"19 {label}: fabricated quote → validation_failed / invalid, separate from evidence status",
               g["status"] == "validation_failed" and g["validation_status"] == "invalid" and g["value"] == ""
               and g["evidence_status"] == "SUPPORTED")
@@ -270,7 +271,7 @@ def main():
     check("21 Claude: malformed evidence status → validation_failed (invalid_evidence_status)",
           bs["status"] == "validation_failed" and "invalid_evidence_status" in json.loads(bs["validation_json"])["reason_codes"])
     calls = db.q("SELECT provider, status, variables_json FROM model_calls WHERE case_id=?", (cid,))
-    bad_vars = {"GEOCODE_SPECIFICITY", "REDUNDANCY_AND_CHANNEL_BEHAVIOR"}
+    bad_vars = {"ALERTING_AUTHORITY_TYPE", "REDUNDANCY_AND_CHANNEL_BEHAVIOR"}
     with_bad = [c for c in calls if bad_vars & set(json.loads(c["variables_json"] or "[]"))]
     check("22 a reply with invalid items is not cached (D-025); fully valid batches are",
           with_bad and all(c["status"] == "complete_with_invalid_items" for c in with_bad)
@@ -293,8 +294,8 @@ def main():
           d["evidence_status"] == "INFERRED" and d["evidence_review_reason"])
     check("28 cells show evidence status and validation status separately",
           rows["SYSTEM_LEVEL"]["cells"]["anthropic"]["evidence_status"] == "SUPPORTED"
-          and rows["GEOCODE_SPECIFICITY"]["cells"]["openai"]["validation_state"] == "invalid"
-          and rows["GEOCODE_SPECIFICITY"]["cells"]["openai"]["evidence_status"] == "SUPPORTED")
+          and rows["ALERTING_AUTHORITY_TYPE"]["cells"]["openai"]["validation_state"] == "invalid"
+          and rows["ALERTING_AUTHORITY_TYPE"]["cells"]["openai"]["evidence_status"] == "SUPPORTED")
     ev = lambda n: export.export_value(rows[n], include_unreviewed=True)[0]
     check("29 unreviewed export: SUPPORTED agreement exported (marked UNREVIEWED); INFERRED/AMBIGUOUS/INSUFFICIENT/"
           "CONFLICTING blank", ev("SYSTEM_LEVEL") == "3" and ev("POPULATION_SCOPE") == "" and ev("INTERAGENCY_COORDINATION") == ""

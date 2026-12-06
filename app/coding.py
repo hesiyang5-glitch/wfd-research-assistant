@@ -24,7 +24,43 @@ MODEL_CLASSES = {"sourced", "judgment"}
 # stored and can still be opened, but it is never the display value. EVENT_DATE is prefilled from the date the
 # researcher typed on the New research form, for the researcher to confirm (never exported until confirmed).
 MANUAL_ONLY = ("EVENT_DATE", "DATE_APPROX", "UNCERTAINTY_FLAG", "UNCERTAINTY_TYPE", "RELATED_EVENT_FLAG", "RELATED_ID",
-               "SERIES_ID")
+               "SERIES_ID",
+               # D-084 (owner 2026-12-06): researchers look coordinates up on a map; the models may not use outside knowledge,
+               # and GEOCODE_SPECIFICITY rates the precision of the LAT/LONG entry, so both are researcher-entered
+               "LAT/LONG", "GEOCODE_SPECIFICITY")
+# D-084: still model-coded, but when no model gives a value the location typed on the New research form is offered as a
+# prefill for the researcher to confirm (never exported or used by derived fields until confirmed)
+FORM_LOCATION_PREFILL = ("COUNTY_OR_PARISH", "CITY_OR_TOWN")
+_US_STATES = {"AL": "alabama", "AK": "alaska", "AZ": "arizona", "AR": "arkansas", "CA": "california", "CO": "colorado",
+              "CT": "connecticut", "DE": "delaware", "FL": "florida", "GA": "georgia", "HI": "hawaii", "ID": "idaho",
+              "IL": "illinois", "IN": "indiana", "IA": "iowa", "KS": "kansas", "KY": "kentucky", "LA": "louisiana",
+              "ME": "maine", "MD": "maryland", "MA": "massachusetts", "MI": "michigan", "MN": "minnesota",
+              "MS": "mississippi", "MO": "missouri", "MT": "montana", "NE": "nebraska", "NV": "nevada",
+              "NH": "new hampshire", "NJ": "new jersey", "NM": "new mexico", "NY": "new york", "NC": "north carolina",
+              "ND": "north dakota", "OH": "ohio", "OK": "oklahoma", "OR": "oregon", "PA": "pennsylvania",
+              "RI": "rhode island", "SC": "south carolina", "SD": "south dakota", "TN": "tennessee", "TX": "texas",
+              "UT": "utah", "VT": "vermont", "VA": "virginia", "WA": "washington", "WV": "west virginia",
+              "WI": "wisconsin", "WY": "wyoming", "DC": "district of columbia", "PR": "puerto rico", "GU": "guam"}
+_COUNTRY_WORDS = {"usa", "us", "u.s.", "u.s.a.", "united states", "united states of america"}
+
+
+def form_location(case: dict | None) -> dict:
+    """D-084: county and city/town from the location typed on the form ("Kent County, Hartly, DE",
+    "Florida, Leon County, Tallahassee"). Parts naming a county/parish/borough are counties; parts that are a state
+    (name or two-letter code) or the country are dropped; the rest are cities/towns, joined with '; '. Nothing is
+    invented: a part is only ever copied as typed."""
+    raw = ((case or {}).get("location") or "").strip()
+    county, cities = [], []
+    states = {v for v in _US_STATES.values()} | {k.lower() for k in _US_STATES}
+    for part in [p.strip() for p in re.split(r"[,;/]", raw) if p.strip()]:
+        low = part.lower().rstrip(".")
+        if re.search(r"\b(county|parish|borough|census area|municipality)\b", low):
+            county.append(part)
+        elif low in states or low in _COUNTRY_WORDS or re.fullmatch(r"(statewide|nationwide|multi-?county|multiple)", low):
+            continue
+        else:
+            cities.append(part)
+    return {"COUNTY_OR_PARISH": "; ".join(county), "CITY_OR_TOWN": "; ".join(cities)}
 
 
 def model_coded(f: dict) -> bool:
@@ -1645,17 +1681,35 @@ def suggestion_sets(case_id: int) -> dict:
             if iso:
                 o = o or {"members": [], "comparison": None, "previous": None, "system": None,
                           "cells": {c: {"state": "not_run", "row": None} for c in ("anthropic", "openai")}}
-                o["display"] = {"id": None, "display_kind": "form_prefill", "provider": None, "model": None,
-                                "basis": "form", "value": iso, "status": "manual_prefill",
-                                "rationale": "Prefilled from the date entered on the New research form. Confirm or correct "
-                                             "it; it is not exported until a researcher confirms it.",
-                                "evidence": [], "counter": [], "validation": {}, "alternatives": [], "code_statuses": [],
-                                "unresolved": "", "stale": 0, "evidence_status": None, "evidence_review_reason": "",
-                                "missing_reason": "", "missing_evidence": ""}
+                o["display"] = _form_prefill_row(iso, "Prefilled from the date entered on the New research form. Confirm "
+                                                      "or correct it; it is not exported until a researcher confirms it.")
                 out[var] = o
         if var in out:
             out[var]["manual"] = True
+    # D-084: county / city prefill from the form when no model gives a value (models still code these variables)
+    case_row = None
+    for var in FORM_LOCATION_PREFILL:
+        o = out.get(var)
+        if o and o["display"] and (o["display"].get("value") or "").strip():
+            continue
+        case_row = case_row or db.q1("SELECT location FROM cases WHERE id=?", (case_id,)) or {}
+        val = form_location(case_row).get(var, "")
+        if not val:
+            continue
+        o = o or {"members": [], "comparison": None, "previous": None, "system": None,
+                  "cells": {c: {"state": "not_run", "row": None} for c in ("anthropic", "openai")}}
+        o["display"] = _form_prefill_row(val, "Prefilled from the location entered on the New research form (no model gave "
+                                              "a value). Confirm or correct it; it is not exported until a researcher "
+                                              "confirms it.")
+        out[var] = o
     return out
+
+
+def _form_prefill_row(value: str, why: str) -> dict:
+    return {"id": None, "display_kind": "form_prefill", "provider": None, "model": None, "basis": "form", "value": value,
+            "status": "manual_prefill", "rationale": why, "evidence": [], "counter": [], "validation": {},
+            "alternatives": [], "code_statuses": [], "unresolved": "", "stale": 0, "evidence_status": None,
+            "evidence_review_reason": "", "missing_reason": "", "missing_evidence": ""}
 
 
 def is_cached(row: dict) -> bool:

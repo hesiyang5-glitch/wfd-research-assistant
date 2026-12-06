@@ -2,6 +2,12 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
+## 2026-12-06 — Coordinates researcher-entered; county/city form prefill (branch `feature/location-prefill`, not merged) — D-084
+- `app/coding.py`: LAT/LONG and GEOCODE_SPECIFICITY added to MANUAL_ONLY; county/city prefill from the form location when
+  no model gives a value. `app/export.py`, `app/server.py`, `web/app.js`: prefill is pending, accepted as a human value.
+- Tests: new `test_location_prefill` (17); `test_manual_fields` (9 variables), `test_evidence_status` (fabricated-quote case
+  moved to ALERTING_AUTHORITY_TYPE), `test_search_only` (a prefill may be pending before analysis).
+
 ## 2026-12-06 — Researcher-entered variables (branch `feature/manual-fields`, contains D-082, not merged) — D-083
 - `app/coding.py`: MANUAL_ONLY (7 variables), `model_coded()`, `form_date()`; manual variables never the display of a
   model result; EVENT_DATE prefill from a full form date (status `manual_prefill`, not exported until confirmed).
