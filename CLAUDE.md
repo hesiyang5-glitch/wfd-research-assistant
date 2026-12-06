@@ -133,6 +133,8 @@ python3 -m tests.test_inferred_guidance # models give INFERRED suggestions from 
 python3 -m tests.test_fill_incident   # evidence places filled past the limits; this-incident sources first (D-089)
 python3 -m tests.test_source_quality  # read by incident check, routine-business skip, anti-bot pages, what happened, kinds-of-sources check, zip upload, types by address (D-090)
 python3 -m tools.source_coverage refs.json sources.json # free: share of researchers' sources found / read / kept / cited (D-090)
+python3 -m tests.test_relevance_v2   # relevance score v2: event date, place+alert words together, learned words, re-scoring (D-091)
+python3 -m tools.relevance_fit       # free: re-fit / check the v2 weights on the sources the incident check labelled (reads the database only)
 python3 -m tests.test_retrieval_diagnostics # read-only retrieval diagnostics: candidates / selected / cited with existing scores, export (D-072)
 python3 -m tools.claude_schema_live_check # ONE small PAID live request (asks first): does Anthropic accept Claude's fixed reply schema? (K-70)
 ```
@@ -149,6 +151,7 @@ Project under `WFD project/sources/20250704-TX01/`). Tests run fully offline.
 | `app/search/providers.py`, `app/search/claude_web.py` | Claude web search (automatic, D-080) / Tavily / Brave / SearXNG adapters; Claude web fetch fallback; `TEST-FIXTURE` provider for tests only |
 | `app/search/expansion.py` | non-U.S. country/language queries and keyword discovery (search leads only, D-043) |
 | `app/ingest.py` | fetching, HTML/PDF/DOCX extraction, OCR status, passages, dedupe, source typing |
+| `app/relevance.py` | relevance score v2: features, fitted weights, learned words (D-091) |
 | `app/retrieval.py` | BM25 + semantic (LSA or embeddings) evidence retrieval |
 | `app/coding.py` | prompt rules, batching, worst-case budget checks, derived/admin fields |
 | `app/validator.py` | server-side validation of codes, quotes, evidence IDs, missing-value rules |

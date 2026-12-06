@@ -633,17 +633,54 @@ def mark_near_duplicates(case_id: int, sid: int, full: str):
     db.update("sources", copy["id"], {"near_duplicate_of": original["id"], "similarity": round(best, 3)})
 
 
-def assess_relevance(case_id: int, sid: int, full: str, terms=None):
+def assess_relevance(case_id: int, sid: int, full: str, terms=None, learned: list[str] | None = None):
+    """D-091: relevance status from score v2 (date, place + alert words together, learned words, routine business,
+    archive pages); the old word-match score v1 is kept in the reason for comparison. A source the researcher added
+    is never set "irrelevant" by the score (at most "uncertain"); a reviewer's own setting is never overwritten."""
+    from . import relevance
+    case = db.q1("SELECT * FROM cases WHERE id=?", (case_id,))
     if terms is None:
-        case = db.q1("SELECT * FROM cases WHERE id=?", (case_id,))
         terms = case_terms(case)
-    head = full[:6000]
-    sc, why = identity_score(head, terms)
-    sc_full, why_full = identity_score(full[:60000], terms)
-    s = max(sc, sc_full)
-    status = "relevant" if s >= 0.6 else ("uncertain" if s >= 0.4 else "irrelevant")
+    src = db.q1("SELECT title, url, final_url, origin, relevance_reason FROM sources WHERE id=?", (sid,)) or {}
+    if (src.get("relevance_reason") or "").startswith("set by reviewer"):
+        return False
+    v1 = max(identity_score(full[:6000], terms)[0], identity_score(full[:60000], terms)[0])
+    if learned is None:
+        learned = relevance.case_learned_terms(case_id, exclude_sid=sid)
+    url = src.get("final_url") or src.get("url") or ""
+    head = relevance.assess(full[:2800], src.get("title") or "", url, case, learned)
+    body = relevance.assess(full[:60000], src.get("title") or "", url, case, learned) if len(full) > 2800 else head
+    s, why, f = max(head, body, key=lambda x: x[0])
+    status = relevance.status_for(s)
+    if not learned and status != "irrelevant" and not f["date"] and not f["together"] and v1 < 0.4:
+        # before any source is confirmed, v2 alone cannot safely set "irrelevant" (measured); a source with no event
+        # date, no place + alert words together AND a low old word score is (0 of 109 this-incident sources had all three)
+        status, why = "irrelevant", why + "; old word score also low"
+    from .incident_check import MANUAL_ORIGINS
+    if status == "irrelevant" and src.get("origin") in MANUAL_ORIGINS:
+        status, why = "uncertain", why + "; added by a researcher, so not set irrelevant"
     db.update("sources", sid, {"relevance_score": s, "relevance_status": status,
-                               "relevance_reason": (why if sc >= sc_full else why_full)})
+                               "relevance_reason": f"{why}; v1 word score {v1:.2f}"[:400]})
+    return True
+
+
+def rescore_case(case_id: int) -> dict:
+    """D-091: after the incident check, score again the sources it has not labelled, now with the words typical of the
+    sources it confirmed (free, no model). Labelled sources and reviewer settings are left alone."""
+    from . import relevance
+    learned_all = relevance.case_learned_terms(case_id)
+    rep = {"rescored": 0, "changed": 0, "learned": learned_all}
+    if not learned_all:
+        return rep
+    for r in db.q("SELECT id, relevance_status FROM sources WHERE case_id=? AND fetch_status='ok' AND duplicate_of IS NULL "
+                  "AND incident_label IS NULL AND COALESCE(n_passages,0)>0", (case_id,)):
+        full = " ".join(p["text"] for p in db.q("SELECT text FROM passages WHERE source_id=? ORDER BY seq", (r["id"],)))
+        if not assess_relevance(case_id, r["id"], full, learned=learned_all):
+            continue  # a reviewer's own setting
+        rep["rescored"] += 1
+        now = db.q1("SELECT relevance_status FROM sources WHERE id=?", (r["id"],))["relevance_status"]
+        rep["changed"] += int(now != r["relevance_status"])
+    return rep
 
 
 def fetch_candidates(ctx: Ctx, cands: list[dict], found_via: str = "search") -> int:

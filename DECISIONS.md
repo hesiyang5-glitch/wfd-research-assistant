@@ -4,6 +4,45 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
+## D-091 · 2026-12-07 · Relevance score v2 (event date, place + alert words together, words of confirmed sources) — Accepted for build (owner 2026-12-07 "可否从新设计相关度打分使其更有效？" → "分支做"); branch `feature/relevance-v2`, NOT merged
+
+**Why.** The old score (v1: name words 50 % + place 30 % + year 20 %) did not separate sources about this incident from
+the rest. Measured on 313 sources from 9 cases that the incident check (D-090) had labelled (this incident = 109;
+background, different incident, unrelated = 204; "unsure" left out): AUC 0.48 — no better than chance; at "relevant"
+(≥ 0.6) only 36 % were about this incident.
+
+**What v2 looks at** (free, no model; `app/relevance.py`): the event's own date (day + month, or numeric); place and
+alert/hazard words in the SAME paragraph (with or without the date); words typical of the sources the incident check
+already confirmed in this case ("learned", e.g. Ferndale, Humboldt, sheriff; used once ≥ 2 are confirmed, never the
+source's own label); minus routine government business and archive/list pages spanning ≥ 6 years. Title, "only other
+years" and the "what happened" words are computed and shown but weigh 0 (fitted weight ≈ 0, or not measurable yet:
+no case had a "what happened" text). Weights are a logistic regression fitted with one whole case left out at a time.
+
+**Measured (leave-one-case-out, same 313 sources):**
+
+| | AUC | "relevant" share about this incident | this-incident sources set irrelevant |
+|---|---|---|---|
+| v1 | 0.48 | 36 % (≥ 0.6) | — |
+| v2 before any confirmed source | 0.69 | 78 % (≥ 0.5) | 0 (see rule below) |
+| v2 with learned words | 0.92 | 89 % (≥ 0.5) | 0 of 109 (< 0.08) |
+
+Targets set before building: "relevant" ≥ 70 % about this incident — met; this-incident sources missed ≤ 5 % — met at
+the "irrelevant" line (0 %), but 24 % of this-incident sources score below "relevant" with learned words and are only
+"uncertain" (still used and still checked).
+
+**Rules.** relevant ≥ 0.5; uncertain ≥ 0.08; else irrelevant. Before any source is confirmed, v2 alone sets
+"irrelevant" only when there is no event date, no place + alert words together AND the old v1 score is < 0.4 (0 of 109
+this-incident sources). A source the researcher added is never set irrelevant by the score; a reviewer's own setting is
+never overwritten; v1 stays in the reason for comparison. After each incident check, the sources it has not labelled are
+re-scored with the learned words (free; logged). The incident check still reads low-scored sources with real text
+(D-090), so the score never drops a source on its own when the check runs.
+
+**Limits.** 9 cases, mostly U.S. alert/notification failures; the weights may not suit other hazards or languages.
+The fit used the first 2,800 characters of each source; the app takes the higher of the opening and the whole text.
+Not used for the reading order before download (search results have no text). Re-fit when more labelled cases exist.
+
+---
+
 ## D-090 · 2026-12-07 · Source quality: read everything, let the incident check decide; read pages properly; "what happened"; kinds-of-sources check; zip upload; types by address; coverage tool — Accepted for build (owner 2026-12-06, items 1–7 + "watch for irrelevant government documents" + "review the relevance score"); branch `feature/source-quality` (contains D-089), NOT merged
 
 1. **No rejection on the pre-download score.** Claude search returns no excerpts, so on case #78 official pages scored
