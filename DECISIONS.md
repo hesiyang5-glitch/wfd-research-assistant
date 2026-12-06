@@ -4,6 +4,22 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
+## D-086 · 2026-12-06 · Preferred source types per variable in evidence selection — Accepted for build (owner 2026-12-06, step 4 of the blank-cell plan; the mapping is the assistant's proposal); branch `feature/source-type-pref` (contains D-084, D-085), NOT merged
+
+**Decision.** For 14 variables, up to 3 of the k passages are reserved for the best-matching passages from preferred
+source types, when the case has matching passages of those types (a wider search, k×15, finds ones that rank lower).
+Media for MEDIA_FRAMING_AND_PUBLIC_RESPONSE, POPULATION_RESPONSE_OBSERVED, TRUST_AND_LEGITIMACY_IMPACT and FAILURE_SEVERITY
+(Public Perception); AARs and government / regulatory / legislative documents for approval, initiation, coordination,
+training, remedial action and policy change (+ NGO technical and academic for LESSONS_IDENTIFIED; + NGO technical for
+originator platform, transmission pathway, redundancy). Everything else is unchanged: per-source cap, near-duplicate
+families, background cap, other variables' selection. A passage with no match to the variable is never forced in.
+
+**Why.** Blank-cell study: media framing blank in 11 cases, 10 of which had media sources the models never saw.
+**Effect on versions.** Selected evidence changes for these variables, so the evidence snapshot (and cache key) changes
+for affected batches: a re-analysis after merge is a new evidence version, not a cache hit.
+**Code.** `coding.SOURCE_TYPE_PREFERENCE`, `PREFERRED_SOURCE_SLOTS`, `build_batches`; diagnostics "selected (preferred
+source type)". Test: `tests/test_source_type_pref.py`.
+
 ## D-085 · 2026-12-06 · Model candidate values in the review row, one-click accept — Accepted for build (owner 2026-12-06, step 3 of the blank-cell plan); branch `feature/candidate-accept` (contains D-084), NOT merged
 
 **Decision (owner).** When a provider gives no value but proposed candidate values (its "alternatives", e.g. with

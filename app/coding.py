@@ -314,6 +314,29 @@ MAX_PASSAGES_PER_SOURCE = 3  # D-064
 # the next-best passages from other sources. Context variables may use more.
 BACKGROUND_MAX_PER_VARIABLE = 2
 BACKGROUND_CONTEXT_VARIABLES = {"REGULATORY_OR_POLICY_FRAMEWORK": 4, "TRAINING_AND_PROCEDURAL_CONTEXT": 4}
+# D-086 (owner 2026-12-06, step 4 of the blank-cell plan; the mapping is the assistant's proposal, editable here): for these
+# variables up to PREFERRED_SOURCE_SLOTS of the k passages are reserved for the best-matching passages from the preferred
+# source types, when the case has such passages. The rest are chosen as before; caps per source, near-duplicate
+# families and the background cap still apply. Blank-cell study: media framing was blank in 11 cases and 10 of them had
+# media sources, but the models were only sent report passages.
+_OFFICIAL = ("aar", "government", "regulatory", "legislative")
+SOURCE_TYPE_PREFERENCE = {
+    "MEDIA_FRAMING_AND_PUBLIC_RESPONSE": ("media",),
+    "POPULATION_RESPONSE_OBSERVED": ("media",),
+    "TRUST_AND_LEGITIMACY_IMPACT": ("media",),
+    "FAILURE_SEVERITY (Public Perception)": ("media",),
+    "ALERT_APPROVAL_PROCESS": _OFFICIAL,
+    "ALERT_INITIATION_AUTHORITY": _OFFICIAL,
+    "INTERAGENCY_COORDINATION": _OFFICIAL,
+    "TRAINING_AND_PROCEDURAL_CONTEXT": _OFFICIAL,
+    "REMEDIAL_ACTION_COMPLETION_STATUS": _OFFICIAL,
+    "POLICY_CHANGE_LEVEL": _OFFICIAL,
+    "LESSONS_IDENTIFIED": _OFFICIAL + ("ngo_technical", "academic"),
+    "ALERT_ORIGINATOR_PLATFORM": _OFFICIAL + ("ngo_technical",),
+    "TRANSMISSION_PATHWAY": _OFFICIAL + ("ngo_technical",),
+    "REDUNDANCY_AND_CHANNEL_BEHAVIOR": _OFFICIAL + ("ngo_technical",),
+}
+PREFERRED_SOURCE_SLOTS = 3
 NEAR_DUPLICATE_FAMILY = True  # D-075: an original and its near-duplicate copies count as ONE source
 
 
@@ -349,6 +372,20 @@ def build_batches(case_id: int, fields: list[dict], settings: dict, diag: list |
         # (e.g. an unrelated 600-page report) cannot fill every place; the next-best passages from other sources
         # take the freed places. Order (best first) is kept.
         hits = index.search(variable_query(f), k=k * 4)
+        pref_types = SOURCE_TYPE_PREFERENCE.get(f["name"])
+        if pref_types:
+            # D-086: best passages from the preferred source types first (up to PREFERRED_SOURCE_SLOTS), then the rest in
+            # the usual order; a wider search finds preferred passages that rank below the usual candidates
+            got = {h["id"] for h in hits}
+            pref = [h for h in hits if h.get("source_type") in pref_types]
+            if len(pref) < PREFERRED_SOURCE_SLOTS:
+                pref += [h for h in index.search(variable_query(f), k=k * 15)
+                         if h.get("source_type") in pref_types and h["id"] not in got][:PREFERRED_SOURCE_SLOTS - len(pref)]
+            front = pref[:PREFERRED_SOURCE_SLOTS]
+            front_ids = {h["id"] for h in front}
+            hits = front + [h for h in hits if h["id"] not in front_ids]
+        else:
+            front_ids = set()
         # D-075: the cap counts an original and its near-duplicate copies together, and a passage whose text is the
         # same as one already kept (the copy of a copy) is skipped, so the freed places go to other sources.
         # D-072: every candidate's outcome is recorded (read-only diagnostics).
@@ -388,7 +425,9 @@ def build_batches(case_id: int, fields: list[dict], settings: dict, diag: list |
             for rank, h in enumerate(hits, start=1):
                 diag.append({"variable": f["name"], "rank": rank, "passage_id": h["id"], "source_id": h["source_id"],
                              "fused": h.get("score"), "bm25": h.get("bm25"), "semantic": h.get("semantic"),
-                             "selected": int(h["id"] in sel), "why": "selected" if h["id"] in sel else why.get(h["id"], "")})
+                             "selected": int(h["id"] in sel),
+                             "why": ("selected (preferred source type)" if h["id"] in front_ids else "selected")
+                             if h["id"] in sel else why.get(h["id"], "")})
     # group by codebook section, then split so each call stays within the passage batch size
     groups: dict[str, list[dict]] = {}
     for f in fields:

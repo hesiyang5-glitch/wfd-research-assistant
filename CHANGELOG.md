@@ -2,6 +2,11 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
+## 2026-12-06 — Preferred source types per variable (branch `feature/source-type-pref`, not merged) — D-086
+- `app/coding.py`: SOURCE_TYPE_PREFERENCE (14 variables), up to 3 reserved places for preferred source types.
+- Tests: new `test_source_type_pref` (8). Full suite: 50 pass (`test_form_draft` passed on rerun after a browser
+  timeout); `test_providers` cannot run here (no openai SDK).
+
 ## 2026-12-06 — Candidate values in the review row (branch `feature/candidate-accept`, not merged) — D-085
 - `app/export.py`: each provider cell lists up to 3 candidate values when it has no value. `app/server.py`: review action
   `accept_candidate`. `web/app.js`: "possible: …" buttons under the provider cell.
