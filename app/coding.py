@@ -23,7 +23,12 @@ MODEL_CLASSES = {"sourced", "judgment"}
 # no cost); the review table shows them folded to one line in their codebook position. Earlier model output stays
 # stored and can still be opened, but it is never the display value. EVENT_DATE is prefilled from the date the
 # researcher typed on the New research form, for the researcher to confirm (never exported until confirmed).
-MANUAL_ONLY = ("EVENT_DATE", "DATE_APPROX", "UNCERTAINTY_FLAG", "UNCERTAINTY_TYPE", "RELATED_EVENT_FLAG", "RELATED_ID",
+MANUAL_ONLY = ("EVENT_DATE",
+               # D-092 (owner 2026-12-06 "把enddate和2一起折叠"): END_DATE is researcher-entered too, folded with
+               # EVENT_DATE / DATE_APPROX; its endpoint is still a PI question (memo A); prefilled from a full end date
+               # typed for the case (date_end), never from EVENT_DATE
+               "END_DATE",
+               "DATE_APPROX", "UNCERTAINTY_FLAG", "UNCERTAINTY_TYPE", "RELATED_EVENT_FLAG", "RELATED_ID",
                "SERIES_ID",
                # D-084 (owner 2026-12-06): researchers look coordinates up on a map; the models may not use outside knowledge,
                # and GEOCODE_SPECIFICITY rates the precision of the LAT/LONG entry, so both are researcher-entered
@@ -72,11 +77,12 @@ _MONTHS = {m: i for i, m in enumerate(("january", "february", "march", "april", 
                                         "september", "october", "november", "december"), 1)}
 
 
-def form_date(case: dict | None) -> str:
+def form_date(case: dict | None, fields: tuple = ("date_start", "date_text")) -> str:
     """D-083: the full date the researcher typed on the New research form, as YYYY-MM-DD; '' when it is not a full date
-    ('July 2025', '2025' and ranges give nothing — the researcher enters EVENT_DATE)."""
+    ('July 2025', '2025' and ranges give nothing — the researcher enters EVENT_DATE). D-092: fields=("date_end",) for
+    END_DATE."""
     import datetime as _dt
-    for raw in ((case or {}).get("date_start") or "", (case or {}).get("date_text") or ""):
+    for raw in tuple((case or {}).get(f) or "" for f in fields):
         raw = raw.strip()
         m = re.fullmatch(r"(\d{4})-(\d{1,2})-(\d{1,2})", raw) or re.fullmatch(r"(\d{4})/(\d{1,2})/(\d{1,2})", raw)
         us = re.fullmatch(r"(\d{1,2})/(\d{1,2})/(\d{4})", raw)  # US month/day/year, as on the form ("4/13/2017")
@@ -1784,8 +1790,9 @@ def suggestion_sets(case_id: int) -> dict:
         o = out.get(var)
         if o:
             o.update({"display": o["system"], "comparison": None, "previous": None})
-        if var == "EVENT_DATE" and not (o and o["display"]):
-            iso = form_date(db.q1("SELECT date_text, date_start FROM cases WHERE id=?", (case_id,)))
+        if var in ("EVENT_DATE", "END_DATE") and not (o and o["display"]):
+            crow = db.q1("SELECT date_text, date_start, date_end FROM cases WHERE id=?", (case_id,))
+            iso = form_date(crow) if var == "EVENT_DATE" else form_date(crow, ("date_end",))
             if iso:
                 o = o or {"members": [], "comparison": None, "previous": None, "system": None,
                           "cells": {c: {"state": "not_run", "row": None} for c in ("anthropic", "openai")}}

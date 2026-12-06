@@ -9,7 +9,7 @@ import time
 import tests.test_model_rows as base  # same offline setup (temp data dir, network guard)
 
 check, PASS, FAIL, H, TMP, ROOT = base.check, base.PASS, base.FAIL, base.H, base.TMP, base.ROOT
-MANUAL = {"EVENT_DATE", "DATE_APPROX", "UNCERTAINTY_FLAG", "UNCERTAINTY_TYPE", "RELATED_EVENT_FLAG", "RELATED_ID",
+MANUAL = {"EVENT_DATE", "END_DATE", "DATE_APPROX", "UNCERTAINTY_FLAG", "UNCERTAINTY_TYPE", "RELATED_EVENT_FLAG", "RELATED_ID",
           "SERIES_ID", "LAT/LONG", "GEOCODE_SPECIFICITY"}  # + LAT/LONG, GEOCODE_SPECIFICITY (D-084)
 
 
@@ -20,7 +20,7 @@ def main():
     F = {f["name"]: f for f in coding.active_schema()["fields"]}
 
     print("[1] the models never code them")
-    check("1 the list is exactly the 9 owner-chosen variables, all in the codebook", set(coding.MANUAL_ONLY) == MANUAL
+    check("1 the list is exactly the 10 owner-chosen variables, all in the codebook", set(coding.MANUAL_ONLY) == MANUAL
           and MANUAL <= set(F), sorted(MANUAL - set(F)))
     check("2 none of them is model-coded; other sourced/judgment fields still are",
           not any(coding.model_coded(F[n]) for n in MANUAL)
@@ -114,6 +114,16 @@ def main():
     check("15c no crash: a researcher-entered variable with old model rows and no prefill gives derived fields nothing",
           ok and v == ("", "suggestion"), str(v))
     check("16 no full date → no prefill, nothing invented", (coding.suggestion_sets(c2).get("EVENT_DATE") or {}).get("display") is None)
+    # D-092: END_DATE researcher-entered; prefilled only from a full end date typed for the case, never from EVENT_DATE
+    c4 = server.create_case({"name": "Flood", "location": "TX", "date_text": "7/4/2025"}, {}, None, "search_only",
+                            start=False)["id"]
+    s4 = coding.suggestion_sets(c4)
+    check("16b END_DATE is not prefilled from the event date", (s4.get("END_DATE") or {}).get("display") is None
+          and (s4.get("EVENT_DATE") or {}).get("display", {}).get("value") == "2025-07-04")
+    db.update("cases", c4, {"date_end": "7/6/2025"})
+    e4 = coding.suggestion_sets(c4).get("END_DATE") or {}
+    check("16c END_DATE prefilled from a full end date, marked researcher-entered",
+          (e4.get("display") or {}).get("value") == "2025-07-06" and e4.get("manual") is True, str(e4.get("display")))
 
     print("\n[4] interface")
     js = open(ROOT / "web" / "app.js").read()

@@ -4,6 +4,18 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
+## D-092 · 2026-12-06 · END_DATE researcher-entered, folded with EVENT_DATE and DATE_APPROX — Accepted for build (owner 2026-12-06 "把enddate和2一起折叠"); branch `feature/end-date-manual`, NOT merged
+
+END_DATE joins the researcher-entered variables (D-083): the models no longer code it, and the review table folds
+EVENT_DATE, END_DATE and DATE_APPROX (positions 2–4) into one line. Reading of the request: only researcher-entered rows
+fold, and folding a model-coded row would hide disagreements, so END_DATE is made researcher-entered rather than only
+hidden. It is prefilled only from a full end date stored for the case (`date_end`, e.g. from a batch row) for the
+researcher to confirm — never copied from EVENT_DATE (the endpoint rule is still the open PI question, memo A /
+PI-M5). INCIDENT_DURATION is still derived from two confirmed dates only, so it stays blank until a researcher enters
+END_DATE. Earlier model END_DATE output stays stored and openable. Not built on `feature/relevance-v2` (independent).
+
+---
+
 ## D-090 · 2026-12-07 · Source quality: read everything, let the incident check decide; read pages properly; "what happened"; kinds-of-sources check; zip upload; types by address; coverage tool — Accepted for build (owner 2026-12-06, items 1–7 + "watch for irrelevant government documents" + "review the relevance score"); branch `feature/source-quality` (contains D-089), NOT merged
 
 1. **No rejection on the pre-download score.** Claude search returns no excerpts, so on case #78 official pages scored

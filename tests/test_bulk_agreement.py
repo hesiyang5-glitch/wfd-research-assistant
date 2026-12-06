@@ -1,4 +1,5 @@
-# D-083: EVENT_DATE became researcher-entered, so the date-agreement checks use END_DATE (also a model-coded date).
+# D-083/D-092: EVENT_DATE and END_DATE are researcher-entered (no model-coded date variable is left), so date
+# normalization is checked on agreement.normalize directly; END_DATE still serves the human-final checks below.
 """Bulk confirmation of independent model agreement (D-032). Run:  python -m tests.test_bulk_agreement
 
 Offline: two scripted stand-in models ('anthropic' and 'openai') run through the real coding pipeline
@@ -135,7 +136,10 @@ def main():
     st = lambda v: (a.get(v) or {}).get("status")
     check("exact agreement (3 = 3) → eligible", st("SYSTEM_LEVEL") == "eligible", str(a.get("SYSTEM_LEVEL")))
     check("multi-select 'WEA, LOCAL' = 'LOCAL, WEA' → eligible", st("SYSTEM_INVOLVED") == "eligible", str(a.get("SYSTEM_INVOLVED")))
-    check("dates normalized (ISO) → eligible", st("END_DATE") == "eligible", str(a.get("END_DATE")))
+    check("dates normalized (ISO) for comparison", agreement.normalize({"type": "date"}, " 2025-07-04 ") ==
+          agreement.normalize({"type": "date"}, "2025-07-04") == ("date", "2025-07-04")
+          and agreement.normalize({"type": "date"}, "July 4") is None)
+    check("researcher-entered END_DATE never offered for bulk agreement", st("END_DATE") != "eligible", str(a.get("END_DATE")))
     check("numbers normalized (13.5 = 13.50) → eligible", st("DELIVERY_COVERAGE") == "eligible", str(a.get("DELIVERY_COVERAGE")))
     check("open list: listed option, case-insensitive ('Everbridge' = 'everbridge') → eligible",
           st("ALERT_ORIGINATOR_PLATFORM") == "eligible", str(a.get("ALERT_ORIGINATOR_PLATFORM")))
