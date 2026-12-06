@@ -1044,6 +1044,26 @@ def api_review(h, cid, body, **_):
             raise ApiError(400, "an invalid provider output cannot be accepted — edit the value instead")
         value = sugg["value"] or ""
         action_name = "accepted"
+    elif action == "accept_candidate":
+        # D-085: a reviewer accepts one of a provider's own uncertain candidate values (an 'alternative' it proposed
+        # without enough support). Human decision, recorded with the provider and its evidence status.
+        from . import evidence_status as es_mod
+        if not body.get("suggestion_id"):
+            raise ApiError(400, "choose which provider's candidate to accept")
+        value = str(body.get("value", "")).strip()
+        alts = [str((a or {}).get("value") or "").strip() for a in es_mod.alternatives_of(dict(sugg))]
+        if not value or value not in alts:
+            raise ApiError(400, "that value is not one of this provider's candidate values")
+        if f["type"] == "categorical":
+            allowed = {c["code"].upper(): c["code"] for c in f["codes"]} | {m.upper(): m for m in f.get("missing_codes", [])}
+            parts = split_values(value)
+            if any(p.upper() not in allowed for p in parts) or (not f.get("multi") and len(parts) > 1):
+                raise ApiError(400, f"not a valid codebook value for {var}: {value}")
+            value = ", ".join(allowed[p.upper()] for p in parts)
+        prov = provider_of(dict(sugg)) or "model"
+        reason = reason or (f"Accepted {prov} candidate value (evidence status {sugg.get('evidence_status') or 'not recorded'}; "
+                            f"the model did not support it enough to suggest it)")
+        action_name = "accepted"
     elif action == "edit":
         value = str(body.get("value", "")).strip()
         if not reason:

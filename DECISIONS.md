@@ -4,6 +4,21 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
+## D-085 · 2026-12-06 · Model candidate values in the review row, one-click accept — Accepted for build (owner 2026-12-06, step 3 of the blank-cell plan); branch `feature/candidate-accept` (contains D-084), NOT merged
+
+**Decision (owner).** When a provider gives no value but proposed candidate values (its "alternatives", e.g. with
+evidence status AMBIGUOUS or CONFLICTING), the review row shows them under that provider's cell ("possible: 2 1"). A click
+accepts one as the human value (`accept_candidate`): only a value from that provider's own alternatives, only a valid
+codebook code, recorded with the provider as source and the evidence status in the reason, and in the review history.
+Candidates never become suggestions, are never exported or used for derived fields until accepted, and never count as
+model agreement.
+
+**Why.** Blank-cell study: in 30 cells a model had a candidate it marked uncertain; in 13 the candidate equals the
+researcher's value. Showing it saves the reviewer opening the detail panel.
+
+**Code.** `export._cells_out` / `_candidates`; `server.api_review` action `accept_candidate`; `web/app.js` `cellHtml`.
+Test: `tests/test_candidate_accept.py`.
+
 ## D-084 · 2026-12-06 · Coordinates researcher-entered; county and city prefilled from the form — Accepted for build (owner 2026-12-06, step 2 of the blank-cell plan); branch `feature/location-prefill`, NOT merged
 
 **Decision (owner).** LAT/LONG and GEOCODE_SPECIFICITY join the researcher-entered variables (D-083: not model-coded,

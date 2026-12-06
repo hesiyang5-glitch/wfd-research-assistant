@@ -112,7 +112,10 @@ function cellHtml(cell, row) {
     return `<div class="cell-val st-${c.state}"><span class="mono">${c.code_statuses && c.code_statuses.length ? codeValHtml(c.value, c.code_statuses) : esc(c.value.slice(0, 48))}</span>${mrBadge(c.missing_reason)}${esTag}${c.state === "disputed" ? ` <span class="cell-tag st-disputed">${esc(cellText("disputed"))}</span>` : ""}${c.state === "partially_valid" ? ` <span class="cell-tag st-invalid_output" title="${esc(L("部分选项未通过验证，已被拒绝；保留的是有证据支持的选项", "Some selections failed validation and were rejected; the supported selections are kept"))}">${esc(cellText("partially_valid"))}</span>` : ""}${c.changed ? ` <span class="badge warn" title="${esc(L("上次", "previous") + ": " + (c.previous_value || "∅"))}">Δ</span>` : ""}${roleNote}</div>${stopNote}`;
   }
   const icon = { not_run: "—", no_supported_value: "∅", stopped: "⏸", failed: "✕", invalid_output: "⚠", limit_reached: "⛔", disputed: "≠" }[c.state] || "";
-  return `<span class="cell-tag st-${esc(c.state)}">${icon} ${esc(cellText(c.state))}</span>${esTag}${roleNote}${stopNote}`;
+  // D-085: the provider's own uncertain candidate values, one click to accept (a human decision, recorded as such)
+  const cands = (c.candidates || []).length && c.suggestion_id && !(row && row.review && ["accepted", "edited", "cleared"].includes(row.review.action))
+    ? `<div class="small cand-line">${L("可能", "possible")}: ${c.candidates.map((v) => `<button class="linkish mono" data-cand-sid="${c.suggestion_id}" data-cand-val="${esc(v)}" title="${esc(L("采纳此候选值（模型认为证据不足，需你判断）", "Accept this candidate (the model found it not well supported; your judgment)"))}">${esc(v.slice(0, 30))}</button>`).join(" ")}</div>` : "";
+  return `<span class="cell-tag st-${esc(c.state)}">${icon} ${esc(cellText(c.state))}</span>${esTag}${roleNote}${stopNote}${cands}`;
 }
 const availModes = () => (STATUS.modes || []).filter((m) => m.available);
 function providerCostRows(e) {
@@ -1125,6 +1128,14 @@ async function tabReview(c, body) {
         <td><span class="badge ${CAT_BADGE[r.category]}">${t("filter_" + r.category)}</span></td></tr>`;
     }).join("");
     $$("#wbRows tr").forEach((tr) => (tr.onclick = () => { WB.sel = tr.dataset.v; drawRows(); drawDetail(c); }));
+    $$("#wbRows [data-cand-sid]").forEach((b) => (b.onclick = async (e) => {
+      e.stopPropagation();
+      const tr = b.closest("tr");
+      try {
+        await api("POST", `/api/cases/${c.id}/review`, { variable: tr.dataset.v, action: "accept_candidate", suggestion_id: +b.dataset.candSid, value: b.dataset.candVal });
+        WB.data = await api("GET", `/api/cases/${c.id}/results`); drawRows(); drawDetail(c);
+      } catch (err) { toast(err.message, true); }
+    }));
     $$("#wbRows [data-open]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); (WB.open = WB.open || new Set()).add(b.dataset.open); drawRows(); }));
     $$("#wbRows [data-close]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); (WB.open = WB.open || new Set()).delete(b.dataset.close); drawRows(); }));
   };

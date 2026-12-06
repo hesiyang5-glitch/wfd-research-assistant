@@ -126,6 +126,7 @@ python3 -m tests.test_claude_search   # Claude web search replaces Tavily; Claud
 python3 -m tests.test_incident_check  # incident check before analysis: labels, verified exclusion, budget, cache, pipeline (D-078)
 python3 -m tests.test_manual_fields   # researcher-entered variables: not model-coded, folded in place, EVENT_DATE form prefill (D-083)
 python3 -m tests.test_location_prefill # LAT/LONG + GEOCODE researcher-entered; county/city prefilled from the form location (D-084)
+python3 -m tests.test_candidate_accept # model candidate values in the review row, one-click accept as a human value (D-085)
 python3 -m tests.test_retrieval_diagnostics # read-only retrieval diagnostics: candidates / selected / cited with existing scores, export (D-072)
 python3 -m tools.claude_schema_live_check # ONE small PAID live request (asks first): does Anthropic accept Claude's fixed reply schema? (K-70)
 ```

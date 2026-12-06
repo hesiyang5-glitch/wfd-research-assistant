@@ -158,8 +158,20 @@ def _cells_out(cells: dict | None) -> dict:
                     "analysis_spec_id": (row or {}).get("analysis_spec_id"),
                     "stopped_latest": bool(c.get("stopped_latest")),
                     "previous_value": (c.get("previous") or {}).get("value") if c.get("previous") else None,
-                    "changed": bool(c.get("previous"))}
+                    "changed": bool(c.get("previous")),
+                    # D-085: values this provider proposed but did not support (AMBIGUOUS / CONFLICTING / INSUFFICIENT
+                    # alternatives), shown in the row so a reviewer can accept one; never a suggestion by themselves
+                    "candidates": [] if (row or {}).get("value") else _candidates(row)}
     return out
+
+
+def _candidates(row: dict | None) -> list[str]:
+    out = []
+    for a in (row or {}).get("alternatives") or []:
+        v = str((a or {}).get("value") or "").strip()
+        if v and v not in out:
+            out.append(v)
+    return out[:3]
 
 
 def code_status_text(s: dict) -> str:
