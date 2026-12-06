@@ -502,7 +502,8 @@ def json_export(case_id: int, include_unreviewed=False) -> dict:
 # ----------------------------------------------------------------------------- sources only (D-045)
 SOURCE_TYPE_LABEL = {"aar": "After-action report", "government": "Government / official", "regulatory": "Regulatory",
                      "legislative": "Legislative", "academic": "Academic", "ngo_technical": "Technical / NGO report",
-                     "media": "News media", "unknown": "Other / unknown"}
+                     "legal": "Court / legal", "media": "News media", "other": "Forum / social media / other",
+                     "unknown": "Other / unknown"}
 SOURCE_COLUMNS = ["Rank", "Source ID", "Title", "Source type", "Publisher", "Domain", "Published date", "Language",
                   "Original URL", "Final URL", "Retrieved at", "Retrieval status", "Retrieval problem", "Pages", "Passages",
                   "Relevance", "Relevance reason", "Duplicate of", "Near-duplicate of", "Selected for analysis",

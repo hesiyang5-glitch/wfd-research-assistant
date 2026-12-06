@@ -1363,10 +1363,10 @@ async function openSource(sid, pid) {
 }
 
 // ------------------------------------------------------------------ sources
-const TYPES = ["aar", "government", "regulatory", "legislative", "academic", "ngo_technical", "media", "unknown"];
+const TYPES = ["aar", "government", "regulatory", "legislative", "legal", "academic", "ngo_technical", "media", "other", "unknown"];
 // Display order only (D-041): the S numbers, the stored rows, evidence, coding and exports are not affected.
 // Type order mirrors research.TYPE_PRIORITY (AAR, then official, academic / NGO, media); the choice stays in this browser.
-const SRC_TYPE_RANK = { aar: 0, government: 1, regulatory: 1, legislative: 2, academic: 3, ngo_technical: 3, media: 4 };
+const SRC_TYPE_RANK = { aar: 0, government: 1, regulatory: 1, legislative: 2, legal: 2, academic: 3, ngo_technical: 3, media: 4, other: 5 };
 const SRC_SORTS = ["type", "length", "found"];
 let SRC_SORT = (() => { try { const v = localStorage.getItem("wfd_src_sort"); return SRC_SORTS.includes(v) ? v : "type"; } catch (e) { return "type"; } })();
 function sortSources(rows, mode) {

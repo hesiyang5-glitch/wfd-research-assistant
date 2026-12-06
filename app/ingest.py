@@ -97,14 +97,16 @@ def extract_html(html: bytes | str, base_url: str = "") -> dict:
         t = soup.find("time")
         if t and t.get("datetime"):
             published = t["datetime"]
-    links = []
-    for a in soup.find_all("a", href=True):
-        href = urljoin(base_url, a["href"])
-        if href.startswith("http"):
-            links.append({"url": href.split("#")[0], "text": a.get_text(" ", strip=True)[:200]})
     for bad in soup(["script", "style", "noscript", "nav", "footer", "header", "aside", "form", "svg", "iframe", "button"]):
         bad.decompose()
     root = soup.find("article") or soup.find("main") or soup.body or soup
+    # D-090 (item 2): links are taken only from the page body (after menus, headers, footers and sidebars are removed),
+    # and never to social media, login, share or subscription pages
+    links = []
+    for a in root.find_all("a", href=True):
+        href = urljoin(base_url, a["href"])
+        if href.startswith("http") and not _JUNK_LINK.search(href):
+            links.append({"url": href.split("#")[0], "text": a.get_text(" ", strip=True)[:200]})
     paras = []
     seen = set()
     for el in root.find_all(BLOCK_TAGS):
@@ -419,10 +421,34 @@ def containment(a: set, b: set) -> float:
 
 
 # ----------------------------------------------------------------------------- classification
+# D-090 (owner 2026-12-06, item 6): source type by web address first. Local-government sites that are not .gov
+# ("smcgov.org", "countyofx.org", "cityofy.com"), courts, known news outlets and forums are typed from the address, so a
+# newspaper named "... Journal" is not "academic" and a county site is not "media".
+_GOV_HOST = re.compile(r"(^|\.)([a-z0-9-]*gov)\.(org|net|com|us)$|(^|\.)(countyof|cityof|townof|villageof)[a-z0-9-]*\.|"
+                       r"(^|\.)(co|ci|city|county)\.[a-z-]+\.[a-z]{2}\.us$")
+_COURT_HOST = re.compile(r"(^|\.)courts?\.|courts\.ca\.gov|uscourts\.gov|(^|\.)court[a-z]*\.")
+_FORUM_HOST = re.compile(r"(^|\.)(news\.ycombinator\.com|reddit\.com|quora\.com|stackexchange\.com|facebook\.com|"
+                         r"x\.com|twitter\.com|instagram\.com|tiktok\.com|nextdoor\.com|youtube\.com|threads\.net)$")
+_NEWS_HOST = re.compile(r"(journal|times|post|news|herald|tribune|gazette|chronicle|daily|courier|observer|press|"
+                        r"dispatch|sentinel|examiner|record|register|star|ledger|bee|buzz|patch|almanac|abc|cbs|nbc|fox|"
+                        r"cnn|kt[a-z]{2}|k[a-z]{3}|w[a-z]{3}|apnews|reuters|npr|pbs|bbc|guardian)")
+
+
+_JUNK_LINK = re.compile(r"facebook\.com|twitter\.com|x\.com/|instagram\.com|linkedin\.com|tiktok\.com|youtube\.com|"
+                        r"/login|/signin|/sign-in|/subscribe|/newsletter|/share|mailto:|/account|/privacy|/terms|"
+                        r"/about-us|/contact|/advertis|/careers|/jobs", re.I)
+
+
 def classify_source(url: str, title: str, text_head: str = "") -> str:
     u = (url or "").lower()
     host = urlparse(u).netloc
+    if host.startswith("www."):
+        host = host[4:]
     t = f"{title} {u} {text_head[:1500]}".lower()
+    if host and _FORUM_HOST.search(host):
+        return "other"
+    if host and _COURT_HOST.search(host):
+        return "legal"
     if re.search(r"after[- ]action|\baar\b|after-action review|improvement plan", t):
         return "aar"
     if re.search(r"legis|senate\.|house\.gov|capitol\.|statutes|bill history|\bbill\b.*\b(sb|hb)\s?\d", t) and \
@@ -431,8 +457,10 @@ def classify_source(url: str, title: str, text_head: str = "") -> str:
     if host.endswith("fcc.gov") or re.search(r"docket|public notice", t) and host.endswith(".gov"):
         return "regulatory"
     if host.endswith(".gov") or host.endswith(".mil") or re.search(r"\.(state|co|ci|city|county)\.[a-z]{2}\.us$", host) \
-            or host.endswith(".us") and ("county" in host or "city" in host):
+            or host.endswith(".us") and ("county" in host or "city" in host) or _GOV_HOST.search(host):
         return "government"
+    if host and not host.endswith(".edu") and _NEWS_HOST.search(host.split(".")[-2] if "." in host else host):
+        return "media"
     if host.endswith(".edu") or "doi.org" in host or re.search(r"journal|springer|wiley|tandfonline|sciencedirect|jstor|ssrn|"
                                                              r"researchgate|arxiv|unu\.edu|nature\.com", host):
         return "academic"
@@ -443,4 +471,4 @@ def classify_source(url: str, title: str, text_head: str = "") -> str:
     return "media"
 
 
-PRIMARY_TYPES = {"aar", "government", "regulatory", "legislative"}
+PRIMARY_TYPES = {"aar", "government", "regulatory", "legislative", "legal"}

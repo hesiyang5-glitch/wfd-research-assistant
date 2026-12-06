@@ -540,7 +540,7 @@ def run_plain(ctx: Ctx, pairs: list[tuple[str, str]], round_no: int) -> list[dic
 
 
 # ----------------------------------------------------------------------------- fetching
-TYPE_PRIORITY = {"aar": 0, "government": 1, "regulatory": 1, "legislative": 2, "academic": 3, "ngo_technical": 3, "media": 4}
+TYPE_PRIORITY = {"aar": 0, "government": 1, "regulatory": 1, "legislative": 2, "legal": 2, "academic": 3, "ngo_technical": 3, "media": 4, "other": 6}
 
 
 def existing_urls(case_id: int) -> set[str]:
@@ -647,8 +647,19 @@ def fetch_candidates(ctx: Ctx, cands: list[dict], found_via: str = "search") -> 
     for u in ctx.state.pop("seed_urls", []):
         if u not in have:
             best[u] = {"url": u, "title": "", "snippet": "", "identity_score": 1.0, "purpose": "user-supplied link", "origin": "manual_url"}
-    ranked = sorted(best.values(), key=lambda c: (-round(c["identity_score"], 1),
-                                                  TYPE_PRIORITY.get(classify_source(c["url"], c.get("title", "")), 5)))
+    # D-090 (owner 2026-12-06, item 1): no candidate is rejected on its pre-download score any more (Claude search
+    # returns no excerpts, so official pages scored 0.07-0.225 on title alone and were never read, case #78). Everything
+    # is read up to the fetch limit and the incident check decides on the full text. Order: official sites first, then
+    # the pre-download score, then source type. Two exceptions, both visible in the search log:
+    #  - obvious routine government business (repairs, bids, agendas, jobs, permits ...) whose title does not name the
+    #    incident or its hazard is skipped;
+    #  - at most SAME_TITLE_MAX results with the same headline (syndicated wire copies) are read.
+    for c in best.values():
+        c["_type"] = classify_source(c["url"], c.get("title", ""))
+        c["_routine"] = routine_business(c.get("title", ""), c["url"], ctx.terms)
+    ranked = sorted(best.values(), key=lambda c: (0 if c["_type"] in OFFICIAL_TYPES else 1,
+                                                  -round(c["identity_score"], 1), TYPE_PRIORITY.get(c["_type"], 5)))
+    title_seen: Counter = Counter()
     n = 0
     for c in ranked:
         ctx.check_cancel()
@@ -658,12 +669,73 @@ def fetch_candidates(ctx: Ctx, cands: list[dict], found_via: str = "search") -> 
             ctx.limit(f"fetch limit ({ctx.settings['max_fetch']} pages for this case, all runs; "
                       f"can be raised in the Re-run research dialog)")
         ctx.check_limits("fetch")
-        if c["identity_score"] < 0.3:
-            continue  # remains visible in the search log as "not fetched (weak identity match)"
+        if c["_routine"]:
+            ctx.state.setdefault("skipped_routine", []).append(c["url"])
+            continue  # remains visible in the search log as not fetched; reason in the job log
+        tkey = _title_key(c.get("title", ""))
+        if tkey:
+            title_seen[tkey] += 1
+            if title_seen[tkey] > SAME_TITLE_MAX:
+                continue  # a further copy of the same headline (wire story): the reading budget goes to other sources
         n += fetch_one(ctx, c["url"], {"title": c.get("title", ""), "snippet": c.get("snippet", ""),
                                        "published": c.get("published", ""), "origin": c.get("origin", "search"),
                                        "found_via": c.get("found_via") or f"{found_via}: {c.get('purpose','')}"})
+    sk = ctx.state.get("skipped_routine") or []
+    if sk:
+        ctx.log("info", f"not read: {len(sk)} result(s) that look like routine government business (repairs, bids, "
+                        f"agendas, jobs, permits ...) and do not name the incident or its hazard")
+        ctx.state["skipped_routine"] = []
+    dup = sum(v - SAME_TITLE_MAX for v in title_seen.values() if v > SAME_TITLE_MAX)
+    if dup:
+        ctx.log("info", f"not read: {dup} further copies of headlines already read twice (syndicated stories)")
     return n
+
+
+OFFICIAL_TYPES = {"aar", "government", "regulatory", "legislative", "legal"}
+SAME_TITLE_MAX = 2
+# D-090: routine government business. Skipped before reading unless the title also names the incident or its hazard.
+ROUTINE_BUSINESS = re.compile(
+    r"\b(repairs?|maintenance|paving|road (?:work|closure|closures)|lane closure|street sweeping|construction project|"
+    r"bids?|rfp|rfq|request for (?:proposals|qualifications)|procurement|contract award|purchase order|"
+    r"agenda|agendas|job|jobs|careers?|employment|hiring|permits?|budget|tax(?:es)?|zoning|housing|rental|"
+    r"design standards|parking|utility billing|water bill|trash|recycling|dog licen[cs]e|park reservation|"
+    r"foia|public records request)\b", re.I)
+
+
+def routine_business(title: str, url: str, terms: dict) -> bool:
+    t = f"{title} {url}".lower()
+    if not ROUTINE_BUSINESS.search(t):
+        return False
+    words = set(re.findall(r"[a-z0-9]+", t))
+    named = [w for w in (terms.get("name") or []) if len(w) > 3]
+    hazard = {"alert", "alerts", "warning", "warnings", "evacuation", "siren", "sirens", "tsunami", "flood", "fire",
+              "wildfire", "tornado", "earthquake", "hurricane", "emergency", "wea", "eas", "amber", "shelter"}
+    return not (words & hazard or any(w in words for w in named))
+
+
+def _title_key(title: str) -> str:
+    t = re.sub(r"\s+[-|–—]\s+[^-|–—]{2,40}$", "", (title or "").strip())  # drop " - Site name" suffixes
+    t = re.sub(r"[^a-z0-9 ]+", "", t.lower())
+    t = re.sub(r"\s+", " ", t).strip()
+    return t if len(t) >= 25 else ""
+
+
+# D-090 (item 2): pages that are an anti-bot check or nearly empty are not content. They are treated as a failed download
+# (so Claude's web fetch may read them, within its limits) and never compared for duplicates.
+CHALLENGE_PAGE = re.compile(r"one moment,? please|just a moment|checking (?:your|if the site connection) |"
+                            r"verify(?:ing)? you are (?:a )?human|attention required|enable javascript and cookies|"
+                            r"access denied|are you a robot|ddos protection|captcha", re.I)
+MIN_PAGE_CHARS = 60  # short official notices (e.g. a 90-character county update) are real content
+
+
+def unusable_page(ex: dict) -> str:
+    text = " ".join(p for pg in (ex or {}).get("pages", []) for p in pg.get("paragraphs", []))
+    head = f"{(ex or {}).get('title', '')} {text[:400]}"
+    if CHALLENGE_PAGE.search(head) and len(text) < 2000:
+        return "anti-bot check page instead of content"
+    if len(text.strip()) < MIN_PAGE_CHARS:
+        return f"nearly empty page ({len(text.strip())} characters of text)"
+    return ""
 
 
 CRASH_SKIP_REASON = ("skipped: the server restarted while reading this source (it may be too large or too complex "
@@ -692,6 +764,9 @@ def _fetch_one(ctx: Ctx, url: str, meta: dict) -> int:
         else:
             raw = open(res["path"], "rb").read()
             ex = extract_html(raw, res["final_url"])
+        bad = unusable_page(ex)
+        if bad:
+            raise FetchError(bad)  # D-090: handled like any failed download (Claude web fetch, else recorded as failed)
         if db.q1("SELECT id FROM sources WHERE case_id=? AND final_url=?", (ctx.case["id"], res["final_url"])):
             return 0
         sid = save_source(ctx.case["id"], meta, ex, "ok", terms=ctx.terms)
@@ -1152,6 +1227,28 @@ def finish_search_only(ctx: Ctx):
     db.update("cases", ctx.case["id"], {"status": "sources_ready", "updated_at": time.time()})
 
 
+class _ManualCtx:
+    """D-090: the few parts of a research context that Claude's web fetch needs, for a link added on the Sources page."""
+    id = None
+    provider = None
+
+    def __init__(self, case: dict):
+        self.case = case
+        self.settings = {**DEFAULT_SETTINGS, **json.loads(case.get("settings_json") or "{}")}
+        self.state: dict = {}
+        self.terms = case_terms(case)
+
+    def log(self, level: str, msg: str):
+        pass
+
+    def spent(self) -> float:
+        from .coding import case_spent
+        return case_spent(self.case["id"])
+
+    def budget(self) -> float:
+        return float(self.settings["budget_usd"])
+
+
 def ingest_manual(case_id: int, kind: str, payload: dict) -> int:
     """Optional supplements: a URL, an uploaded file, or pasted text."""
     case = db.q1("SELECT * FROM cases WHERE id=?", (case_id,))
@@ -1162,8 +1259,22 @@ def ingest_manual(case_id: int, kind: str, payload: dict) -> int:
             res = fetch_url(payload["url"])
             meta.update(res)
             ex = extract_file(res["path"]) if res["content_type"] == "application/pdf" else extract_html(open(res["path"], "rb").read(), res["final_url"])
+            bad = unusable_page(ex)
+            if bad:
+                raise FetchError(bad)
             return save_source(case_id, meta, ex, "ok", terms=terms)
         except FetchError as e:
+            # D-090 (item 2): a link the researcher added also gets Claude's web fetch when our download fails, within the
+            # same per-case count and budget as during research
+            mctx = _ManualCtx(case)
+            got = claude_fetch_fallback(mctx, payload["url"], {k: v for k, v in meta.items() if k in (
+                "url", "origin", "found_via", "title")}, str(e))
+            if got:
+                row = db.q1("SELECT id FROM sources WHERE case_id=? ORDER BY id DESC LIMIT 1", (case_id,))
+                return row["id"]
+            if got == 0:  # Claude's fetch was tried and failed: the source was saved as failed there
+                row = db.q1("SELECT id FROM sources WHERE case_id=? ORDER BY id DESC LIMIT 1", (case_id,))
+                return row["id"]
             return save_source(case_id, meta, None, "failed", str(e))
     if kind == "file":
         meta = {"url": "", "title": payload.get("title") or payload["filename"], "origin": "upload",

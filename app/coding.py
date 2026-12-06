@@ -326,7 +326,7 @@ BACKGROUND_CONTEXT_VARIABLES = {"REGULATORY_OR_POLICY_FRAMEWORK": 4, "TRAINING_A
 # source types, when the case has such passages. The rest are chosen as before; caps per source, near-duplicate
 # families and the background cap still apply. Blank-cell study: media framing was blank in 11 cases and 10 of them had
 # media sources, but the models were only sent report passages.
-_OFFICIAL = ("aar", "government", "regulatory", "legislative")
+_OFFICIAL = ("aar", "government", "regulatory", "legislative", "legal")
 SOURCE_TYPE_PREFERENCE = {
     "MEDIA_FRAMING_AND_PUBLIC_RESPONSE": ("media",),
     "POPULATION_RESPONSE_OBSERVED": ("media",),
@@ -524,7 +524,7 @@ def case_header(case: dict) -> str:
 # provider's request, so independence and source types are judged from the whole case, not from ~8 passages.
 SOURCE_INVENTORY_VARIABLES = {"SOURCE_VALIDITY_ASSESSMENT", "FAILURE_VERIFICATION_SOURCE"}
 INVENTORY_MAX = 120
-_TYPE_ORDER = ["aar", "government", "regulatory", "legislative", "academic", "ngo_technical", "media", "unknown"]
+_TYPE_ORDER = ["aar", "government", "regulatory", "legislative", "legal", "academic", "ngo_technical", "media", "other", "unknown"]
 
 
 def source_inventory(pmap: dict, src_meta: dict) -> str:
@@ -1978,7 +1978,8 @@ def derive_fields(case: dict, schema: dict, run_id: int, targets: list[dict], gr
     if "SOURCE_TYPE_SUMMARY" in names:
         f = fields["SOURCE_TYPE_SUMMARY"]
         m = {"government": ("government",), "aar": ("government",), "regulatory": ("government",),
-             "legislative": ("government",), "media": ("media",), "academic": ("peer-reviewed",), "ngo_technical": ("ngo",)}
+             "legislative": ("government",), "legal": ("government",), "media": ("media",), "academic": ("peer-reviewed",),
+             "ngo_technical": ("ngo",)}
         codes = []
         for s in independent:
             c = _code_by_label(f, *m.get(s["source_type"], ("other",)))
