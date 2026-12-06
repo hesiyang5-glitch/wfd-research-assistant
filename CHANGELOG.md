@@ -2,6 +2,11 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
+## 2026-12-07 — Fill empty evidence places; this-incident sources first (branch `feature/fill-and-incident-priority`, not merged) — D-089
+- `app/coding.py` `build_batches`: FILL_SEARCH_DEPTH, INCIDENT_PRIORITY_SLOTS. Tests: new `test_fill_incident` (9);
+  `test_incident_check` V6 updated. Full suite 52 pass (`test_form_draft` passed on rerun after a browser timeout);
+  `test_providers` cannot run here (no openai SDK).
+
 ## 2026-12-07 — INFERRED suggestions from indirect signals (branch `feature/inferred-suggestions`, not merged) — D-088
 - `app/coding.py`: prompt rule 3 INFERRED guidance; PROMPT_VERSION `wfd-prompt-2026-12-07`. Tests: new
   `test_inferred_guidance` (6); prompt/cache pins updated in `test_export_labels`, `test_ui_labels`, `test_providers`,

@@ -303,8 +303,11 @@ def main():
     check("V5 at most 2 passages from general-background sources per variable; context variables up to 4",
           all(n <= 2 for v, n in nbg.items() if v != "REGULATORY_OR_POLICY_FRAMEWORK")
           and nbg.get("REGULATORY_OR_POLICY_FRAMEWORK", 0) <= 4 and nbg.get("REGULATORY_OR_POLICY_FRAMEWORK", 0) >= 3, nbg)
-    check("V6 the cap is explained in retrieval diagnostics",
-          any("general-background sources already" in (d["why"] or "") for d in diag))
+    # D-089: this-incident passages now come first, so background passages beyond the cap may be dropped as "below the
+    # top k" before the cap is reached; either way every unselected background passage carries a reason (cap, below top k, or per-source limit)
+    bg_rows = [d for d in diag if d["source_id"] in bgs and not d["selected"]]
+    check("V6 every unselected background passage is explained in retrieval diagnostics",
+          bool(bg_rows) and all((d["why"] or "").startswith("not selected:") for d in bg_rows))
     sm = coding.source_meta(cbid)
     blk = coding.passage_block({"id": f"S{bgs[0]}-P1", "source_id": bgs[0], "page": 1, "text": "x"}, sm)
     check("V7 both models see the background flag with the passage and in the source inventory",

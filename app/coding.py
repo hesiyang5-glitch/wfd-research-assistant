@@ -344,6 +344,13 @@ SOURCE_TYPE_PREFERENCE = {
     "REDUNDANCY_AND_CHANNEL_BEHAVIOR": _OFFICIAL + ("ngo_technical",),
 }
 PREFERRED_SOURCE_SLOTS = 3
+# D-089 (owner 2026-12-06): (1) when the limits (per source, background) reject candidates, keep going down a wider
+# ranking (k × FILL_SEARCH_DEPTH) until all k places are filled; (2) up to INCIDENT_PRIORITY_SLOTS places go first to the
+# best passages from sources the incident check labelled "this incident" (or a reviewer kept). Found on case #78: two
+# long general documents filled the 32 candidates, the limits rejected most of them, and only 6 of 8 places were filled,
+# none from the San Mateo reports.
+FILL_SEARCH_DEPTH = 25
+INCIDENT_PRIORITY_SLOTS = 4
 NEAR_DUPLICATE_FAMILY = True  # D-075: an original and its near-duplicate copies count as ONE source
 
 
@@ -373,55 +380,105 @@ def build_batches(case_id: int, fields: list[dict], settings: dict, diag: list |
     limit = int(settings.get("max_passages_per_call", 40))
     fam = source_families(case_id) if NEAR_DUPLICATE_FAMILY else {}
     background = {r["id"] for r in db.q("SELECT id FROM sources WHERE case_id=? AND incident_label='background'", (case_id,))}
+    incident = {r["id"] for r in db.q("SELECT id FROM sources WHERE case_id=? AND incident_label IN "
+                                      "('this_incident','kept_by_reviewer')", (case_id,))}
     per_var = {}
     for f in fields:
         # D-064: at most MAX_PASSAGES_PER_SOURCE of a variable's k passages from one source, so one very long document
         # (e.g. an unrelated 600-page report) cannot fill every place; the next-best passages from other sources
         # take the freed places. Order (best first) is kept.
-        hits = index.search(variable_query(f), k=k * 4)
+        q = variable_query(f)
+        hits = index.search(q, k=k * 4)
+        _deep: list = []
+
+        def deep():  # D-089: a wider ranking, searched only when needed
+            if not _deep:
+                _deep.append(index.search(q, k=k * FILL_SEARCH_DEPTH))
+            return _deep[0]
         pref_types = SOURCE_TYPE_PREFERENCE.get(f["name"])
+        front: list = []
         if pref_types:
             # D-086: best passages from the preferred source types first (up to PREFERRED_SOURCE_SLOTS), then the rest in
             # the usual order; a wider search finds preferred passages that rank below the usual candidates
             got = {h["id"] for h in hits}
             pref = [h for h in hits if h.get("source_type") in pref_types]
             if len(pref) < PREFERRED_SOURCE_SLOTS:
-                pref += [h for h in index.search(variable_query(f), k=k * 15)
-                         if h.get("source_type") in pref_types and h["id"] not in got][:PREFERRED_SOURCE_SLOTS - len(pref)]
+                pref += [h for h in deep() if h.get("source_type") in pref_types and h["id"] not in got][
+                    :PREFERRED_SOURCE_SLOTS - len(pref)]
             front = pref[:PREFERRED_SOURCE_SLOTS]
-            front_ids = {h["id"] for h in front}
-            hits = front + [h for h in hits if h["id"] not in front_ids]
-        else:
-            front_ids = set()
+        front_ids = {h["id"] for h in front}
+        inc_ids: set = set()
+        if incident:
+            # D-089: the best passages from sources the incident check found to be about THIS incident come next (up to
+            # INCIDENT_PRIORITY_SLOTS), so long general documents (planning guides, manuals) cannot crowd them out
+            got = {h["id"] for h in hits}
+            inc = [h for h in hits if h["source_id"] in incident and h["id"] not in front_ids]
+            if len(inc) < INCIDENT_PRIORITY_SLOTS:
+                inc += [h for h in deep() if h["source_id"] in incident and h["id"] not in got
+                        and h["id"] not in front_ids][:INCIDENT_PRIORITY_SLOTS - len(inc)]
+            if len({h["source_id"] for h in inc}) < INCIDENT_PRIORITY_SLOTS:
+                inc += [h for h in deep() if h["source_id"] in incident and h["id"] not in front_ids
+                        and h["id"] not in {x["id"] for x in inc}]
+            # spread the places over different this-incident sources: the best passage of each source first (in rank
+            # order), then second-best passages, so one long incident report cannot take all of them
+            firsts, rest, seen_src = [], [], set()
+            for h in inc:
+                (rest if h["source_id"] in seen_src else firsts).append(h)
+                seen_src.add(h["source_id"])
+            inc = (firsts + rest)[:INCIDENT_PRIORITY_SLOTS]
+            inc_ids = {h["id"] for h in inc}
+            front = front + inc
+        if front:
+            fids = {h["id"] for h in front}
+            hits = front + [h for h in hits if h["id"] not in fids]
         # D-075: the cap counts an original and its near-duplicate copies together, and a passage whose text is the
         # same as one already kept (the copy of a copy) is skipped, so the freed places go to other sources.
         # D-072: every candidate's outcome is recorded (read-only diagnostics).
         kept, per_src, seen_text = [], {}, set()
         why = {}
         bg_cap, n_bg = BACKGROUND_CONTEXT_VARIABLES.get(f["name"], BACKGROUND_MAX_PER_VARIABLE), 0
-        for h in hits:
+        filled_ids: set = set()
+
+        def consider(h, fill=False):
+            nonlocal n_bg
             if len(kept) >= k:
                 why[h["id"]] = f"not selected: below the top {k}"
-                continue
+                return
             if h["source_id"] in background and n_bg >= bg_cap:
                 why[h["id"]] = f"not selected: {bg_cap} passages from general-background sources already (incident check)"
-                continue
+                return
             key = fam.get(h["source_id"], h["source_id"])
             if per_src.get(key, 0) >= MAX_PASSAGES_PER_SOURCE:
                 why[h["id"]] = (f"not selected: {MAX_PASSAGES_PER_SOURCE} passages from this source"
                                 + (" and its near-duplicate copies" if key != h["source_id"] or any(
                                     fam.get(o) == key and o != key for o in fam) else "") + " already")
-                continue
+                return
             nt = _norm_text(h.get("text", "")) if fam else ""
             if nt and nt in seen_text:
                 why[h["id"]] = "not selected: same text as a passage already selected (near-duplicate copy)"
-                continue
+                return
             per_src[key] = per_src.get(key, 0) + 1
             if nt:
                 seen_text.add(nt)
             if h["source_id"] in background:
                 n_bg += 1
             kept.append(h)
+            if fill:
+                filled_ids.add(h["id"])
+        for h in hits:
+            consider(h)
+        if hits and len(kept) < k:
+            # D-089: limits left places empty; keep going down a wider ranking until all k places are filled (or the
+            # ranking runs out). Only the candidates actually looked at are added to the diagnostics.
+            seen_ids = {h["id"] for h in hits}
+            for h in deep():
+                if len(kept) >= k:
+                    break
+                if h["id"] in seen_ids:
+                    continue
+                hits.append(h)
+                seen_ids.add(h["id"])
+                consider(h, fill=True)
         per_var[f["name"]] = [h["id"] for h in kept]
         if diag is not None:  # D-072: read-only record of what retrieval offered and what it selected
             if not hits:
@@ -433,8 +490,10 @@ def build_batches(case_id: int, fields: list[dict], settings: dict, diag: list |
                 diag.append({"variable": f["name"], "rank": rank, "passage_id": h["id"], "source_id": h["source_id"],
                              "fused": h.get("score"), "bm25": h.get("bm25"), "semantic": h.get("semantic"),
                              "selected": int(h["id"] in sel),
-                             "why": ("selected (preferred source type)" if h["id"] in front_ids else "selected")
-                             if h["id"] in sel else why.get(h["id"], "")})
+                             "why": ("selected (preferred source type)" if h["id"] in front_ids
+                                     else "selected (about this incident)" if h["id"] in inc_ids
+                                     else "selected (filled a place left by the limits)" if h["id"] in filled_ids
+                                     else "selected") if h["id"] in sel else why.get(h["id"], "")})
     # group by codebook section, then split so each call stays within the passage batch size
     groups: dict[str, list[dict]] = {}
     for f in fields:

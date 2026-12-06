@@ -4,6 +4,19 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
+## D-089 · 2026-12-07 · Fill places left empty by the limits; this-incident sources first — Accepted for build (owner 2026-12-06); branch `feature/fill-and-incident-priority`, NOT merged
+
+**Decision (owner).** (1) When the per-source limit (3) or the background limit (2) rejects candidates, evidence
+selection keeps going down a wider ranking (k × 25) until all k places are filled. (2) Up to 4 places go first to the
+best passages from sources the incident check labelled "this incident" (or a reviewer kept), spread over different
+sources (each source's best passage first), so long general documents cannot crowd them out. D-086 preferred-type
+places come before them; all limits still apply. Diagnostics: "selected (about this incident)", "selected (filled a
+place left by the limits)". **Why.** Case #78: the state planning guide (599 passages) and the warning centre manual
+filled the 32 candidates; the limits rejected most; only 6 of 8 places were filled, none from the San Mateo reports, so
+GPT (rightly) found no San Mateo evidence for FAILURE_TYPE and others. **Effect.** Selected evidence changes → new
+evidence version for re-analyses (paid). Test: `tests/test_fill_incident.py`; `test_incident_check` V6 now accepts any
+recorded reason.
+
 ## D-088 · 2026-12-07 · Models may give INFERRED suggestions from indirect, case-specific signals — Accepted for build (owner 2026-12-06, step 6 of the blank-cell plan); branch `feature/inferred-suggestions`, NOT merged
 
 **Decision (owner).** The shared prompt now tells both providers: when a passage about THIS incident gives an indirect

@@ -130,6 +130,7 @@ python3 -m tests.test_candidate_accept # model candidate values in the review ro
 python3 -m tests.test_source_type_pref # preferred source types per variable in evidence selection (D-086)
 python3 -m tests.test_alert_text_search # follow-up round asks for the alert text when message variables are gaps (D-087)
 python3 -m tests.test_inferred_guidance # models give INFERRED suggestions from indirect, case-specific signals (D-088)
+python3 -m tests.test_fill_incident   # evidence places filled past the limits; this-incident sources first (D-089)
 python3 -m tests.test_retrieval_diagnostics # read-only retrieval diagnostics: candidates / selected / cited with existing scores, export (D-072)
 python3 -m tools.claude_schema_live_check # ONE small PAID live request (asks first): does Anthropic accept Claude's fixed reply schema? (K-70)
 ```
