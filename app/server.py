@@ -933,11 +933,20 @@ def api_sources(h, cid, **_):
     return db.q("SELECT * FROM sources WHERE case_id=? ORDER BY id", (int(cid),))
 
 
+@route("GET", "/api/cases/{cid}/source_checklist")
+def api_source_checklist(h, cid, **_):
+    """D-090 (item 4): which kinds of sources this case has and which are still missing (live, free)."""
+    from .research import source_checklist
+    return source_checklist(int(cid))
+
+
 @route("POST", "/api/cases/{cid}/sources")
 def api_add_source(h, cid, body, **_):
     from .research import ingest_manual
     kind = body.get("kind")
     payload = dict(body)
+    if kind == "file" and str(body.get("filename", "")).lower().endswith(".zip"):
+        return _add_zip(h, int(cid), base64.b64decode(body["data"]), body["filename"])
     if kind == "file":
         name = re.sub(r"[^\w.\- ]", "_", body["filename"])
         p = DATA_DIR / "files" / f"upload_{int(time.time()*1000)}_{name}"
@@ -946,6 +955,43 @@ def api_add_source(h, cid, body, **_):
     sid = ingest_manual(int(cid), kind, payload)
     db.update("sources", sid, {"added_by": getattr(h, "user", None)})
     return db.q1("SELECT * FROM sources WHERE id=?", (sid,))
+
+
+ZIP_TYPES = (".pdf", ".html", ".htm", ".docx", ".txt", ".md")
+ZIP_MAX_FILES = 100
+ZIP_MAX_BYTES = 300 * 1024 * 1024
+
+
+def _add_zip(h, cid: int, data: bytes, zipname: str) -> dict:
+    """D-090 (item 5): a zipped folder of the researchers' files (e.g. a case folder downloaded from Google Drive) becomes
+    one source per readable file. Only PDF, HTML, DOCX, TXT and MD; at most 100 files and 300 MB unpacked; file names
+    are flattened (no paths from the archive are used on disk); other files are listed as skipped."""
+    import io
+    import zipfile
+    from .research import ingest_manual
+    try:
+        z = zipfile.ZipFile(io.BytesIO(data))
+    except zipfile.BadZipFile:
+        raise ApiError(400, "not a readable .zip file")
+    members = [m for m in z.infolist() if not m.is_dir() and not os.path.basename(m.filename).startswith((".", "~$"))
+               and "__MACOSX" not in m.filename]
+    ok = [m for m in members if m.filename.lower().endswith(ZIP_TYPES)]
+    skipped = [m.filename for m in members if m not in ok]
+    if len(ok) > ZIP_MAX_FILES:
+        raise ApiError(400, f"the archive has {len(ok)} readable files; the limit is {ZIP_MAX_FILES} per upload")
+    if sum(m.file_size for m in ok) > ZIP_MAX_BYTES:
+        raise ApiError(400, "the archive is larger than 300 MB unpacked")
+    added = []
+    for m in ok:
+        name = re.sub(r"[^\w.\- ]", "_", os.path.basename(m.filename))[:120]
+        p = DATA_DIR / "files" / f"upload_{int(time.time()*1000)}_{name}"
+        p.write_bytes(z.read(m))
+        sid = ingest_manual(cid, "file", {"filename": name, "path": str(p), "title": os.path.splitext(name)[0],
+                                          "url": ""})
+        db.update("sources", sid, {"added_by": getattr(h, "user", None),
+                                   "found_via": f"uploaded folder: {zipname} / {m.filename}"[:300]})
+        added.append(db.q1("SELECT id, title, fetch_status, fetch_error FROM sources WHERE id=?", (sid,)))
+    return {"zip": True, "added": added, "skipped": skipped}
 
 
 @route("PATCH", "/api/sources/{sid}")

@@ -73,7 +73,7 @@ def main():
     check("7 a case without preferred sources is selected as before", a == b)
     check("8 the mapping names only codebook variables and known source types",
           set(coding.SOURCE_TYPE_PREFERENCE) <= set(F) and all(
-              set(v) <= {"aar", "government", "regulatory", "legislative", "media", "ngo_technical", "academic"}
+              set(v) <= {"aar", "government", "regulatory", "legislative", "legal", "media", "ngo_technical", "academic"}  # + legal (D-090)
               for v in coding.SOURCE_TYPE_PREFERENCE.values()))
 
     print(f"\n{len(PASS)} passed, {len(FAIL)} failed")

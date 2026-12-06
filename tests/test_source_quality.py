@@ -136,6 +136,79 @@ def main():
     check("3e the field is visible on the form (not folded away), with an example", 'id="f_details" rows="2" placeholder=' in js
           and '<details style="margin-top:10px" class="single-only">' not in js)
 
+    print("\n[4] kinds of sources: present / still missing")
+    c4 = server.create_case({"name": "Tsunami Warning", "location": "San Mateo County, California", "date_text": "2024-12-05"},
+                            {}, None, "search_only", start=False)["id"]
+
+    def src(title, url, stype, label, texts):
+        sid = db.insert("sources", {"case_id": c4, "url": url, "final_url": url, "title": title, "fetch_status": "ok",
+                                    "relevance_status": "relevant", "excluded": 0, "origin": "search", "source_type": stype,
+                                    "incident_label": label, "retrieved_at": time.time()})
+        for i, t in enumerate(texts):
+            db.insert("passages", {"id": f"S{sid}-P{i + 1}", "case_id": c4, "source_id": sid, "seq": i + 1, "page": 1,
+                                   "para": i + 1, "text": t})
+        return sid
+    a = src("Residents confused by tsunami alert", "https://ktvu.com/a", "media", "this_incident",
+            ['The alert said "Tsunami warning: move to higher ground immediately" and many residents left.'])
+    src("County planning guide", "https://smcgov.org/guide", "government", "background", ["General planning text."])
+    src("Wrong event", "https://kesq.com/x", "media", "different_incident", ["Another event."])
+    chk = {c["key"]: c for c in research.source_checklist(c4)}
+    check("4a the alert's wording is recognised in a this-incident report", chk["alert_text"]["present"]
+          and chk["alert_text"]["sources"] == [a])
+    check("4b one news report is not enough for 'local news' (needs two)", not chk["local_news"]["present"])
+    check("4c background and other-incident sources do not count",
+          not chk["issuer_statement"]["present"] and not chk["review"]["present"])
+    src("County Urges Residents to Be Prepared Following Tsunami Warning", "https://smcgov.org/n", "government",
+        "this_incident", ["The county held a town hall to share lessons learned."])
+    src("Half Moon Bay residents describe gridlock", "https://hmbreview.com/a", "media", "this_incident", ["Traffic."])
+    chk = {c["key"]: c for c in research.source_checklist(c4)}
+    check("4d county news release, two news reports and a follow-up are now present",
+          chk["issuer_statement"]["present"] and chk["local_news"]["present"] and chk["follow_up"]["present"]
+          and not chk["review"]["present"])
+    sent = []
+    orig_g, orig_f = research.gather, research.fetch_candidates
+    research.gather = lambda c_, templates, rnd: sent.extend(templates) or []
+    research.fetch_candidates = lambda c_, found, via: 0
+
+    class C4:
+        def __init__(s):
+            s.case = db.q1("SELECT * FROM cases WHERE id=?", (c4,))
+            s.settings, s.state, s.provider, s.logs = {**research.DEFAULT_SETTINGS}, {"round": 0}, object(), []
+        def log(s, lvl, m): s.logs.append(m)
+        def save(s, **k): pass
+    try:
+        research.missing_types_round(C4())
+    finally:
+        research.gather, research.fetch_candidates = orig_g, orig_f
+    check("4e one targeted search for each missing kind only (here: the review)",
+          [p for p, _ in sent] == ["missing: review"] and "after-action" in sent[0][1], sent)
+    js = open(base.ROOT / "web" / "app.js").read()
+    check("4f the Sources page shows the checklist", "srcChecklist" in js and "/source_checklist" in js)
+
+    print("\n[5] a zipped folder of files")
+    import io
+    import zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("Case 77/notes/Town hall notes.txt", "San Mateo County held a town hall about the 5 December tsunami "
+                                                         "warning. Residents said the alert was confusing.")
+        z.writestr("Case 77/photo.jpg", b"\xff\xd8\xff")
+        z.writestr("__MACOSX/._x.txt", "junk")
+        z.writestr("../../evil.txt", "Path traversal attempt text that is long enough to be read as a passage.")
+    r = server._add_zip(base.H(), c4, buf.getvalue(), "Case 77.zip")
+    names = sorted(x["title"] for x in r["added"])
+    check("5a readable files become sources; other files are listed as skipped", len(r["added"]) == 2
+          and r["skipped"] == ["Case 77/photo.jpg"], r)
+    check("5b archive paths are never used on disk (flattened names)", all(x["fetch_status"] == "ok" for x in r["added"])
+          and names == ["Town hall notes", "evil"], names)
+    fv = db.q1("SELECT found_via FROM sources WHERE id=?", (r["added"][0]["id"],))["found_via"]
+    check("5c each source says which uploaded folder and file it came from", "uploaded folder: Case 77.zip" in fv, fv)
+    try:
+        server._add_zip(base.H(), c4, b"not a zip", "x.zip")
+        check("5d a broken archive is refused", False)
+    except server.ApiError:
+        check("5d a broken archive is refused", True)
+
     print(f"\n{len(PASS)} passed, {len(FAIL)} failed")
     if FAIL:
         print("FAILED:\n  " + "\n  ".join(FAIL))

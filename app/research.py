@@ -1069,6 +1069,84 @@ def stage_coding(ctx: Ctx):
 
 
 # ----------------------------------------------------------------------------- orchestration
+# D-090 (owner 2026-12-06, item 4): which kinds of sources a well-documented warning failure usually has, and whether
+# this case has them. Decided from the sources themselves (type, title, text), not by a model: free and repeatable.
+# "About this incident" = labelled this_incident / kept by a reviewer, or (no incident check yet) marked relevant.
+SOURCE_CHECKLIST = [
+    ("issuer_statement", "Statement or news release from an official agency", "官方机构的声明或新闻稿",
+     '{core} official statement news release'),
+    ("review", "Review, after-action report, investigation or grand jury report", "审查、事后报告、调查或大陪审团报告",
+     '{core} after-action review report findings'),
+    ("alert_text", "The alert's own wording (quoted or reproduced)", "警报原文（引用或转载）",
+     '{core} "emergency alert" message text read'),
+    ("local_news", "At least two local news reports", "至少两篇本地新闻报道",
+     '{core} local news residents'),
+    ("follow_up", "Follow-up: town hall, hearing, lessons learned or reforms", "后续：市民会、听证、经验教训或改革",
+     '{core} town hall hearing lessons changes'),
+]
+_REVIEW_WORDS = re.compile(r"after[- ]action|\baar\b|review|investigation|grand jury|findings|inquiry|assessment report", re.I)
+_RELEASE_WORDS = re.compile(r"news release|press release|statement|update|announce|urges|bulletin|advisory", re.I)
+_FOLLOW_WORDS = re.compile(r"town ?hall|hearing|testimony|lessons|reform|legislation|new (?:system|policy|procedure)|"
+                           r"changes? (?:to|in)|improve|council (?:meeting|discussion)", re.I)
+_ALERT_QUOTE = re.compile(r"(?:alert|message|warning|notification|text)[^.]{0,60}?(?:said|read|stated|reading|saying|:)\s*"
+                          r"[\"“'‘][^\"”’]{15,}", re.I)
+
+
+def source_checklist(case_id: int) -> list[dict]:
+    rows = db.q("""SELECT id, title, source_type, incident_label, relevance_status FROM sources
+                   WHERE case_id=? AND fetch_status='ok' AND duplicate_of IS NULL AND excluded=0
+                     AND relevance_status!='irrelevant'""", (case_id,))
+    about = [r for r in rows if r["incident_label"] in ("this_incident", "kept_by_reviewer")
+             or (r["incident_label"] is None and r["relevance_status"] == "relevant")]
+    ids = [r["id"] for r in about]
+    text = {}
+    if ids:
+        for p in db.q(f"SELECT source_id, text FROM passages WHERE source_id IN ({','.join('?' * len(ids))})", ids):
+            text.setdefault(p["source_id"], []).append(p["text"] or "")
+    official = {"aar", "government", "regulatory", "legislative", "legal"}
+    hit = {k: [] for k, *_ in SOURCE_CHECKLIST}
+    for r in about:
+        t, body = r["title"] or "", " ".join(text.get(r["id"], []))
+        if r["source_type"] in official and (_RELEASE_WORDS.search(t) or r["source_type"] == "government"):
+            hit["issuer_statement"].append(r["id"])
+        if r["source_type"] == "aar" or (r["source_type"] in official | {"academic", "ngo_technical"} and _REVIEW_WORDS.search(t)):
+            hit["review"].append(r["id"])
+        if _ALERT_QUOTE.search(body):
+            hit["alert_text"].append(r["id"])
+        if r["source_type"] == "media":
+            hit["local_news"].append(r["id"])
+        if _FOLLOW_WORDS.search(t) or _FOLLOW_WORDS.search(body[:6000]):
+            hit["follow_up"].append(r["id"])
+    out = []
+    for key, en, zh, _q in SOURCE_CHECKLIST:
+        need = 2 if key == "local_news" else 1
+        out.append({"key": key, "label": en, "label_zh": zh, "present": len(hit[key]) >= need, "sources": hit[key][:6]})
+    return out
+
+
+def missing_types_round(ctx: Ctx) -> int:
+    """D-090 (item 4): one targeted search for each kind of source the case still lacks (at most one query each), then
+    read the new results. Returns the number of sources read. Counts toward the case's query and cost limits."""
+    if not ctx.provider or not ctx.settings.get("missing_type_search", True):
+        return 0
+    missing = [c for c in source_checklist(ctx.case["id"]) if not c["present"]]
+    if not missing:
+        return 0
+    qmap = {k: q for k, _e, _z, q in SOURCE_CHECKLIST}
+    templates = [(f"missing: {c['key']}", qmap[c["key"]]) for c in missing]
+    ctx.log("info", "still missing: " + "; ".join(c["label"] for c in missing) + " — one targeted search each")
+    try:
+        found = gather(ctx, templates, ctx.state.get("round", 0))
+        n = fetch_candidates(ctx, found, "missing-source search")
+        q = ctx.state.pop("link_queue", [])
+        if q:
+            n += fetch_candidates(ctx, q, "followed link")
+    except Budget:
+        ctx.save()
+        return 0
+    return n
+
+
 def coverage_report(ctx: Ctx) -> dict:
     cid = ctx.case["id"]
     # D-045: in a search-only run the codebook gap check is not run, so "gaps remaining" is reported as not checked
@@ -1096,6 +1174,7 @@ def coverage_report(ctx: Ctx) -> dict:
         "search_price_configured": ctx.search_unit is not None,
         "search_provider": ctx.provider.name if ctx.provider else None,
         "search_is_test_fixture": bool(ctx.provider and ctx.provider.is_test),
+        "source_checklist": source_checklist(cid),  # D-090 (item 4)
     }
 
 
@@ -1128,6 +1207,9 @@ def run_research(job: dict):
                 ctx.state.pop("cands", None)
                 done.append("fetch"); ctx.save()
             if ctx.params.get("search_only"):
+                if "missing_types" not in done:
+                    missing_types_round(ctx)  # D-090 (item 4)
+                    done.append("missing_types"); ctx.save()
                 finish_search_only(ctx)
                 return
             # gap-driven follow-up rounds
@@ -1153,6 +1235,9 @@ def run_research(job: dict):
                     ctx.log("info", "follow-up round found no new sources; stopping follow-up")
                     break
             stage_gaps(ctx)
+            if "missing_types" not in done:
+                missing_types_round(ctx)  # D-090 (item 4); the incident check below labels the new sources
+                done.append("missing_types")
             done.append("followup"); ctx.save()
         # D-078: before analysis, label every unchecked source; verified "different incident" sources are excluded
         waiting_approval = (ctx.job.get("kind") == "research" and ctx.settings.get("pause_before_coding")

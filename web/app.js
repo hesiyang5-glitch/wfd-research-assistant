@@ -1382,15 +1382,19 @@ const srcLink = (id, fmt, all) => `/api/cases/${id}/export?format=${fmt}&all=${a
 async function tabSources(c, body) {
   const rows = sortSources(await api("GET", `/api/cases/${c.id}/sources`), SRC_SORT);
   const cnt = await api("GET", `/api/cases/${c.id}/source_counts`);
+  const chk = await api("GET", `/api/cases/${c.id}/source_checklist`).catch(() => []);
   const job = await api("GET", `/api/cases/${c.id}/job`);
   const busyJob = job && ["running", "queued"].includes(job.status);
   const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return ""; } };
   const sortNames = { type: L("类型优先（AAR 在前）", "Type priority (AAR first)"), length: L("篇幅（页数，其次段落数）", "Length (pages, then passages)"), found: L("找到顺序（S 编号）", "Order found (S number)") };
   body.innerHTML = `<div class="panel"><h3 style="margin-top:0">${t("src_add")}</h3>
     <div class="grid3"><div class="add-box"><label>${t("add_url")}</label><input id="addUrl" placeholder="https://"><button id="addUrlBtn" class="add-btn">${t("add")}</button></div>
-    <div class="add-box"><label>${t("add_file")} (PDF, HTML, DOCX, TXT)</label><input id="addFile" type="file" multiple><button id="addFileBtn" class="add-btn">${t("add")}</button></div>
+    <div class="add-box"><label>${t("add_file")} (PDF, HTML, DOCX, TXT, ${L("或整个文件夹的 .zip", "or a whole folder as .zip")})</label><input id="addFile" type="file" multiple><button id="addFileBtn" class="add-btn">${t("add")}</button></div>
     <div class="add-box"><label>${t("add_text")}</label><input id="addTitle" placeholder="${t("src_title")}"><textarea id="addText" style="margin-top:4px"></textarea><button id="addTextBtn" class="add-btn">${t("add")}</button></div></div>
     <p class="small muted">${LANG === "zh" ? "不会绕过登录或付费墙；无法访问的来源可在有合法访问权时手动补充正文。" : "Logins and paywalls are never bypassed; add text manually if you have legitimate access."}</p><div id="affBox"></div></div>
+    ${chk.length ? `<div class="panel" style="margin-top:12px" id="srcChecklist"><b>${L("来源种类", "Kinds of sources")}</b>
+      <span class="small muted">${L("（根据讲本事件的来源判断；缺少的可以手动补充）", "(judged from the sources about this incident; add missing ones by hand)")}</span>
+      <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${chk.map((k) => `<span class="badge ${k.present ? "ok" : "warn"}" title="${esc(k.present ? (L("例如 ", "e.g. ") + k.sources.map((s) => "S" + s).join(", ")) : L("仍缺", "still missing"))}">${k.present ? "✓" : L("缺", "missing")} ${esc(LANG === "zh" ? k.label_zh : k.label)}</span>`).join(" ")}</div></div>` : ""}
     <div class="panel" style="margin-top:12px" id="srcCounts"><div class="row" style="align-items:center;gap:6px;flex-wrap:wrap">
       ${[["discovered", L("搜索发现", "Discovered")], ["retrieved", L("已读取", "Retrieved")], ["relevant", L("相关", "Relevant")], ["failed", L("未能读取 / 被拒", "Failed / blocked")], ["selected", L("已选中", "Selected")], ["usable_for_analysis", L("可用于分析", "Usable for analysis")]].map(([k, lab]) => `<span class="badge" data-count="${k}">${esc(lab)} <b>${cnt[k]}</b></span>`).join(" ")}
       <span class="spacer"></span><button class="small" id="srcRefresh">${L("刷新", "Refresh")}</button>
@@ -1422,7 +1426,9 @@ async function tabSources(c, body) {
         <button class="small" data-excl="${s.id}" data-on="${s.excluded ? 0 : 1}" title="${esc(L("只改变是否用于分析；不会删除来源，也不会改动搜索记录或已完成的分析", "Only changes whether it is used in analysis; never deletes the source, the search record or a finished analysis"))}">${s.excluded ? L("选中", "Select") : L("取消选中", "Deselect")}</button>
         <select class="small" data-rel="${s.id}" style="width:auto"><option value="">relevance…</option><option>relevant</option><option>uncertain</option><option>irrelevant</option></select></div></td></tr>`).join("") || `<tr><td colspan="7" class="muted">${t("none")}</td></tr>`}
     </tbody></table></div>`;
-  const add = async (payload) => { try { const s = await api("POST", `/api/cases/${c.id}/sources`, payload); toast(`S${s.id}: ${s.fetch_status}${s.fetch_error ? " — " + s.fetch_error : ""}`, s.fetch_status !== "ok"); tabSources(c, body); } catch (e) { toast(e.message, true); } };
+  const add = async (payload) => { try { const s = await api("POST", `/api/cases/${c.id}/sources`, payload);
+    if (s.zip) { const bad = s.added.filter((a) => a.fetch_status !== "ok").length; toast(`${L("从压缩包加入", "Added from the zip")}: ${s.added.length}${bad ? ` (${bad} ${L("个读取失败", "could not be read")})` : ""}${s.skipped.length ? ` · ${L("跳过", "skipped")} ${s.skipped.length} ${L("个非文档文件", "non-document files")}` : ""}`, !!bad); }
+    else toast(`S${s.id}: ${s.fetch_status}${s.fetch_error ? " — " + s.fetch_error : ""}`, s.fetch_status !== "ok"); tabSources(c, body); } catch (e) { toast(e.message, true); } };
   $("#srcAll").onchange = (ev) => { $("#srcXlsx").href = srcLink(c.id, "sources", ev.target.checked); $("#srcCsv").href = srcLink(c.id, "sources_csv", ev.target.checked); };
   $("#addUrlBtn").onclick = () => add({ kind: "url", url: $("#addUrl").value.trim() });
   $("#addTextBtn").onclick = () => add({ kind: "text", title: $("#addTitle").value, text: $("#addText").value });

@@ -98,6 +98,7 @@ DEFAULT_SETTINGS = {
     # D-080: when our own download of a page fails, ask Claude's web fetch to read it (Haiku 5.5, worst-case cost reserved
     # first, never retried). Counted per case across all runs.
     "claude_fetch_fallback": True,
+    "missing_type_search": True,  # D-090: one targeted search per missing kind of source
     "max_claude_fetches_per_case": 15,
     # D-045: "search_only" stops after source discovery and retrieval (no gap check, no follow-up, no coding);
     # "search_analyze" is the full pipeline. Cases created by older clients (no run_mode) keep the full pipeline.
