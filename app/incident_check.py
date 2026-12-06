@@ -27,7 +27,7 @@ import time
 
 from . import db
 
-CHECK_VERSION = "incident-check-v3"
+CHECK_VERSION = "incident-check-v4"  # v4 (D-090): WHAT HAPPENED line from the researcher
 LABELS = ("this_incident", "different_incident", "background", "unrelated", "unsure")
 BATCH = 5
 EXCERPT_CHARS = 3500
@@ -57,6 +57,8 @@ SYSTEM = (
     "the same place is a different_incident. One event can affect a wide area: a document about the same event (same "
     "hazard, same date, same alert) that focuses on another town, county or agency of the affected area is "
     "this_incident, not different_incident - the PLACE given is the area the researchers study, not the event's limit. "
+    "When WHAT HAPPENED is given, it is the researcher's own description of the incident: use it to recognise the "
+    "incident when the name is only a description (e.g. 'Tsunami Warning and Erroneous All-Clear'). "
     "If in doubt, unsure. For this_incident and different_incident give `quote`: a "
     "short phrase copied exactly from the document text that shows it (for this_incident: the part describing this "
     "incident; for different_incident: the part naming the other event), and for different_incident also "
@@ -106,7 +108,8 @@ def _name_words(case: dict) -> list[str]:
 
 
 def _identity(case: dict) -> str:
-    return hashlib.sha256(f"{case.get('name')}|{case.get('location')}|{case.get('date_text')}".encode()).hexdigest()[:16]
+    return hashlib.sha256(f"{case.get('name')}|{case.get('location')}|{case.get('date_text')}|{case.get('details') or ''}"
+                          .encode()).hexdigest()[:16]
 
 
 def _cache_key(model: str, case: dict, content_hash: str) -> str:
@@ -123,7 +126,8 @@ def pending_sources(case_id: int) -> list[dict]:
 def build_prompt(case: dict, batch: list[dict], excerpts: dict) -> str:
     head = (f"INCIDENT: {case.get('name')}\nPLACE: {case.get('location') or 'not given'}\n"
             f"DATE: {case.get('date_text') or 'not given'}\n"
-            + (f"NOTES: {case.get('details')}\n" if case.get("details") else "") + "\nDOCUMENTS:\n")
+            + (f"WHAT HAPPENED (researcher's description): {case.get('details')}\n" if case.get("details") else "")
+            + "\nDOCUMENTS:\n")
     parts = []
     for s in batch:
         parts.append(f"=== S{s['id']} ===\nTITLE: {s.get('title') or ''}\nPUBLISHED: {s.get('published_date') or 'unknown'}\n"

@@ -462,6 +462,18 @@ def gather(ctx: Ctx, templates, round_no: int) -> list[dict]:
     return found
 
 
+def description_templates(case: dict) -> list[tuple]:
+    """D-090 (item 3): the researcher's one-sentence description of what happened ('details' on the form) becomes one
+    extra query (its first 14 meaningful words plus the year), so the search is not limited to a descriptive case name."""
+    d = re.sub(r"\s+", " ", (case.get("details") or "")).strip()
+    if not d:
+        return []
+    words = [w for w in re.findall(r"[\w'’.-]+", d) if len(w) > 2 or w.isdigit()][:14]
+    years = years_in(" ".join([case.get("date_text") or "", case.get("date_start") or ""]))
+    q = " ".join(words) + (f" {sorted(set(years))[0]}" if years and not any(y in d for y in years) else "")
+    return [("what happened (researcher's description)", q)] if words else []
+
+
 def stage_search(ctx: Ctx):
     ctx.stage("search", 0.15, "Searching for sources (multiple source types, beyond page 1)")
     if not ctx.provider:
@@ -473,7 +485,7 @@ def stage_search(ctx: Ctx):
     links = [l.strip() for l in re.split(r"[\s,;]+", ctx.case.get("known_links") or "") if l.strip().startswith("http")]
     for l in links:
         ctx.state.setdefault("seed_urls", []).append(l)
-    found = gather(ctx, INITIAL_TEMPLATES, 0)
+    found = gather(ctx, INITIAL_TEMPLATES + description_templates(ctx.case), 0)
     found = expand_search(ctx, found)
     # Identity checks already paid for these leads. Recover them from this job's
     # log so a resume after identity confirmation also uses the current terms.

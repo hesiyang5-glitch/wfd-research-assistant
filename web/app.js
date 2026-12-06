@@ -345,9 +345,10 @@ async function renderHome() {
       <div class="grid2 single-only"><div><label for="f_location">${t("f_location")}</label><input id="f_location" placeholder="${esc(t("f_location_ph"))}"></div>
       <div><label for="f_date">${t("f_date")}</label><input id="f_date" placeholder="${esc(t("f_date_ph"))}"></div></div>
       <label for="f_aliases" class="single-only">${t("f_aliases")}</label><input id="f_aliases" class="single-only" placeholder="e.g. Kerr County flood; Camp Mystic flood">
-      <details style="margin-top:10px" class="single-only"><summary>${t("f_details")} / ${t("f_links")}</summary>
-        <label>${t("f_details")}</label><textarea id="f_details"></textarea>
-        <label>${t("f_links")}</label><textarea id="f_links" placeholder="https://..."></textarea></details>
+      <div class="single-only"><label for="f_details">${t("f_details")}</label><textarea id="f_details" rows="2" placeholder="${esc(t("f_details_ph"))}"></textarea>
+        <p class="small muted" style="margin:2px 0 0">${L("用于搜索和来源核查：案例名称只是描述时尤其有用。", "Used for searching and for checking sources: especially useful when the case name is only a description.")}</p>
+        <label for="f_links">${t("f_links")}</label><textarea id="f_links" rows="2" placeholder="https://..."></textarea>
+        <p class="small muted" style="margin:2px 0 0">${L("已经知道的报告、新闻稿、新闻链接会被优先读取。", "Reports, news releases and articles you already know are read first.")}</p></div>
       <div id="batchFields" hidden>
         <label for="b_name">${L("批次名称", "Batch name")}</label><input id="b_name" placeholder="${esc(L("例如：2026 春季 50 个洪水案例", "e.g. Spring 2026 flood cases"))}">
         <label for="b_text">${L("从 Excel 粘贴（每行一个案例）", "Paste from Excel (one case per row)")}</label>
@@ -431,7 +432,6 @@ async function renderHome() {
   if (draft) {
     DRAFT_TEXT.forEach((id) => { if (draft.text && draft.text[id] != null) $("#" + id).value = draft.text[id]; });
     DRAFT_NUM.forEach((id) => { if (draft.num && draft.num[id] != null) $("#" + id).value = draft.num[id]; });
-    if ((draft.text || {}).f_details || (draft.text || {}).f_links) $("#f_details").closest("details").open = true;
     if (Object.keys(draft.num || {}).length) $("#s_rounds").closest("details").open = true;
     const rm = $(`input[name=rmode][value="${draft.rmode}"]`);
     if (rm && !rm.checked) { rm.checked = true; rm.onchange(); }

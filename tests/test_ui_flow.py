@@ -60,7 +60,7 @@ def main():
             pg.fill("#f_name", "Hill Country flash flood")
             pg.fill("#f_location", "Kerr County, Texas")
             pg.fill("#f_date", "July 4, 2025")
-            pg.click("details:nth-of-type(2) summary")
+            pg.locator("#s_rounds").locator("xpath=ancestor::details[1]/summary").click()  # D-090: one fewer <details>
             pg.fill("#s_rounds", "1")
             pg.check("input[name=rmode][value=search_analyze]")  # D-045: this test covers the full pipeline
             pg.click("#startBtn")

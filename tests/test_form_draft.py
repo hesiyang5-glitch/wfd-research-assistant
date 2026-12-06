@@ -45,9 +45,8 @@ def main():
             pg.fill("#f_name", "Marshall Fire")
             pg.fill("#f_location", "Boulder County, Colorado")
             pg.fill("#f_date", "2021-12-30")
-            pg.click("details:nth-of-type(1) summary")
-            pg.fill("#f_details", "Grass fire driven by 100 mph winds")
-            pg.click("details:nth-of-type(2) summary")
+            pg.fill("#f_details", "Grass fire driven by 100 mph winds")  # D-090: now always visible
+            pg.locator("#s_fetch").locator("xpath=ancestor::details[1]/summary").click()
             pg.fill("#s_fetch", "120")
             pg.check("input[name=rmode][value=search_analyze]")
             budget_default = pg.input_value("#s_budget")

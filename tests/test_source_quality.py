@@ -120,6 +120,22 @@ def main():
           calls and calls[0][0] == "_ManualCtx" and "anti-bot" in calls[0][2] and s["fetch_status"] == "failed"
           and "anti-bot" in (s["fetch_error"] or ""), (calls, dict(s)))
     check("2i it is never marked as a duplicate of another empty page", s["duplicate_of"] is None)
+    print("\n[3] what happened")
+    from app import incident_check as ic
+    c3 = {"name": "Tsunami Warning and Erroneous All-Clear", "location": "San Mateo County, California",
+          "date_text": "2024-12-05", "details": "NWS tsunami warning; San Mateo County residents got a mistaken all-clear message"}
+    t = research.description_templates(c3)
+    check("3a the description becomes one extra search query, with the year",
+          len(t) == 1 and t[0][1].startswith("NWS tsunami warning") and t[0][1].endswith("2024"), t)
+    check("3b no description → no extra query", research.description_templates({**c3, "details": ""}) == [])
+    head = ic.build_prompt(c3, [], {})
+    check("3c the incident check is told what happened, and its rules say how to use it",
+          "WHAT HAPPENED (researcher's description): NWS tsunami warning" in head and "WHAT HAPPENED" in ic.SYSTEM)
+    check("3d a changed description is a new incident-check identity (cache)", ic._identity(c3) != ic._identity({**c3, "details": "x"}))
+    js = open(base.ROOT / "web" / "app.js").read()
+    check("3e the field is visible on the form (not folded away), with an example", 'id="f_details" rows="2" placeholder=' in js
+          and '<details style="margin-top:10px" class="single-only">' not in js)
+
     print(f"\n{len(PASS)} passed, {len(FAIL)} failed")
     if FAIL:
         print("FAILED:\n  " + "\n  ".join(FAIL))

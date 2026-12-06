@@ -264,7 +264,7 @@ def main():
           r9["incident_label"] == "unsure" and r9["excluded"] == 0 and "no exact quote" in (r9["incident_note"] or ""))
     check("V2 the instructions say shared place/alert words are not enough and ask for a quote for 'this incident'",
           "is NOT enough for this_incident" in ic.SYSTEM and "for this_incident: the part describing this" in ic.SYSTEM
-          and ic.CHECK_VERSION in ("incident-check-v2", "incident-check-v3"))
+          and ic.CHECK_VERSION in ("incident-check-v2", "incident-check-v3", "incident-check-v4"))
     long_cid = case9["id"]
     lsid = research.ingest_manual(long_cid, "text", {"title": "County annual report", "text": "\n\n".join(
         [f"Section {i}: the county budget, parks, roads and staffing were reviewed in detail this year. " * 4
@@ -328,7 +328,7 @@ def main():
           and u2["incident_label"] == "unrelated" and u2["excluded"] == 0)
     check("U2 instructions: same event elsewhere in the affected area is this_incident; 'unrelated' label; longer replies",
           "focuses on another town, county or agency of the affected area is this_incident" in ic.SYSTEM
-          and "- unrelated:" in ic.SYSTEM and ic.MAX_OUT >= 4000 and ic.CHECK_VERSION == "incident-check-v3")
+          and "- unrelated:" in ic.SYSTEM and ic.MAX_OUT >= 4000 and ic.CHECK_VERSION in ("incident-check-v3", "incident-check-v4"))
     server.api_patch_source(H(), str(s_unrel), {"excluded": False, "reason": "checking it myself"})
     u1 = db.q1("SELECT * FROM sources WHERE id=?", (s_unrel,))
     blk = coding.passage_block({"id": f"S{s_unrel}-P1", "source_id": s_unrel, "page": 1, "text": "x"},
