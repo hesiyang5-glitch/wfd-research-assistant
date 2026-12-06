@@ -41,7 +41,7 @@ def main():
 
     print("\n[2] form-date prefill")
     for raw, want in (("July 4, 2025", "2025-07-04"), ("2025-07-04", "2025-07-04"), ("4 July 2025", "2025-07-04"),
-                      ("2025/7/4", "2025-07-04"), ("July 2025", ""), ("2025", ""), ("Feb 30, 2025", ""), ("", "")):
+                      ("2025/7/4", "2025-07-04"), ("7/4/2025", "2025-07-04"), ("1/29/2021", "2021-01-29"), ("13/1/2021", ""), ("July 2025", ""), ("2025", ""), ("Feb 30, 2025", ""), ("", "")):
         check(f"6 form date {raw!r} → {want!r}", coding.form_date({"date_text": raw}) == want)
     check("7 date_start is used first", coding.form_date({"date_start": "2024-12-05", "date_text": "December 2024"}) == "2024-12-05")
 
@@ -93,6 +93,26 @@ def main():
         check("15b invalid code refused", True)
     c2 = server.create_case({"name": "Something", "location": "CO", "date_text": "2019"}, {}, None, "search_only", start=False)
     c2 = c2["id"] if isinstance(c2, dict) else c2
+    # hotfix: derived fields read a researcher-entered variable that has model rows but no prefill (job crashed on #39)
+    run2 = db.insert("runs", {"case_id": c2 if False else cid, "mode": "model"})
+    c3 = server.create_case({"name": "Amber", "location": "TX", "date_text": "January 2021"}, {}, None, "search_only",
+                            start=False)["id"]
+    r3 = db.insert("runs", {"case_id": c3, "mode": "model"})
+    for prov in ("anthropic", "openai"):
+        db.insert("suggestions", {"case_id": c3, "run_id": r3, "variable": "EVENT_DATE", "value": "2021-01-29",
+                                  "status": "suggested", "rationale": "old", "evidence_json": "[]", "counter_json": "[]",
+                                  "validation_json": "{}", "raw_json": "{}", "basis": "model", "provider": prov,
+                                  "created_at": time.time()})
+    ok = True
+    try:
+        v = coding.current_value(c3, "EVENT_DATE")
+        case3 = db.q1("SELECT * FROM cases WHERE id=?", (c3,))
+        sch = coding.schema_for_case(case3)
+        coding.derive_fields(case3, sch, r3, sch["fields"])
+    except Exception as e:  # noqa: BLE001
+        ok, v = False, repr(e)
+    check("15c no crash: a researcher-entered variable with old model rows and no prefill gives derived fields nothing",
+          ok and v == ("", "suggestion"), str(v))
     check("16 no full date → no prefill, nothing invented", (coding.suggestion_sets(c2).get("EVENT_DATE") or {}).get("display") is None)
 
     print("\n[4] interface")

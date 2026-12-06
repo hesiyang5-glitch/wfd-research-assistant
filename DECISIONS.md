@@ -4,6 +4,12 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
+## D-083 hotfix · 2026-12-06 · Crash after coding when a researcher-entered variable had old model rows and no prefill
+
+Found live on case #39 (job 116): coding finished and all results were stored, then `derive_fields` → `current_value`
+read a missing display row and the job failed. Fix: `current_value` returns nothing when there is no display value; the
+form date also accepts US month/day/year ("4/13/2017"), the format used on most cases. Test: `test_manual_fields` 15c.
+
 ## D-083 · 2026-12-06 · Researcher-entered variables, folded in place; EVENT_DATE prefilled from the form — Accepted for build (owner 2026-12-06); branch `feature/manual-fields` (contains D-082), NOT merged
 
 **Decision (owner).** EVENT_DATE, DATE_APPROX, UNCERTAINTY_FLAG, UNCERTAINTY_TYPE, RELATED_EVENT_FLAG, RELATED_ID and
