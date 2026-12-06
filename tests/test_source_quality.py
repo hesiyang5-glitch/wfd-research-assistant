@@ -209,6 +209,50 @@ def main():
     except server.ApiError:
         check("5d a broken archive is refused", True)
 
+    print("\n[relevance score] the word score never drops a source on its own")
+    from app import incident_check as ic
+    c5 = server.create_case({"name": "Tsunami Warning", "location": "San Mateo County, California", "date_text": "2024"},
+                            {}, None, "search_only", start=False)["id"]
+    long_low = db.insert("sources", {"case_id": c5, "url": "https://smccd.edu/a", "final_url": "https://smccd.edu/a",
+                                     "title": "Alert cancelled", "fetch_status": "ok", "relevance_status": "irrelevant",
+                                     "relevance_reason": "name 0%", "excluded": 0, "origin": "search", "text_chars": 2400,
+                                     "n_passages": 3, "retrieved_at": time.time()})
+    short_low = db.insert("sources", {"case_id": c5, "url": "https://x.com/nav", "final_url": "https://x.com/nav",
+                                      "title": "60 Minutes", "fetch_status": "ok", "relevance_status": "irrelevant",
+                                      "excluded": 0, "origin": "followed_link", "text_chars": 120, "n_passages": 1,
+                                      "retrieved_at": time.time()})
+    ids = [x["id"] for x in ic.pending_sources(c5)]
+    check("R1 a low-scored source with real text is sent to the incident check; a near-empty one is not",
+          long_low in ids and short_low not in ids, ids)
+    ic._store(db.q1("SELECT * FROM sources WHERE id=?", (long_low,)),
+              {"label": "this_incident", "reason": "college district notice of the cancelled warning", "quote": "q"}, "m")
+    r = db.q1("SELECT relevance_status, relevance_reason FROM sources WHERE id=?", (long_low,))
+    check("R2 found to be about this incident → used, with the reason recorded",
+          r["relevance_status"] == "relevant" and "incident check" in r["relevance_reason"], dict(r))
+
+    print("\n[7] coverage of the researchers' sources (tool)")
+    from tools import source_coverage as sc
+    data = {"1": {"found": ["https://www.sfchronicle.com/bayarea/article/mistaken-message-1", "https://ktvb.com/x"],
+                  "sources": [{"id": 5, "url": "https://ktvb.com/x", "final_url": "https://www.ktvb.com/x", "title":
+                               "Idaho flood alert went out late", "fetch_status": "ok", "relevance_status": "relevant",
+                               "excluded": 0, "cited": True},
+                              {"id": 6, "url": "https://berkeleyca.gov/aar.pdf", "title": "2024 Tsunami Warning: After "
+                               "Action Report & Community Survey", "fetch_status": "ok", "relevance_status": "relevant",
+                               "excluded": 1}]}}
+    refs = {"1": ["KTVB7.pdf", "https://sfchronicle.com/bayarea/article/mistaken-message-1",
+                  "Berkeley 2024 Tsunami Warning After Action Report.pdf", "KPCW2.pdf"]}
+    rows = {r["reference"]: r for r in sc.coverage(refs, data)}
+    check("7a an outlet file name matches the outlet's site; read, kept and cited", rows["KTVB7.pdf"]["kept"]
+          and rows["KTVB7.pdf"]["cited"])
+    check("7b found in search but never read", rows["https://sfchronicle.com/bayarea/article/mistaken-message-1"]["found"]
+          and not rows["https://sfchronicle.com/bayarea/article/mistaken-message-1"]["read"])
+    check("7c a document title matches; read but not kept (excluded)",
+          rows["Berkeley 2024 Tsunami Warning After Action Report.pdf"]["read"]
+          and not rows["Berkeley 2024 Tsunami Warning After Action Report.pdf"]["kept"])
+    check("7d a reference the tool never saw counts as missing", not rows["KPCW2.pdf"]["found"])
+    sm = sc.summary(list(rows.values()))
+    check("7e summary shares", sm == {"found": 0.75, "read": 0.5, "kept": 0.25, "cited": 0.25, "references": 4}, sm)
+
     print(f"\n{len(PASS)} passed, {len(FAIL)} failed")
     if FAIL:
         print("FAILED:\n  " + "\n  ".join(FAIL))

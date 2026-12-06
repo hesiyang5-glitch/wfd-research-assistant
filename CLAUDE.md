@@ -131,6 +131,8 @@ python3 -m tests.test_source_type_pref # preferred source types per variable in 
 python3 -m tests.test_alert_text_search # follow-up round asks for the alert text when message variables are gaps (D-087)
 python3 -m tests.test_inferred_guidance # models give INFERRED suggestions from indirect, case-specific signals (D-088)
 python3 -m tests.test_fill_incident   # evidence places filled past the limits; this-incident sources first (D-089)
+python3 -m tests.test_source_quality  # read by incident check, routine-business skip, anti-bot pages, what happened, kinds-of-sources check, zip upload, types by address (D-090)
+python3 -m tools.source_coverage refs.json sources.json # free: share of researchers' sources found / read / kept / cited (D-090)
 python3 -m tests.test_retrieval_diagnostics # read-only retrieval diagnostics: candidates / selected / cited with existing scores, export (D-072)
 python3 -m tools.claude_schema_live_check # ONE small PAID live request (asks first): does Anthropic accept Claude's fixed reply schema? (K-70)
 ```

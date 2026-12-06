@@ -2,6 +2,15 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
+## 2026-12-07 — Source quality (branch `feature/source-quality`, contains D-089, not merged) — D-090
+- `app/research.py`: no pre-download rejection; official first; routine-business skip; same-headline limit; anti-bot /
+  empty pages → failed download; manual links get Claude web fetch (`_ManualCtx`); description query; source checklist +
+  missing-kinds search. `app/ingest.py`: body-only links; types by address (`legal`, `other`). `app/incident_check.py`:
+  v4 (WHAT HAPPENED), rescues low-scored sources. `app/server.py`: zip upload, `/source_checklist`. `web/`: visible
+  "What happened" and links, checklist panel, zip hint. `tools/source_coverage.py`.
+- Tests: new `test_source_quality` (51); updates in `test_form_draft`, `test_ui_flow`, `test_incident_check`,
+  `test_source_type_pref`.
+
 ## 2026-12-07 — Fill empty evidence places; this-incident sources first (branch `feature/fill-and-incident-priority`, not merged) — D-089
 - `app/coding.py` `build_batches`: FILL_SEARCH_DEPTH, INCIDENT_PRIORITY_SLOTS. Tests: new `test_fill_incident` (9);
   `test_incident_check` V6 updated. Full suite 52 pass (`test_form_draft` passed on rerun after a browser timeout);

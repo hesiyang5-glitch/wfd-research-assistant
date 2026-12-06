@@ -116,9 +116,17 @@ def _cache_key(model: str, case: dict, content_hash: str) -> str:
     return f"inc1:{model}:{CHECK_VERSION}:{_identity(case)}:{content_hash}"
 
 
+RESCUE_MIN_CHARS = 500
+
+
 def pending_sources(case_id: int) -> list[dict]:
+    # D-090: sources the word-matching relevance score called "irrelevant" are checked too when they have real text
+    # (RESCUE_MIN_CHARS), so that score never drops a source on its own; a source found to be about THIS incident is
+    # then used (relevance set to "relevant", reason recorded). Measured 2026-12-07 on 222 checked sources: of those the
+    # score called "relevant", only 29 % were about this incident, and a score of 0.9+ was no better than 0.5-0.7.
     return db.q("SELECT * FROM sources WHERE case_id=? AND fetch_status='ok' AND excluded=0 AND duplicate_of IS NULL "
-                "AND relevance_status!='irrelevant' AND COALESCE(n_passages,0)>0 "
+                f"AND (relevance_status!='irrelevant' OR COALESCE(text_chars,0)>={RESCUE_MIN_CHARS}) "
+                "AND COALESCE(n_passages,0)>0 "
                 "AND (incident_label IS NULL OR COALESCE(incident_hash,'')!=COALESCE(content_hash,'')) ORDER BY id",
                 (case_id,))
 
@@ -173,6 +181,10 @@ def _store(source: dict, rec: dict, model: str) -> bool:
            "incident_quote": rec["quote"], "incident_model": model, "incident_checked_at": time.time(),
            "incident_hash": source.get("content_hash") or ""}
     excluded = False
+    if rec["label"] in ("this_incident",) and source.get("relevance_status") == "irrelevant":
+        upd["relevance_status"] = "relevant"  # D-090: rescued — the word score had missed it
+        upd["relevance_reason"] = (f"set by incident check ({model}): about this incident although the word-matching "
+                                   f"score was low ({source.get('relevance_reason') or ''})")[:400]
     if rec["label"] == "different_incident" and source.get("origin") not in MANUAL_ORIGINS:
         upd["excluded"] = 1
         upd["exclude_reason"] = (f"Incident check ({model}): about a different incident"

@@ -4,6 +4,42 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
+## D-090 · 2026-12-07 · Source quality: read everything, let the incident check decide; read pages properly; "what happened"; kinds-of-sources check; zip upload; types by address; coverage tool — Accepted for build (owner 2026-12-06, items 1–7 + "watch for irrelevant government documents" + "review the relevance score"); branch `feature/source-quality` (contains D-089), NOT merged
+
+1. **No rejection on the pre-download score.** Claude search returns no excerpts, so on case #78 official pages scored
+   0.07–0.225 on title alone and were never read (county releases, grand jury reports, the NOAA review, the SF Chronicle
+   "Mistaken message" article). Now every result is read up to the fetch limit (60), official sites first, and the
+   incident check decides on the full text. Safeguard: results whose title/address shows routine government business
+   (repairs, road work, bids/RFPs, agendas, jobs, permits, budgets, housing, zoning, FOIA …) and does not name the
+   incident or its hazard are not read (logged). Official address only sets the reading order, never relevance.
+2. **Reading pages properly.** Anti-bot pages ("One moment, please", "Just a moment" …) and pages with under 60
+   characters of text are failed downloads (Claude web fetch may read them; never compared as duplicates). Links added
+   on the Sources page also get Claude web fetch (same per-case count and budget). At most 2 results with the same
+   headline (wire copies) are read. Links are followed only from the page body, never menus/headers/footers/social/
+   login/about pages.
+3. **"What happened"** (the existing optional `details` field, now visible on the form with an example) becomes one
+   extra search query and is given to the incident check as WHAT HAPPENED (check version v4; part of its cache identity).
+4. **Kinds of sources.** A free, rule-based checklist (official statement; review/AAR/investigation; the alert's
+   wording; ≥ 2 local news reports; follow-up such as town hall/hearing/reform) over sources about this incident; one
+   targeted search per missing kind (≤ 5 queries, in both modes; setting `missing_type_search`); shown on the Sources page.
+   (Planned as a cheap model check; built without a model because the rules were enough — free.)
+5. **Researchers' files.** A .zip of a folder (e.g. downloaded from Google Drive) uploads as one source per PDF/HTML/
+   DOCX/TXT/MD file (≤ 100 files, ≤ 300 MB unpacked, names flattened, other files listed as skipped). A direct Google
+   Drive connection would need an OAuth app and secrets on Render: not built, owner decision.
+6. **Source type by address.** Local-government sites that are not .gov (smcgov.org, countyof…, cityof…), courts
+   (new type `legal`, counted as official/primary), news outlets (new: "… Journal" is media, not academic), forums and
+   social media (new type `other`).
+7. **Coverage.** `tools/source_coverage.py` compares the researchers' references (URLs, titles or Drive file names)
+   with what the tool found / read / kept / cited. Baseline not yet run: the workbook's SOURCE_URLS_OR_DOIS column
+   holds Drive folder links, so the reference lists must be read from the 46 Drive folders first.
+**Relevance score review (owner request).** On 222 sources the incident check had labelled (6 cases), the
+word-matching score was not a useful relevance gate: of sources it called "relevant", 29 % were about this incident;
+score ≥ 0.9 → 22 %, 0.5–0.7 → 38 %. It now only orders reading and marks near-empty junk: the incident check also
+reads "irrelevant"-scored sources with ≥ 500 characters of text and restores those about this incident. Caveat: these
+6 cases are hard cases (many wrong sources), and the incident check is a model, not ground truth.
+**Cost.** Reading more pages is free; the incident check costs about $0.001 per source; ≤ 5 extra searches per case
+(~$0.01 each). Tests: `tests/test_source_quality.py` (51).
+
 ## D-089 · 2026-12-07 · Fill places left empty by the limits; this-incident sources first — Accepted for build (owner 2026-12-06); branch `feature/fill-and-incident-priority`, NOT merged
 
 **Decision (owner).** (1) When the per-source limit (3) or the background limit (2) rejects candidates, evidence
