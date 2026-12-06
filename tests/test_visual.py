@@ -127,9 +127,10 @@ def main():
             check("4 case status shows a readable name, not the raw id", tag.strip() == "In review", tag)
             check("4b the raw id stays available as a tooltip", pg.get_attribute("table tbody tr td:nth-child(3) .badge", "title") == "review")
             pg.goto(U + "#/case/1/review"); pg.wait_for_timeout(900)
-            html = pg.inner_html("tr[data-v='GEOCODE_SPECIFICITY'] .var-name")
-            check("5 variable names may break only after an underscore", html.startswith("GEOCODE_<wbr>SPECIFICITY"), html)
-            check("5b the visible text of the variable name is unchanged", pg.inner_text("tr[data-v='GEOCODE_SPECIFICITY'] .var-name") == "GEOCODE_SPECIFICITY")
+            # GEOCODE_SPECIFICITY became researcher-entered (D-084) and folds into a group line; same check on FAILURE_TYPE
+            html = pg.inner_html("tr[data-v='FAILURE_TYPE'] .var-name")
+            check("5 variable names may break only after an underscore", html.startswith("FAILURE_<wbr>TYPE"), html)
+            check("5b the visible text of the variable name is unchanged", pg.inner_text("tr[data-v='FAILURE_TYPE'] .var-name") == "FAILURE_TYPE")
             m = pg.evaluate("""() => { const td = document.querySelector('#wbTable tbody td:nth-child(2)'); const w = document.querySelector('.wb-table');
               let multi = 0; for (const el of document.querySelectorAll('#wbTable .var-name')) { const r = document.createRange(); r.selectNodeContents(el);
                 if (new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1) multi++; }

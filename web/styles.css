@@ -319,3 +319,8 @@ tr.manual-row td { padding-top: 3px; padding-bottom: 3px; }
 tr.manual-row .var-name { opacity: .8; }
 button.linkish { background: none; border: none; padding: 0 2px; cursor: pointer; color: var(--accent, #2563eb); white-space: nowrap; }
 button.linkish:hover:not(:disabled) { text-decoration: underline; background: none; transform: none; box-shadow: none; }
+tr.manual-group td { padding-top: 3px; padding-bottom: 3px; background: var(--panel-2); }
+tr.manual-group .mg-toggle { white-space: nowrap; }
+tr.manual-group .mg-arrow { color: var(--accent); font-weight: 600; display: inline-block; width: 1em; }
+tr.manual-group:hover .mg-arrow { transform: scale(1.15); }
+tr.manual-group .mg-names { opacity: .85; white-space: normal; overflow-wrap: anywhere; }

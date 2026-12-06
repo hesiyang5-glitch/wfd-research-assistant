@@ -2,6 +2,10 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
+## 2026-12-06 — Researcher-entered rows grouped into one line with a left toggle (branch `feature/alert-text-search`)
+- `web/app.js`, `web/styles.css`: neighbouring researcher-entered rows → one line (▸ / ▾). Tests: `test_manual_fields`,
+  `test_visual`, `test_ui_flow`, `test_ui_labels`, `test_candidate_accept` pass; checked by screenshot on a local copy.
+
 ## 2026-12-06 — Alert-text queries in the follow-up round (branch `feature/alert-text-search`, not merged) — D-087
 - `app/research.py`: ALERT_TEXT_QUERIES replace per-message-variable gap queries. Tests: new `test_alert_text_search` (7);
   full suite 51 pass, `test_providers` cannot run here (no openai SDK).

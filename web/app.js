@@ -1098,7 +1098,7 @@ async function tabReview(c, body) {
   const drawRows = () => {
     const rows = WB.data.rows.filter((r) => (WB.filter === "all" || r.category === WB.filter) && (!WB.section || r.section === WB.section) &&
       (!WB.q || r.name.toLowerCase().includes(WB.q.toLowerCase())));
-    $("#wbRows").innerHTML = rows.map((r) => {
+    const rowHtml = (r) => {
       const s = r.suggestion || {}; const rv = r.review;
       const final = rv && ["accepted", "edited", "cleared"].includes(rv.action);
       const sys = r.system && !(r.providers || []).length ? r.system : null;
@@ -1126,8 +1126,27 @@ async function tabReview(c, body) {
         <td class="val human-final">${final ? `<span class="final-val mono">${esc((rv.value || "∅").slice(0, 60))}</span>${rv.source_provider ? `<div class="small muted">${esc(L("采纳自", "from"))} ${esc(PROV[rv.source_provider] || rv.source_provider)}</div>` : ""}` : rv && rv.action === "deferred" ? `<span class="muted small">${L("暂缓", "deferred")}</span>` : `<span class="muted small">—</span>`}</td>
         <td class="ag-cell">${r.agreement ? `<span class="badge ${agText(r.agreement.status).length > 16 ? "wrap" : ""} ${AG_BADGE[r.agreement.status] || ""}" title="${esc(r.agreement.reason || "")}">${esc(agText(r.agreement.status))}</span>` : r.comparison ? `<span class="badge ${COMP_BADGE[r.comparison.model_status] || ""}">${esc(compText(r.comparison.model_status))}</span>${r.comparison.kind === "cross_model_review" ? `<div class="small muted">${L("跨模型复核（非独立）", "cross-model (not independent)")}</div>` : r.comparison.kind === "cross_version" ? `<div class="small muted">${L("跨版本", "cross-version")}</div>` : ""}` : `<span class="muted small">—</span>`}</td>
         <td><span class="badge ${CAT_BADGE[r.category]}">${t("filter_" + r.category)}</span></td></tr>`;
-    }).join("");
-    $$("#wbRows tr").forEach((tr) => (tr.onclick = () => { WB.sel = tr.dataset.v; drawRows(); drawDetail(c); }));
+    };
+    // D-083 (owner 2026-12-06): neighbouring researcher-entered variables shrink to ONE line in their codebook place,
+    // with a ▸ on the left; a click opens them (▾ closes them again)
+    const FINAL_ACT = ["accepted", "edited", "cleared"];
+    const out = [];
+    for (let i = 0; i < rows.length;) {
+      if (!rows[i].manual) { out.push(rowHtml(rows[i])); i++; continue; }
+      let j = i;
+      while (j < rows.length && rows[j].manual) j++;
+      const grp = rows.slice(i, j), key = grp[0].name, open = (WB.mg = WB.mg || new Set()).has(key);
+      const done = grp.filter((r) => r.review && FINAL_ACT.includes(r.review.action)).length;
+      const pos = grp.length > 1 ? `${grp[0].position}–${grp[grp.length - 1].position}` : `${grp[0].position}`;
+      out.push(`<tr class="click manual-group${open ? " open" : ""}" data-mg="${esc(key)}" title="${esc(open ? L("点击收起", "Click to fold") : L("点击展开", "Click to open"))}">
+        <td class="mg-toggle"><span class="mg-arrow">${open ? "▾" : "▸"}</span></td>
+        <td colspan="6"><span class="small muted">${pos}</span> <span class="cell-tag st-system">${L("人工填写", "researcher-entered")}</span> <span class="mono small mg-names">${grp.map((r) => varName(r.name)).join(", ")}</span> <span class="small muted">· ${done}/${grp.length} ${L("已填", "filled")}</span></td></tr>`);
+      if (open) grp.forEach((r) => out.push(rowHtml(r)));
+      i = j;
+    }
+    $("#wbRows").innerHTML = out.join("");
+    $$("#wbRows tr[data-mg]").forEach((tr) => (tr.onclick = () => { const k = tr.dataset.mg; WB.mg.has(k) ? WB.mg.delete(k) : WB.mg.add(k); drawRows(); }));
+    $$("#wbRows tr[data-v]").forEach((tr) => (tr.onclick = () => { WB.sel = tr.dataset.v; drawRows(); drawDetail(c); }));
     $$("#wbRows [data-cand-sid]").forEach((b) => (b.onclick = async (e) => {
       e.stopPropagation();
       const tr = b.closest("tr");

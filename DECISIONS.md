@@ -4,6 +4,15 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
+## D-083 display update · 2026-12-06 · Neighbouring researcher-entered variables shrink to one line
+
+Owner request: folded variables shrink to one line with a marker on the left that opens them. Neighbouring
+researcher-entered rows (in codebook order, after filters) now show as ONE line in their place: ▸ on the left, the
+positions, "researcher-entered", the variable names and how many are filled ("0/5 filled"). A click opens the group
+(▾) and shows each variable's own line (earlier model output still behind its own toggle); another click folds it.
+Display only. Tests: `test_manual_fields` 17, `test_visual` (the name-wrapping check now uses FAILURE_TYPE because
+GEOCODE_SPECIFICITY folds into a group line).
+
 ## D-087 · 2026-12-06 · Search for the alert text when message variables are gaps — Accepted for build (owner 2026-12-06, step 5 of the blank-cell plan); branch `feature/alert-text-search` (contains D-084–D-086), NOT merged
 
 **Decision.** When any MESSAGE_CHARACTERISTICS variable is an evidence gap, the follow-up round sends two queries for the

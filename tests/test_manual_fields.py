@@ -118,7 +118,7 @@ def main():
     print("\n[4] interface")
     js = open(ROOT / "web" / "app.js").read()
     check("17 folded in place: one-line row, earlier output behind a toggle, fold back, no re-analyze button",
-          "manual-row" in js and "data-open" in js and "data-close" in js and "!r.manual ? `<button id=\"recodeVar\"" in js
+          "manual-row" in js and "manual-group" in js and 'tr[data-mg]' in js and "▸" in js and "data-open" in js and "data-close" in js and "!r.manual ? `<button id=\"recodeVar\"" in js
           and '"manual", ...(WB.data.analyzed' in js)
     i18n = open(ROOT / "web" / "i18n.js").read()
     check("18 bilingual filter label", 'filter_manual: "人工填写"' in i18n and 'filter_manual: "Researcher entry"' in i18n)
