@@ -110,7 +110,7 @@ evidence to the codebook definition. "unresolved": open questions, conflicts or 
 STRUCTURED_SYSTEM_PROMPT = PROMPT_RULES + STRUCTURED_REPLY_FORMAT
 
 # Bump when the prompt text, prompt assembly or reply handling changes; part of every cache key.
-PROMPT_VERSION = "wfd-prompt-2026-11-29b"  # 2026-11-29b: header not quotable, titles to 200 chars, headlines for media framing, source inventory (D-053); 2026-11-29: ACCESSIBILITY_ATTRIBUTES absence code 0 (D-050); 2026-11-24: per-code evidence status (D-047); 2026-11-13: PI-M4 absence codes; 2026-11-12: -9 Unknown / Not applicable (D-039)
+PROMPT_VERSION = "wfd-prompt-2026-12-06"  # 2026-12-06: four more absence codes, -9 expected when no passage gives a -9 variable (D-082); 2026-11-29b: header not quotable, titles to 200 chars, headlines for media framing, source inventory (D-053); 2026-11-29: ACCESSIBILITY_ATTRIBUTES absence code 0 (D-050); 2026-11-24: per-code evidence status (D-047); 2026-11-13: PI-M4 absence codes; 2026-11-12: -9 Unknown / Not applicable (D-039)
 EVIDENCE_STATUS_SINCE = "wfd-prompt-2026-10-06"  # results from earlier prompt versions have no evidence status
 EVIDENCE_STATUSES = ("SUPPORTED", "INFERRED", "AMBIGUOUS", "INSUFFICIENT", "CONFLICTING")
 
@@ -173,7 +173,8 @@ def field_spec_text(f: dict) -> str:
         lines.append("Special missing values defined for THIS variable: " +
                      "; ".join(f"{m} = {f.get('missing_labels', {}).get(m, 'unknown')}" for m in f["missing_codes"])
                      + " (use -9 for Unknown = not mentioned in the passages, or Not applicable; begin the rationale "
-                       "with 'Unknown:' or 'Not applicable:')")
+                       "with 'Unknown:' or 'Not applicable:'). If no passage gives this value, the expected answer is "
+                       "-9 with evidence_status INSUFFICIENT, not a blank.")
     else:
         lines.append("No special missing value is defined for this variable: leave blank when not established.")
     from .validator import absence_code
@@ -221,7 +222,7 @@ def incident_flags(m: dict) -> list[str]:
     if lab == "background":
         return ["GENERAL BACKGROUND (incident check: describes no specific incident; do not use it for facts about "
                 "this incident's event)"]
-    if lab == "different_incident":  # only reaches the models when a researcher added the source by hand
+    if lab in ("different_incident", "unrelated"):  # only reaches the models when a researcher added the source by hand
         return ["INCIDENT CHECK: ABOUT A DIFFERENT INCIDENT (kept because a researcher added it)"]
     if lab == "unsure":
         return ["INCIDENT CHECK: UNSURE WHETHER ABOUT THIS INCIDENT"]
@@ -719,7 +720,7 @@ def evidence_snapshot(case_id: int, pmap: dict, smeta: dict, codebook: str, sett
         h.update(f"{sid}:{s.get('content_hash')}:{s.get('excluded')}".encode())
         # D-053: type, title and duplicate flags are shown to the models (source inventory, headline eligibility)
         h.update(f":{s.get('source_type')}:{s.get('near_duplicate_of')}:{s.get('title')}".encode())
-        if s.get("incident_label") in ("background", "different_incident", "unsure"):  # D-081: shown to the models
+        if s.get("incident_label") in ("background", "different_incident", "unrelated", "unsure"):  # D-081: shown to the models
             h.update(f":inc={s['incident_label']}".encode())
     h.update(codebook.encode()); h.update(json.dumps(retrieval, sort_keys=True).encode())
     fp = h.hexdigest()[:32]

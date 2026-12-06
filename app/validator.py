@@ -89,9 +89,9 @@ _REASON_RE = re.compile(r"^\s*[\[(]?\s*(unknown|not[\s-]+applicable|inapplicable
 # beginning "Not documented:", review-only (never exported unreviewed, never bulk-confirmable). The expected label start
 # guards against a codebook revision that renumbers the code (then the rule simply does not apply).
 # Not listed on purpose: "facts about the case" (INTERAGENCY_COORDINATION 0, COMMUNICATION_ACCESS_MODE 6,
-# POPULATION_RESPONSE_OBSERVED 6, MEDIA_FRAMING_AND_PUBLIC_RESPONSE 5) still need a cited passage; high-risk
-# (FAILURE_SEVERITY (Material Impact) 0, EQUITY_IMPACT 0, TRUST_AND_LEGITIMACY_IMPACT 0) and the definition still under
-# owner discussion (REPORTED_OUTCOMES 7) stay blank unless cited.
+# POPULATION_RESPONSE_OBSERVED 6, MEDIA_FRAMING_AND_PUBLIC_RESPONSE 5) still need a cited passage; the definition still
+# under owner discussion (REPORTED_OUTCOMES 7) stays blank unless cited. (FAILURE_SEVERITY (Material Impact) 0,
+# EQUITY_IMPACT 0 and TRUST_AND_LEGITIMACY_IMPACT 0 were kept out on 2026-11-13 and added on 2026-12-06, D-082.)
 # ACCESSIBILITY_ATTRIBUTES 0 added 2026-11-29 (owner, D-050): the models read the codebook entry as written (no added
 # 0-vs-3 definition); this only stops the app from blocking its "0 = Not mentioned" from silence.
 ABSENCE_FROM_SILENCE = {
@@ -103,6 +103,13 @@ ABSENCE_FROM_SILENCE = {
     "COMMUNITY_FEEDBACK_MECHANISM": ("0", "none documented"),
     "POLICY_OR_ADMINISTRATIVE_ACTIONS": ("7", "none documented"),
     "ACCESSIBILITY_ATTRIBUTES": ("0", "not mentioned"),
+    # D-082 (owner decision 2026-12-06, after comparing 46 cases with workbook v1.9: researchers enter these codes when
+    # sources say nothing — RELATED_EVENT_FLAG 0 in 40 of 41 such cells, EQUITY_IMPACT 0 in 19 of 30). This reverses
+    # the 2026-11-13 choice to keep the last three blank unless cited; they stay review-only and never bulk-confirmable.
+    "RELATED_EVENT_FLAG": ("0", "no known related"),
+    "EQUITY_IMPACT": ("0", "no documented"),
+    "FAILURE_SEVERITY (Material Impact)": ("0", "no material impact"),
+    "TRUST_AND_LEGITIMACY_IMPACT": ("0", "no documented"),
 }
 _NOT_DOC_RE = re.compile(r"^\s*[\[(]?\s*not[\s-]+documented\s*(?:[\])]|[:\-\u2013\u2014.]|$)", re.I)
 

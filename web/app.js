@@ -700,8 +700,10 @@ async function analyzeBatch(b) {
 function incidentTag(s) {
   if (!s.incident_label) return "";
   const txt = { this_incident: L("本事件", "this incident"), different_incident: L("另一事件", "different incident"),
-    background: L("背景资料", "background"), unsure: L("不确定", "unsure") }[s.incident_label] || s.incident_label;
-  const cls = s.incident_label === "this_incident" ? "ok" : s.incident_label === "different_incident" ? "bad" : "warn";
+    background: L("背景资料", "background"), unsure: L("不确定", "unsure"), unrelated: L("无关", "unrelated"),
+    kept_by_reviewer: L("审核者保留", "kept by reviewer") }[s.incident_label] || s.incident_label;
+  const cls = ["this_incident", "kept_by_reviewer"].includes(s.incident_label) ? "ok"
+    : ["different_incident", "unrelated"].includes(s.incident_label) ? "bad" : "warn";
   return `<div class="small" style="margin-top:4px"><span class="badge ${cls}" title="${esc((s.incident_note || "") + (s.incident_quote ? " — “" + s.incident_quote + "”" : ""))}">${esc(L("事件检查", "Incident check"))}: ${esc(txt)}</span></div>`;
 }
 async function renderCase(id, tab) {

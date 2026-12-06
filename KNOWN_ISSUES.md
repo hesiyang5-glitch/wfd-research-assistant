@@ -11,6 +11,10 @@ Last reviewed: 2026-10-01 (commit `33a0c5e`). Severity: **High** (blocks correct
 | K-02 | **Per-case cap on search requests missing.** Model-attempt caps per case are implemented on `feature/openai-provider` (D-027, not deployed); search query count (40) is still per run. | Medium |
 
 ## Live verification gaps
+- **K-84 · Missing values beyond the codebook (D-082).** Researchers wrote -9 102 times in variables whose codebook
+  entry defines no -9 (message characteristics, POLICY_CHANGE_LEVEL, ALERT_INITIATION_AUTHORITY, ALERT_APPROVAL_PROCESS);
+  the tool keeps these blank until the PIs decide. DATE_APPROX / EVENT_DATE from the researcher-entered date waits for
+  the same decision. The four new absence codes may be over-used by the models: watch the first cases (review-only).
 - **K-83 · Claude web search / fetch not yet checked live (D-080).** Tested offline with fake replies only. Unknown
   until the first live run: how many tokens a search returns (cost per query), whether Haiku 5.5 accepts both tools as
   sent, how often Claude's fetch reads pages our server cannot (local TV, Sage, Yahoo), and whether refined queries

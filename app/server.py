@@ -955,6 +955,12 @@ def api_patch_source(h, sid, body, **_):
     if "excluded" in body:
         upd["excluded"] = 1 if body["excluded"] else 0
         upd["exclude_reason"] = body.get("reason", "")
+        if not body["excluded"] and s.get("incident_label") in ("different_incident", "unrelated"):
+            # D-082: a researcher restored a source the incident check had excluded. Record that, so the models are not
+            # told it is about a different incident and the check does not exclude it again.
+            upd["incident_label"] = "kept_by_reviewer"
+            upd["incident_note"] = (f"Restored by reviewer ({body.get('reason') or 'no reason given'}). "
+                                    f"Incident check had said: {s.get('incident_note') or ''}")[:600]
     if body.get("relevance_status") in ("relevant", "uncertain", "irrelevant"):
         upd["relevance_status"] = body["relevance_status"]
         upd["relevance_reason"] = f"set by reviewer: {body.get('reason','')}".strip()

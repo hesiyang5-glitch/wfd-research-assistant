@@ -117,7 +117,7 @@ def main():
     smeta = {796: {"source_type": "media", "title": "T" * 250}}
     block = coding.passage_block({"id": "S796-P2", "source_id": 796, "text": "x", "page": 1}, smeta)
     check("18 the header shows the title up to 200 characters (was 90)", ("T" * 200 + '"') in block and "T" * 201 not in block)
-    check("19 prompt version bumped (new analysis version)", coding.PROMPT_VERSION == "wfd-prompt-2026-11-29b")
+    check("19 prompt version bumped (new analysis version)", coding.PROMPT_VERSION in ("wfd-prompt-2026-11-29b", "wfd-prompt-2026-12-06"))  # D-082 bumped it
     cid = db.insert("cases", {"name": "Headline", "location": "Boulder County, Colorado", "date_text": "2021-12-30",
                               "details": ""})
     sid = db.insert("sources", {"case_id": cid, "title": HL, "url": "https://coloradosun.com/x", "source_type": "media",

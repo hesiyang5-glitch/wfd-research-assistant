@@ -4,6 +4,29 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
+## D-082 · 2026-12-06 · Four more "not documented" codes; -9 expected where defined; incident check v3; keyword-query fix — Accepted for build (owner 2026-12-06: "执行/批准123"); branch `feature/missing-codes-and-check-fixes`, NOT merged
+- **Evidence:** 46 coded cases compared with workbook v1.9 (doc "Missing values and the San Mateo case check",
+  2026-12-06): of 950 cells where both models were blank, researchers entered a real value in 72%, -9 in 9%, a codebook
+  "none documented" code in 4%. Where -9 is defined, a model also wrote -9 for 95% of the researchers' -9 cells.
+- **Decision 1 (missing values, within the codebook):** `validator.ABSENCE_FROM_SILENCE` gains RELATED_EVENT_FLAG 0
+  (No known related event), EQUITY_IMPACT 0, FAILURE_SEVERITY (Material Impact) 0 and TRUST_AND_LEGITIMACY_IMPACT 0
+  (researchers entered these when sources were silent; RELATED_EVENT_FLAG 0 in 40 of 41 cells). This reverses the
+  2026-11-13 choice to keep the last three blank unless cited. Same rules as PI-M4: INSUFFICIENT, no citation,
+  rationale "Not documented:", review-only, never bulk-confirmable. The prompt now says -9 is the expected answer when no
+  passage gives a variable whose codebook entry defines -9 (HARM_LOSS_INDICATORS was blank in 4 cases where researchers
+  wrote -9). Prompt version `wfd-prompt-2026-12-06`.
+- **Not done:** -9 where the codebook defines none (message characteristics, POLICY_CHANGE_LEVEL, ALERT_INITIATION_AUTHORITY,
+  ALERT_APPROVAL_PROCESS): conflicts with the codebook and the PI rule; for the PIs. DATE_APPROX 0 from the researcher's
+  date: the researcher-entered date is not a citable passage, so it waits for the same PI decision as EVENT_DATE.
+- **Decision 2 (incident check v3, after the first live run, case #77):** a document about the same event that focuses on
+  another town / county / agency of the affected area is this_incident (Berkeley's AAR and two AP copies had been
+  excluded); new label `unrelated` (nothing to do with warnings or the hazard: finance, jobs, software) is excluded
+  with the model's reason (never for researcher-added sources); reply limit 1,500 → 4,000 tokens (5 sources were
+  "unsure" only because the reply was cut off); a researcher's restore of a check-excluded source sets the label
+  `kept_by_reviewer`, so the models are not told it is about another incident and the check does not exclude it again.
+- **Decision 3 (keyword discovery, D-043):** no unanchored single-word keywords and no keywords made only of the case's own
+  name / place words ("cleared 2024 warning", "Bay 2024 warning", "Mateo County 2024 warning" in case #77).
+- **Tested:** offline only. Live effect to check on the next cases.
 ## D-081 · 2026-12-05 · Incident check v2 on Claude Haiku 5.5; background capped in retrieval — Proposed (owner 2026-12-05: "先将Claude接入"; branch `feature/incident-check-claude`, NOT merged; merge needs approval)
 - **Why:** the owner asked how downloaded files are kept to the right incident. The word-matching relevance score
   (D-070) cannot do it (Denver crime / weather pages, other Johnson Counties, Ridgecrest 2019 vs 2020). Literature

@@ -156,8 +156,11 @@ def main():
     from app.validator import ABSENCE_FROM_SILENCE, absence_code
     ALLOWED = {"PERCEIVED_TIMELINESS": "3", "PERCEIVED_MESSAGE_CLARITY": "3", "TRAINING_AND_PROCEDURAL_CONTEXT": "0",
                "MESSAGE_ARCHIVAL_STATUS": "0", "MESSAGE_RECEPTION_DOCUMENTATION": "5", "COMMUNITY_FEEDBACK_MECHANISM": "0",
-               "POLICY_OR_ADMINISTRATIVE_ACTIONS": "7", "ACCESSIBILITY_ATTRIBUTES": "0"}  # + ACCESSIBILITY 0 (D-050)
-    check("32 exactly the 8 owner-approved variables get an absence code, and each code matches the codebook label",
+               "POLICY_OR_ADMINISTRATIVE_ACTIONS": "7", "ACCESSIBILITY_ATTRIBUTES": "0",  # + ACCESSIBILITY 0 (D-050)
+               # D-082 (owner 2026-12-06): researchers enter these when sources are silent
+               "RELATED_EVENT_FLAG": "0", "EQUITY_IMPACT": "0", "FAILURE_SEVERITY (Material Impact)": "0",
+               "TRUST_AND_LEGITIMACY_IMPACT": "0"}
+    check("32 exactly the 12 owner-approved variables get an absence code, and each code matches the codebook label",
           {n: absence_code(f) for n, f in F.items() if absence_code(f)} == ALLOWED and set(ABSENCE_FROM_SILENCE) == set(ALLOWED))
     ND = "Not documented: no passage discusses this."
     bad = []
@@ -187,15 +190,14 @@ def main():
     sel = {x["code"]: x for x in r["selections"]}
     check("35 multi-select: the absence code cannot be mixed with other codes (uncited 7 rejected, cited 2 kept)",
           r["value"] == "2" and sel["7"]["outcome"] == "rejected", str(r)[:300])
-    EXCLUDED = {"FAILURE_SEVERITY (Material Impact)": "0", "EQUITY_IMPACT": "0", "TRUST_AND_LEGITIMACY_IMPACT": "0",
-                "INTERAGENCY_COORDINATION": "0", "COMMUNICATION_ACCESS_MODE": "6", "POPULATION_RESPONSE_OBSERVED": "6",
+    EXCLUDED = {"INTERAGENCY_COORDINATION": "0", "COMMUNICATION_ACCESS_MODE": "6", "POPULATION_RESPONSE_OBSERVED": "6",
                 "MEDIA_FRAMING_AND_PUBLIC_RESPONSE": "5", "REPORTED_OUTCOMES": "7"}
     leaked = []
     for n, code in list(EXCLUDED.items()) + [("ACCESSIBILITY_ATTRIBUTES", "3")]:
         it = {"value": code, "evidence": [], "options": [], "evidence_status": "INSUFFICIENT", "rationale": ND}
         if es_mod.resolve(F[n], it, validate(F[n], it, P), P, validate)["value"]:
             leaked.append(n)
-    check("36 not allowed from silence: high-risk (FAILURE_SEVERITY material 0, EQUITY 0, TRUST 0), facts about the case "
+    check("36 not allowed from silence: facts about the case "
           "(INTERAGENCY 0, COMMUNICATION_ACCESS 6, POPULATION_RESPONSE 6, MEDIA 5) and definitions under discussion "
           "(REPORTED_OUTCOMES 7); ACCESSIBILITY 3 (an ordinary code) still needs a citation", not leaked, str(leaked))
     r = validate(F["INTERAGENCY_COORDINATION"], {"value": "0", "evidence": ev, "evidence_status": "SUPPORTED",
@@ -206,7 +208,7 @@ def main():
           absence_code(fake) is None)
     spec_ok = all("Absence code:" in coding.field_spec_text(F[n]) for n in ALLOWED)
     spec_no = not any("Absence code:" in coding.field_spec_text(F[n]) for n in EXCLUDED)
-    check("38 prompt names the absence code only for the 8 allowed variables, and the general rule says other "
+    check("38 prompt names the absence code only for the 12 allowed variables, and the general rule says other "
           "'none' codes need a citation", spec_ok and spec_no and "Not documented:" in coding.SYSTEM_PROMPT)
 
     print("\n[2] Placeholders and the codebook's 'leave blank' rules")

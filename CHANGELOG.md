@@ -2,6 +2,17 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
+## 2026-12-06 — More "not documented" codes, -9 instruction, incident check v3, keyword fix (branch `feature/missing-codes-and-check-fixes`, not merged) — D-082
+- `app/validator.py`: ABSENCE_FROM_SILENCE + RELATED_EVENT_FLAG, EQUITY_IMPACT, FAILURE_SEVERITY (Material Impact),
+  TRUST_AND_LEGITIMACY_IMPACT. `app/coding.py`: -9 expected when no passage gives a -9 variable; prompt version
+  `wfd-prompt-2026-12-06`; flags for `unrelated`.
+- `app/incident_check.py`: v3 instructions (same event elsewhere in the affected area = this incident; `unrelated`
+  label, excluded), MAX_OUT 4,000. `app/server.py`: restoring a check-excluded source sets `kept_by_reviewer`.
+  `web/app.js`: labels "unrelated", "kept by reviewer".
+- `app/search/expansion.py`: discovered keywords must be anchored or multi-word, and not made only of the case's words.
+- Case #77 on the live site: S4105, S4164, S4166 restored by hand (owner approval 2026-12-06).
+- Tests: `tests/test_incident_check.py` U1–U3; other tests updated where expectations changed.
+
 ## 2026-12-05 — Incident check v2 on Claude Haiku 5.5; background passages capped (branch `feature/incident-check-claude`, not merged) — D-081
 - D-078 combined with D-080 (conflicts in `app/server.py`, `tests/test_providers.py`, docs resolved keeping both).
 - `app/incident_check.py`: Haiku 5.5 default; instructions v2 (identity = event, place, date; keywords not enough;

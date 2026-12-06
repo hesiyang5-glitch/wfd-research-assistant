@@ -67,6 +67,9 @@ class Checker:
                 q = "struck on December 20, 2022" if not Checker.mode["fake_quote"] else "a sentence that is not there"
                 res.append({"source": f"S{sid}", "label": "different_incident", "other_incident": "2022 Ferndale earthquake",
                             "quote": q, "reason": "about the 2022 quake"})
+            elif "clearing volumes" in body:
+                res.append({"source": f"S{sid}", "label": "unrelated", "other_incident": "", "quote": "",
+                            "reason": "a financial clearing report"})
             elif "population" in body:
                 res.append({"source": f"S{sid}", "label": "background", "other_incident": "", "quote": "", "reason": "county facts"})
             else:
@@ -261,7 +264,7 @@ def main():
           r9["incident_label"] == "unsure" and r9["excluded"] == 0 and "no exact quote" in (r9["incident_note"] or ""))
     check("V2 the instructions say shared place/alert words are not enough and ask for a quote for 'this incident'",
           "is NOT enough for this_incident" in ic.SYSTEM and "for this_incident: the part describing this" in ic.SYSTEM
-          and ic.CHECK_VERSION == "incident-check-v2")
+          and ic.CHECK_VERSION in ("incident-check-v2", "incident-check-v3"))
     long_cid = case9["id"]
     lsid = research.ingest_manual(long_cid, "text", {"title": "County annual report", "text": "\n\n".join(
         [f"Section {i}: the county budget, parks, roads and staffing were reviewed in detail this year. " * 4
@@ -307,6 +310,29 @@ def main():
     check("V7 both models see the background flag with the passage and in the source inventory",
           "GENERAL BACKGROUND" in blk and "GENERAL BACKGROUND" in coding.source_inventory(
               {f"S{bgs[0]}-P1": {"source_id": bgs[0]}}, sm))
+
+    # ---- v3 (D-082): unrelated pages excluded, same event elsewhere in the area, longer replies, reviewer restores ----
+    case10 = new_case(name="Ferndale tsunami warning v3")
+    s_unrel = add(case10["id"], "Cboe Clear Volumes Report", "Monthly clearing volumes report for European equities. ")
+    s_unrel_manual = add(case10["id"], "Pasted clearing report", "Monthly clearing volumes report, pasted. ", kind="paste")
+    db.update("sources", s_unrel_manual, {"origin": "paste"})
+    Checker.calls.clear()
+    ic.run_incident_check(case10, settings, None, log, 8.0, client=Checker())
+    u1 = db.q1("SELECT * FROM sources WHERE id=?", (s_unrel,))
+    u2 = db.q1("SELECT * FROM sources WHERE id=?", (s_unrel_manual,))
+    check("U1 an unrelated page (finance, jobs, software) is excluded with the model's reason; a pasted one is not",
+          u1["incident_label"] == "unrelated" and u1["excluded"] == 1 and "unrelated to warnings" in u1["exclude_reason"]
+          and u2["incident_label"] == "unrelated" and u2["excluded"] == 0)
+    check("U2 instructions: same event elsewhere in the affected area is this_incident; 'unrelated' label; longer replies",
+          "focuses on another town, county or agency of the affected area is this_incident" in ic.SYSTEM
+          and "- unrelated:" in ic.SYSTEM and ic.MAX_OUT >= 4000 and ic.CHECK_VERSION == "incident-check-v3")
+    server.api_patch_source(H(), str(s_unrel), {"excluded": False, "reason": "checking it myself"})
+    u1 = db.q1("SELECT * FROM sources WHERE id=?", (s_unrel,))
+    blk = coding.passage_block({"id": f"S{s_unrel}-P1", "source_id": s_unrel, "page": 1, "text": "x"},
+                               coding.source_meta(case10["id"]))
+    check("U3 a researcher's restore is recorded (kept by reviewer), never re-excluded by the check, no warning flag to the models",
+          u1["excluded"] == 0 and u1["incident_label"] == "kept_by_reviewer" and "Restored by reviewer" in u1["incident_note"]
+          and s_unrel not in [r["id"] for r in ic.pending_sources(case10["id"])] and "INCIDENT CHECK" not in blk)
 
     from app import export
     import io

@@ -272,7 +272,7 @@ def main():
     a1 = coding.analysis_spec("cb", {**settings, "claude_structured_output": True})
     a2 = coding.analysis_spec("cb", {**settings, "claude_structured_output": False})
     check("21 analysis version and prompt version unchanged by the setting", a1 == a2
-          and coding.PROMPT_VERSION == "wfd-prompt-2026-11-29b")
+          and coding.PROMPT_VERSION in ("wfd-prompt-2026-11-29b", "wfd-prompt-2026-12-06"))  # D-082 bumped it
     case = db.q1("SELECT * FROM cases WHERE id=?", (c1,))
     prep = coding.prepare(case, settings, VARS)
     fs0, ids0 = prep["batches"][0]

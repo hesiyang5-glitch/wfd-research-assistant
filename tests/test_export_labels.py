@@ -45,8 +45,10 @@ PIN_SCHEMA = "8c246264060d1f8e"  # D-078 (2026-12-01): + sources.incident_label/
 # re-pinned 2026-11-24: D-047 changed the prompt and the OpenAI schema DELIBERATELY (new analysis version)
 # Re-pinned 2026-11-29 for D-053 (prompt version 2026-11-29b + rule-2 text); before: llm3:992388a2… / llm3:038db96d…; earlier
 # llm3:2a53f5e2… / llm3:83f1fb9b… (verified identical apart from the version).
-PIN_CACHE = {"anthropic": "llm3:0d65c8d222c920467f12f1b9e69396efb8642745588164775d26a65afaa4fd1c",
-             "openai": "llm3:c20a6bcbee9f3e103c241ce3b08588efed03dda56500363e6885d9bc6dc9eac1"}
+# Re-pinned 2026-12-06 for D-082 (prompt version wfd-prompt-2026-12-06 only; with the old version the keys are exactly
+# llm3:0d65c8d2… / llm3:c20a6bcb…, verified).
+PIN_CACHE = {"anthropic": "llm3:eac9d0fa0aebd9b668eb37b7f325e06737431edcea4843507c50f4c6d54fc70c",
+             "openai": "llm3:346e993af207e99a837335a4d4505da28fc6d112b5bc3498719f300872dd1861"}
 RAW = {"anthropic", "openai", "anthropic+openai", "independent", "cross_model_review", "dual_independent", "anthropic_only",
        "openai_only", "anthropic_primary_openai_review", "single", "tavily", "bulk_independent_agreement",
        "bulk_separate_run_agreement", "matched_version", "cross_version"}

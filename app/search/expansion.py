@@ -264,6 +264,11 @@ def discover_keywords(results: list[dict], terms: dict, min_sites: int = 2, top:
         proper = shown[low][:1].isupper() or not shown[low].isascii()
         if not (anchored or proper):
             continue  # ordinary lower-case words ("residents", "water") are not useful search keywords
+        if not anchored and " " not in low and low.isascii() and len(low) < 9:
+            continue  # D-082: a short lone capitalised word ("Cleared", "Bay", "Area") made junk queries in case #77;
+            # long single words (German compounds like "Flutkatastrophe") and non-Latin words still count
+        if all(w in known or w in _STOP for w in low.split()):
+            continue  # D-082: only words of the case name / place ("Mateo County") add nothing
         out.append({"term": shown[low], "sites": len(hosts), "anchored": anchored})
     # anchored first; then more websites; then longer phrases ("Bad Neuenahr" before "Bad")
     out.sort(key=lambda d: (-int(d["anchored"]), -d["sites"], -len(d["term"].split()), d["term"].lower()))
