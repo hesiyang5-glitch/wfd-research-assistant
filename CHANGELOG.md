@@ -2,7 +2,7 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
-## 2026-12-06 — SUMMARY's evidence search uses the incident's own words (branch `fix/summary-incident-query`, not merged) — D-094
+## 2026-12-06 — SUMMARY's evidence search uses the incident's own words (merged to `main` 2026-12-06) — D-094
 - `app/coding.py`: `INCIDENT_QUERY_VARS`; `build_batches` adds case name / details / aliases to those variables' search.
 - Tests: new `test_summary_query` (4). Full suite 57/58 (`test_providers`: no openai SDK here).
 

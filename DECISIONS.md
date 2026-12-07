@@ -4,7 +4,7 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
-## D-094 · 2026-12-06 · SUMMARY's evidence search uses the incident's own words — Proposed (found while re-analysing #78 after D-093); branch `fix/summary-incident-query`, NOT merged
+## D-094 · 2026-12-06 · SUMMARY's evidence search uses the incident's own words — Accepted (found while re-analysing #78 after D-093; owner "合并，重跑"); merged to `main` 2026-12-06 (owner "合并，重跑")
 
 **Problem.** After D-093, #78's S4288 (the article on the mistaken all-clear) became "this incident" and was cited for
 30 variables, but SUMMARY's evidence did not change (Claude's answer reused from cache, still blank). A variable's
