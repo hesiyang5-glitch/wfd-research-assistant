@@ -107,7 +107,10 @@ function cellHtml(cell, row) {
   const c = cell || { state: "not_run" };
   const stopNote = c.stopped_latest ? `<div><span class="cell-tag st-stopped">⏸ ${esc(L("最近一次已停止", "latest run stopped"))}</span></div>` : "";
   const roleNote = c.interpretation === "cross_model_review" ? ` <span class="badge warn" title="${esc(interpText("cross_model_review"))}">${L("跨模型复核", "cross-model")}</span>` : "";
-  const esTag = ["suggested", "disputed", "partially_valid", "no_supported_value"].includes(c.state) ? esBadge(c.evidence_status, c.evidence_recorded) : "";
+  // owner 2026-12-06 "去掉insufficient那个符号": the table cell no longer repeats "Insufficient" (the cell already says
+  // "no supported value" or "-9 Unknown"); the detail panel and exports still show every evidence status
+  const esTag = ["suggested", "disputed", "partially_valid", "no_supported_value"].includes(c.state) && c.evidence_status !== "INSUFFICIENT"
+    ? esBadge(c.evidence_status, c.evidence_recorded) : "";
   if (["suggested", "disputed", "partially_valid"].includes(c.state) && c.value) {
     return `<div class="cell-val st-${c.state}"><span class="mono">${c.code_statuses && c.code_statuses.length ? codeValHtml(c.value, c.code_statuses) : esc(c.value.slice(0, 48))}</span>${mrBadge(c.missing_reason)}${esTag}${c.state === "disputed" ? ` <span class="cell-tag st-disputed">${esc(cellText("disputed"))}</span>` : ""}${c.state === "partially_valid" ? ` <span class="cell-tag st-invalid_output" title="${esc(L("部分选项未通过验证，已被拒绝；保留的是有证据支持的选项", "Some selections failed validation and were rejected; the supported selections are kept"))}">${esc(cellText("partially_valid"))}</span>` : ""}${c.changed ? ` <span class="badge warn" title="${esc(L("上次", "previous") + ": " + (c.previous_value || "∅"))}">Δ</span>` : ""}${roleNote}</div>${stopNote}`;
   }
@@ -117,8 +120,9 @@ function cellHtml(cell, row) {
     ? `<div class="small cand-line">${L("可能", "possible")}: ${c.candidates.map((v) => `<button class="linkish mono" data-cand-sid="${c.suggestion_id}" data-cand-val="${esc(v)}" title="${esc(L("采纳此候选值（模型认为证据不足，需你判断）", "Accept this candidate (the model found it not well supported; your judgment)"))}">${esc(v.slice(0, 30))}</button>`).join(" ")}</div>` : "";
   return `<span class="cell-tag st-${esc(c.state)}">${icon} ${esc(cellText(c.state))}</span>${esTag}${roleNote}${stopNote}${cands}`;
 }
-// D-095 display (owner 2026-12-06 "只改显示"): when a provider's usual answer has no value but its whole-incident
-// reading (second channel) does, the table cell also shows that reading, clearly labelled. Display only: the cell's
+// D-095 display (owner 2026-12-06 "只改显示"; "去掉…insufficient那个符号"): when a provider's usual answer has no value
+// but its whole-incident reading (second channel) does, the table cell shows that reading INSTEAD, clearly labelled
+// (the usual channel's "no supported value / Insufficient" stays in the panel and the tooltip). Display only: the cell's
 // state, the comparison and exports are unchanged; accepting still goes through the panel.
 function wholeCellHtml(row, prov) {
   const c = (row.cells || {})[prov] || {};
@@ -1117,7 +1121,7 @@ async function tabReview(c, body) {
         ? `<td colspan="2" class="val sys-cell"><span class="cell-tag st-system">${esc(r.rule_missing ? L("无编码规则", "no codebook rule") : r.field_class === "analyst_note" ? L("分析员填写", "analyst note") : r.field_class === "derived" ? L("计算得出（非模型）", "derived (not model-coded)") : r.field_class === "admin" ? L("系统生成（非模型）", "generated (not model-coded)") : L("非模型编码", "not model-coded"))}</span>${sysBoth(r, sys)}</td>`
         : sys
         ? `<td colspan="2" class="val sys-cell"><span class="cell-tag st-system">${esc(sys.basis === "retrieval_only" ? L("仅候选证据（人工编码）", "candidates only (manual coding)") : sys.basis === "derived" ? L("计算得出", "derived") : sys.basis === "generated" ? L("系统生成", "generated") : sys.status)}</span>${sysBoth(r, sys)}</td>`
-        : `<td class="val pc-anthropic">${cellHtml((r.cells || {}).anthropic, r)}${wholeCellHtml(r, "anthropic")}</td><td class="val pc-openai">${cellHtml((r.cells || {}).openai, r)}${wholeCellHtml(r, "openai")}</td>`;
+        : `<td class="val pc-anthropic">${wholeCellHtml(r, "anthropic") || cellHtml((r.cells || {}).anthropic, r)}</td><td class="val pc-openai">${wholeCellHtml(r, "openai") || cellHtml((r.cells || {}).openai, r)}</td>`;
       if (r.manual && !(WB.open || new Set()).has(r.name)) {
         // D-083: researcher-entered variable, folded to one line in its codebook position
         const pre = s.status === "manual_prefill" && s.value ? `<span class="small muted">${L("表单日期预填：", "form date: ")}<span class="mono">${esc(s.value)}</span></span>` : "";

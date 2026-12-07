@@ -172,6 +172,8 @@ def main():
             o_txt = row.locator("td.pc-openai").inner_text()
             check("20 Claude's blank usual cell also shows its whole-incident reading, labelled",
                   ("whole-incident" in a_txt or "通读版" in a_txt) and "San Mateo County residents" in a_txt, a_txt)
+            check("20b the usual channel's 'no supported value / Insufficient' tags are not shown in that cell",
+                  not any(w in a_txt for w in ("无证据支持", "No supported value", "证据不足", "Insufficient")), a_txt)
             check("21 a cell with a usual value shows only that value", "whole-incident" not in o_txt and "通读版" not in o_txt, o_txt)
             ft = pg.locator("tr", has=pg.locator("b.var-name", has_text="FAILURE_TYPE")).first.inner_text()
             check("22 other variables unchanged", "通读版" not in ft and "whole-incident" not in ft.split("\n", 1)[-1], ft)
