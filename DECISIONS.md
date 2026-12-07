@@ -19,6 +19,10 @@ cell, never compared with the other channel or the other provider, never merged;
 other's answers (D-036). No web search by the model: only the case's stored sources, so every quote stays traceable.
 Counted in the estimate and the per-case budget like any request; a validated reply is cached by its own prompt.
 Setting `whole_incident_channel` (default on). About 10–15k input tokens per provider per run (~$0.05 each).
+**Live result 2026-12-06 (#78, job 131):** GPT's whole-incident SUMMARY covered the erroneous all-clear (SUPPORTED,
+valid). Claude's reply was cut off at one variable's output allowance (2,700 tokens, 1,458 of them thinking), discarded
+and not cached. Fix (branch `fix/whole-incident-output`, not merged): the whole-incident request gets the allowance of
+`WHOLE_INCIDENT_OUT_VARS` = 4 variables (6,300 for Claude); estimate and worst-case budget check use the same figure.
 
 ---
 

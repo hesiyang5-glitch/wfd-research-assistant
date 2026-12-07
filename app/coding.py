@@ -389,6 +389,9 @@ WHOLE_INCIDENT_VARS = ("SUMMARY",)
 WHOLE_INCIDENT_CHARS = 1500      # opening text per source
 WHOLE_INCIDENT_MAX_SOURCES = 40  # most sources in the request
 WHOLE_INCIDENT_MIN_SOURCES = 2   # fewer confirmed sources: the usual channel already covers them
+# output allowance of the whole-incident request, counted as this many variables: one variable's allowance (2,700) cut
+# off Claude's reply on #78 (a 150–250-word narrative with quotes from many sources, plus thinking) — 2026-12-06
+WHOLE_INCIDENT_OUT_VARS = 4
 
 
 def whole_incident_ids(case_id: int, pmap: dict) -> list[str]:
@@ -1057,7 +1060,8 @@ def _estimate_one(case, settings, prep, client, role) -> dict:
             prompt += "\n" + "x" * (len(fs) * 900)  # room for the primary model's suggestions (~250 tokens/variable)
         schema = build_batch_schema(fs, ids) if getattr(client, "supports_schema", False) else None
         t = estimate_tokens(system + prompt + _schema_text(client, schema))
-        mo = provider_max_tokens(client, len(fs), settings)
+        mo = provider_max_tokens(client, max(len(fs), WHOLE_INCIDENT_OUT_VARS) if bi in prep.get("whole_idx", ()) else len(fs),
+                                 settings)
         in_tok += t
         out_tok += len(fs) * 320  # typical reply size; D-038 added alternatives and missing evidence (was 260)
         out_max += mo
@@ -1338,7 +1342,7 @@ def run_coding(case: dict, settings: dict, client, job_id: int | None, log, budg
             if claude_required:
                 rschema = required_reply_schema(fs)
             est_in = estimate_tokens(system + prompt + _schema_text(client, rschema))
-            max_out = provider_max_tokens(client, len(fs), settings)
+            max_out = provider_max_tokens(client, max(len(fs), WHOLE_INCIDENT_OUT_VARS) if whole else len(fs), settings)
             # Worst case for this call: input estimate +25% and every allowed output token used.
             worst_cost = cost_usd(client.model, int(est_in * 1.25), max_out)
             if budget_cap is not None and worst_cost is None:
