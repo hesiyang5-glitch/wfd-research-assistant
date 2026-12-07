@@ -2,7 +2,7 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
-## 2026-12-06 — Blank cell shows only the whole-incident reading (branch `feature/whole-cell-only`, not merged) — D-095
+## 2026-12-06 — Blank cell shows only the whole-incident reading (merged to `main` 2026-12-06) — D-095
 - `web/app.js`: the reading replaces the usual channel's "no supported value / Insufficient" tags in that cell.
   Tests: test_whole_incident 26, test_visual pass.
 

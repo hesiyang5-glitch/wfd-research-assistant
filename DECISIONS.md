@@ -26,8 +26,8 @@ and not cached. Fix (merged to `main` 2026-12-06, owner "合并重跑"): the who
 **Display (owner 2026-12-06 "只改显示"; merged to `main` 2026-12-06, owner "合并"):** when a provider's usual
 answer has no value but its whole-incident reading does, the review-table cell also shows that reading, labelled
 "whole-incident" / "通读版", with its evidence status. Display only — the cell state, comparison, review category and
-exports are unchanged; accepting still goes through the panel. Then (owner "去掉78summeryinsufficient那个符号"; branch `feature/whole-cell-only`,
-not merged): in that case the cell shows the whole-incident reading INSTEAD of the usual channel's "no supported value /
+exports are unchanged; accepting still goes through the panel. Then (owner "去掉78summeryinsufficient那个符号"; merged to `main` 2026-12-06,
+owner "合并"): in that case the cell shows the whole-incident reading INSTEAD of the usual channel's "no supported value /
 Insufficient" tags; those stay in the panel.
 
 ---
