@@ -25,6 +25,8 @@ ADD_COLUMNS_5 = {"cases": [("batch_id", "INTEGER")]}
 MIGRATION_ID_6 = "2026-12-01-incident-check"  # D-078: incident check label per source
 ADD_COLUMNS_6 = {"sources": [("incident_label", "TEXT"), ("incident_note", "TEXT"), ("incident_quote", "TEXT"),
                              ("incident_model", "TEXT"), ("incident_checked_at", "REAL"), ("incident_hash", "TEXT")]}
+MIGRATION_ID_7 = "2026-12-07-deleted-cases"  # D-096: cases moved to "Deleted cases" (restorable; nothing erased)
+ADD_COLUMNS_7 = {"cases": [("deleted_at", "REAL"), ("deleted_by", "TEXT"), ("deleted_batch_id", "INTEGER")]}
 
 ADD_COLUMNS = {
     "runs": [("provider", "TEXT"), ("role", "TEXT"), ("group_id", "TEXT"), ("coding_mode", "TEXT"),
@@ -148,8 +150,15 @@ def migrate(c: sqlite3.Connection) -> list[str]:
             if name not in have:
                 c.execute(f"ALTER TABLE {table} ADD COLUMN {name} {typ}")
                 done.append(f"{table}.{name}")
+    n6 = len(done)
+    for table, cols in ADD_COLUMNS_7.items():
+        have = _cols(c, table)
+        for name, typ in cols:
+            if name not in have:
+                c.execute(f"ALTER TABLE {table} ADD COLUMN {name} {typ}")
+                done.append(f"{table}.{name}")
     for mid, n in ((MIGRATION_ID, n1), (MIGRATION_ID_2, n2 - n1), (MIGRATION_ID_3, n3 - n2), (MIGRATION_ID_4, n4 - n3),
-                   (MIGRATION_ID_5, n5 - n4), (MIGRATION_ID_6, len(done) - n5)):
+                   (MIGRATION_ID_5, n5 - n4), (MIGRATION_ID_6, n6 - n5), (MIGRATION_ID_7, len(done) - n6)):
         row = c.execute("SELECT status FROM schema_migrations WHERE id=?", (mid,)).fetchone()
         if not row:
             c.execute("INSERT INTO schema_migrations (id, applied_at, status, note) VALUES (?,?,?,?)",

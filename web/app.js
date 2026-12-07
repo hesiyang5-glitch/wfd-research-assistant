@@ -601,22 +601,47 @@ function statusBadge(job, caseStatus) {
   const cls = { done: "ok", running: "info", queued: "info", needs_input: "warn", failed: "bad", cancelled: "" }[job.status] || "";
   return `<span class="badge ${cls}" title="${esc(job.status)}">${esc(stText(JOB_TEXT, job.status))}${job.status === "running" ? " · " + esc(t("st_" + job.stage) || job.stage) : ""}</span>`;
 }
+// D-096: Edit mode on the Cases page — a small × on each case moves it to "Deleted cases" (restorable, nothing erased)
+let EDIT_CASES = false;
 async function renderCases() {
-  const [rows, batches] = await Promise.all([api("GET", "/api/cases"), api("GET", "/api/batches").catch(() => [])]);
+  const [rows, batches, deleted] = await Promise.all([api("GET", "/api/cases"), api("GET", "/api/batches").catch(() => []),
+    EDIT_CASES ? api("GET", "/api/cases?deleted=1").catch(() => []) : Promise.resolve([])]);
   const single = rows.filter((c) => !c.batch_id);
+  const busy = (c) => c.job && ["running", "queued"].includes(c.job.status);
+  const delCell = (c) => EDIT_CASES ? `<td class="del-cell">${busy(c)
+    ? `<span class="small muted" title="${esc(L("运行中或排队中的案例不能删除，请先停止", "A running or queued case cannot be deleted; stop it first"))}">—</span>`
+    : `<button class="del-x" data-del="${c.id}" data-name="${esc(c.name)}" title="${esc(L("删除这个案例（移到“已删除的案例”，可以恢复）", "Delete this case (moves it to Deleted cases; can be restored)"))}" aria-label="${esc(L("删除案例", "Delete case"))} ${c.id}">×</button>`}</td>` : "";
   const caseRow = (c) => `<tr class="click" data-id="${c.id}"><td>${c.id}</td><td><b>${esc(c.name)}</b><div class="small muted">${esc(c.location)} · ${esc(c.date_text)}</div></td>
-    <td>${statusBadge(c.job, c.status)}<div class="small" style="margin-top:4px">${statusPills(c.statuses)}</div></td><td>${c.n_sources}</td><td>${c.n_confirmed}</td><td class="small">${fmtTime(c.created_at)}</td></tr>`;
-  app.innerHTML = `<h1>${t("cases_title")}</h1>
+    <td>${statusBadge(c.job, c.status)}<div class="small" style="margin-top:4px">${statusPills(c.statuses)}</div></td><td>${c.n_sources}</td><td>${c.n_confirmed}</td><td class="small">${fmtTime(c.created_at)}</td>${delCell(c)}</tr>`;
+  const trash = EDIT_CASES ? `<h3>${L("已删除的案例", "Deleted cases")} <span class="small muted">${deleted.length}</span></h3>
+    <div class="panel" style="padding:0"><table><tbody>${deleted.map((c) => `<tr><td>${c.id}</td><td><b>${esc(c.name)}</b><div class="small muted">${esc(c.location)} · ${esc(c.date_text)}</div></td>
+      <td class="small muted">${L("删除于", "deleted")} ${fmtTime(c.deleted_at)}${c.deleted_batch_id ? ` · ${L("原批次", "from batch")} #${c.deleted_batch_id}` : ""}</td>
+      <td style="text-align:right"><button class="ghost" data-restore="${c.id}">${L("恢复", "Restore")}</button></td></tr>`).join("") || `<tr><td class="muted">${t("none")}</td></tr>`}</tbody></table></div>
+    <p class="small muted">${L("删除只是把案例移到这里：来源、结果、审核记录和费用都保留，可以随时恢复。", "Deleting only moves a case here: its sources, results, reviews and costs are kept, and it can be restored at any time.")}</p>` : "";
+  app.innerHTML = `<div class="row"><h1>${t("cases_title")}</h1><span class="spacer"></span><button id="editCases" class="${EDIT_CASES ? "" : "ghost"}">${EDIT_CASES ? L("完成", "Done") : L("编辑", "Edit")}</button></div>
     ${batches.length ? `<h3>${L("批次", "Batches")}</h3><div class="panel" style="padding:0"><table><thead><tr><th>${L("批次", "Batch")}</th><th>${L("案例", "Cases")}</th><th>${L("状态", "Status")}</th><th>${L("已花费", "Spent")}</th><th>${t("c_created")}</th></tr></thead>
       <tbody>${batches.map((b) => `<tr class="click" data-batch="${b.id}"><td><b>📁 ${esc(b.name)}</b><div class="small muted">${esc(L(RUN_MODES[b.run_mode]?.title[0] || "", RUN_MODES[b.run_mode]?.title[1] || ""))}${b.mode ? ` · ${esc(modeText(b.mode))}` : ""}</div></td>
         <td>${b.n_cases}</td><td class="small">${batchCounts(b.counts)}</td><td>${money(b.spent_usd)}</td><td class="small">${fmtTime(b.created_at)}</td></tr>`).join("")}</tbody></table></div>
       <h3>${L("单个案例", "Single cases")}</h3>` : ""}
     <div class="panel" style="padding:0">
-    <table><thead><tr><th>#</th><th>${t("c_name")}</th><th>${t("c_status")}</th><th>${t("c_sources")}</th><th>${t("c_confirmed")}</th><th>${t("c_created")}</th></tr></thead>
-    <tbody>${single.map(caseRow).join("") || `<tr><td colspan="6" class="muted">${t("none")}</td></tr>`}</tbody></table></div>`;
+    <table><thead><tr><th>#</th><th>${t("c_name")}</th><th>${t("c_status")}</th><th>${t("c_sources")}</th><th>${t("c_confirmed")}</th><th>${t("c_created")}</th>${EDIT_CASES ? "<th></th>" : ""}</tr></thead>
+    <tbody>${single.map(caseRow).join("") || `<tr><td colspan="${EDIT_CASES ? 7 : 6}" class="muted">${t("none")}</td></tr>`}</tbody></table></div>${trash}`;
+  $("#editCases").onclick = () => { EDIT_CASES = !EDIT_CASES; clearInterval(POLL); POLL = null; renderCases(); };
+  $$("button[data-del]").forEach((b) => (b.onclick = async (ev) => {
+    ev.stopPropagation();
+    const ok = await askDialog({ title: L(`删除案例 #${b.dataset.del}？`, `Delete case #${b.dataset.del}?`),
+      body: `<p>${L(`“${esc(b.dataset.name)}”会移到“已删除的案例”。来源、结果、审核、费用记录都保留，随时可以恢复。`,
+        `“${esc(b.dataset.name)}” moves to Deleted cases. Its sources, results, reviews and cost records are kept, and it can be restored at any time.`)}</p>`,
+      okText: L("删除", "Delete"), cancelText: L("取消", "Cancel") });
+    if (!ok) return;
+    try { await api("POST", `/api/cases/${b.dataset.del}/delete`, {}); toast(L("已移到“已删除的案例”", "Moved to Deleted cases")); renderCases(); } catch (e) { toast(e.message); }
+  }));
+  $$("button[data-restore]").forEach((b) => (b.onclick = async () => {
+    try { await api("POST", `/api/cases/${b.dataset.restore}/restore`, {}); toast(L("已恢复", "Restored")); renderCases(); } catch (e) { toast(e.message); }
+  }));
   $$("tr.click[data-id]").forEach((tr) => (tr.onclick = () => (location.hash = `#/case/${tr.dataset.id}/progress`)));
   $$("tr.click[data-batch]").forEach((tr) => (tr.onclick = () => (location.hash = `#/batch/${tr.dataset.batch}`)));
-  if (rows.some((c) => c.job && ["running", "queued"].includes(c.job.status))) POLL = setInterval(() => location.hash === "#/cases" && renderCases(), 4000);
+  if (!EDIT_CASES && rows.some((c) => c.job && ["running", "queued"].includes(c.job.status))) POLL = setInterval(() => location.hash === "#/cases" && renderCases(), 4000);
 }
 
 // D-057: status counts of a batch, e.g. "3 done · 1 running · 46 queued"
@@ -731,9 +756,10 @@ async function renderCase(id, tab) {
       <span class="small muted">${L("批次中第", "Case")} ${c.batch.pos} / ${c.batch.n}${L(" 个", "")}</span>
       <button class="small" id="prevCase" ${c.batch.prev ? "" : "disabled"} title="${esc(L("上一个案例（同一页签）", "Previous case (same tab)"))}">← ${L("上一个", "Previous")}</button>
       <button class="small" id="nextCase" ${c.batch.next ? "" : "disabled"} title="${esc(L("下一个案例（同一页签）", "Next case (same tab)"))}">${L("下一个", "Next")} →</button></div>` : "";
-  app.innerHTML = `<div class="row"><div>${c.batch ? `<a href="#/batch/${c.batch.id}" class="small">← 📁 ${esc(c.batch.name)}</a> <button class="small" id="leaveBatch" title="${esc(L("把这个案例从批次中移出，作为单个案例保留（所有结果都保留）", "Take this case out of the batch and keep it as a single case (all results are kept)"))}">${L("移出批次", "Remove from batch")}</button>` : ""}<h1>${esc(c.name)}</h1><div class="muted">${esc(c.location)} · ${esc(c.date_text)} · case #${c.id}</div></div>${nav}</div>
+  app.innerHTML = `<div class="row"><div>${c.batch ? `<a href="#/batch/${c.batch.id}" class="small">← 📁 ${esc(c.batch.name)}</a> <button class="small" id="leaveBatch" title="${esc(L("把这个案例从批次中移出，作为单个案例保留（所有结果都保留）", "Take this case out of the batch and keep it as a single case (all results are kept)"))}">${L("移出批次", "Remove from batch")}</button>` : ""}<h1>${esc(c.name)}</h1><div class="muted">${esc(c.location)} · ${esc(c.date_text)} · case #${c.id}</div>${c.deleted_at ? `<div style="margin-top:6px"><span class="badge warn">${L("这个案例在“已删除的案例”里，不能运行", "This case is in Deleted cases and cannot be run")}</span> <button class="small" id="restoreCase">${L("恢复", "Restore")}</button></div>` : ""}</div>${nav}</div>
     <div class="tabs">${tabs.map((x) => `<a href="#/case/${id}/${x}" class="${x === tab ? "active" : ""}">${t("tab_" + x)}</a>`).join("")}</div>
     <div id="tabBody"><div class="muted">${t("loading")}</div></div>`;
+  if ($("#restoreCase")) $("#restoreCase").onclick = async () => { try { await api("POST", `/api/cases/${c.id}/restore`, {}); toast(L("已恢复", "Restored")); renderCase(c.id, tab); } catch (e) { toast(e.message); } };
   if (c.batch) {
     // D-076: take the case out of its batch (kept as a single case; nothing is deleted)
     $("#leaveBatch").onclick = async () => {

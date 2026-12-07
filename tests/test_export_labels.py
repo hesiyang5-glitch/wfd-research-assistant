@@ -39,7 +39,7 @@ def _guard(self, addr):
 
 
 socket.socket.connect = _guard
-PIN_SCHEMA = "8c246264060d1f8e"  # D-078 (2026-12-01): + sources.incident_label/_note/_quote/_model/_checked_at/_hash (additive; without them 4c10fcbbe285bff5). D-072 (2026-11-30): + retrieval_diagnostics table and index (additive; without them 2bc86d125840b9e6). D-057 (2026-11-30): + batches table, cases.batch_id (additive; without them b07a226b09013245). D-045 (2026-11-13): + sources.language, sources.job_id (additive). Was 5f231bf5a2af2aad
+PIN_SCHEMA = "590575acad2a32ff"  # D-096 (2026-12-07): + cases.deleted_at/_by/deleted_batch_id (additive; without them 8c246264060d1f8e). D-078 (2026-12-01): + sources.incident_label/_note/_quote/_model/_checked_at/_hash (additive; without them 4c10fcbbe285bff5). D-072 (2026-11-30): + retrieval_diagnostics table and index (additive; without them 2bc86d125840b9e6). D-057 (2026-11-30): + batches table, cases.batch_id (additive; without them b07a226b09013245). D-045 (2026-11-13): + sources.language, sources.job_id (additive). Was 5f231bf5a2af2aad
 # Re-pinned 2026-11-13 (and 2026-11-12): the prompt changed DELIBERATELY for D-039 owner decisions (wfd-prompt-2026-11-13); a label-only
 # change must still leave these values identical.
 # re-pinned 2026-11-24: D-047 changed the prompt and the OpenAI schema DELIBERATELY (new analysis version)

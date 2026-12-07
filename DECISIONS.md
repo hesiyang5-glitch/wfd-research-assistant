@@ -4,6 +4,20 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
+## D-096 · 2026-12-07 · Delete cases from the Cases page (Edit → ×), restorable — Accepted for build (owner 2026-12-07 "设计一个编辑按钮，点击后可以删除案例历史的，在每个案例右侧出现小叉"); branch `feature/delete-cases`, NOT merged
+
+An **Edit** button on the Cases page shows a small × at the right of each single case; **Done** hides them. The × asks
+for confirmation in the app's own dialog, then moves the case to **Deleted cases** (listed below while editing, with
+**Restore**). Chosen as a soft delete because the project rule is to preserve user data: nothing is erased — sources,
+passages, results, reviews, runs, jobs and costs stay in the database (new columns `cases.deleted_at`, `deleted_by`,
+`deleted_batch_id`; additive migration `2026-12-07-deleted-cases`). A deleted case is left out of the case list, cannot
+be run (research / recode answer 409) and shows a "Restore" note on its own page. A case in a batch leaves the batch
+when deleted and returns to it on restore (if the batch still exists). A case with a running or queued job cannot be
+deleted (stop it first). Cases inside batches are deleted from the Cases list only after leaving their batch; the batch
+page has no × yet. Permanent erasure is not offered (would need its own decision).
+
+---
+
 ## D-095 · 2026-12-06 · Second channel for SUMMARY: read every confirmed this-incident source — Accepted for build (owner 2026-12-06 "像summery的text能不能直接交给模型来搜索理解之后生成答案，走两个通道" → "仅做summery"); merged to `main` 2026-12-06 (owner "合并部署 重跑")
 
 **Why.** The usual channel gives each variable ~8 passages chosen by a word search. For SUMMARY this missed the source

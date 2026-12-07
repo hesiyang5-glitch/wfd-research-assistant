@@ -324,3 +324,9 @@ tr.manual-group .mg-toggle { white-space: nowrap; }
 tr.manual-group .mg-arrow { color: var(--accent); font-weight: 600; display: inline-block; width: 1em; }
 tr.manual-group:hover .mg-arrow { transform: scale(1.15); }
 tr.manual-group .mg-names { opacity: .85; white-space: normal; overflow-wrap: anywhere; }
+
+/* D-096: small × to delete a case in Edit mode */
+.del-cell { width: 36px; text-align: right; }
+.del-x { border: 1px solid var(--line, #d0d7de); background: transparent; color: var(--muted, #6b7280); border-radius: 999px;
+  width: 24px; height: 24px; padding: 0; line-height: 20px; font-size: 16px; cursor: pointer; }
+.del-x:hover { color: #fff; background: #d64545; border-color: #d64545; }

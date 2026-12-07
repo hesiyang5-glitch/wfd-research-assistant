@@ -347,8 +347,10 @@ def case_statuses(cid: int) -> dict:
 
 
 @route("GET", "/api/cases")
-def api_cases(h, **_):
-    rows = db.q("SELECT * FROM cases ORDER BY id DESC")
+def api_cases(h, query=None, **_):
+    # D-096: deleted cases are listed only on request (the "Deleted cases" section), never with the others
+    deleted = ((query or {}).get("deleted") or [""])[0] == "1"
+    rows = db.q("SELECT * FROM cases WHERE deleted_at IS " + ("NOT NULL" if deleted else "NULL") + " ORDER BY id DESC")
     for c in rows:
         j = db.q1("SELECT id,status,stage,progress,message FROM jobs WHERE case_id=? ORDER BY id DESC LIMIT 1", (c["id"],))
         c["job"] = j
@@ -519,6 +521,38 @@ def check_run_mode(v) -> str:
     return v
 
 
+@route("POST", "/api/cases/{cid}/delete")
+def api_delete_case(h, cid, body=None, **_):
+    """D-096: move a case to "Deleted cases". Nothing is erased — sources, results, reviews, runs and costs stay in the
+    database and the case can be restored. Refused while the case has a running or queued job. A case in a batch
+    leaves the batch (remembered, so a restore puts it back)."""
+    c = db.q1("SELECT id, batch_id, deleted_at FROM cases WHERE id=?", (int(cid),))
+    if not c:
+        raise ApiError(404, "case not found")
+    if c["deleted_at"]:
+        return {"ok": True, "case_id": int(cid), "already": True}
+    if db.q1("SELECT id FROM jobs WHERE case_id=? AND status IN ('running','queued')", (int(cid),)):
+        raise ApiError(409, "this case has a running or queued job; stop it first, then delete")
+    db.update("cases", int(cid), {"deleted_at": time.time(), "deleted_by": getattr(h, "user", None),
+                                  "deleted_batch_id": c["batch_id"], "batch_id": None, "updated_at": time.time()})
+    return {"ok": True, "case_id": int(cid)}
+
+
+@route("POST", "/api/cases/{cid}/restore")
+def api_restore_case(h, cid, body=None, **_):
+    """D-096: bring a deleted case back, into its former batch if that batch still exists."""
+    c = db.q1("SELECT id, deleted_at, deleted_batch_id FROM cases WHERE id=?", (int(cid),))
+    if not c:
+        raise ApiError(404, "case not found")
+    if not c["deleted_at"]:
+        return {"ok": True, "case_id": int(cid), "already": True}
+    bid = c["deleted_batch_id"] if c["deleted_batch_id"] and db.q1("SELECT id FROM batches WHERE id=?",
+                                                                    (c["deleted_batch_id"],)) else None
+    db.update("cases", int(cid), {"deleted_at": None, "deleted_by": None, "deleted_batch_id": None, "batch_id": bid,
+                                  "updated_at": time.time()})
+    return {"ok": True, "case_id": int(cid), "batch_id": bid}
+
+
 @route("POST", "/api/cases/{cid}/leave_batch")
 def api_leave_batch(h, cid, body=None, **_):
     """D-076: take a case out of its batch. The case and everything in it (sources, results, reviews, jobs, costs) stay
@@ -574,6 +608,8 @@ def api_research(h, cid, body, **_):
     c = db.q1("SELECT * FROM cases WHERE id=?", (int(cid),))
     if not c:
         raise ApiError(404, "case not found")
+    if c.get("deleted_at"):  # D-096
+        raise ApiError(409, "this case is in Deleted cases; restore it before running it")
     st = json.loads(c["settings_json"] or "{}")
     # D-045: a re-run uses the case's own mode unless the request names one; cases from before D-045 analyze as before
     run_mode = check_run_mode(body.get("run_mode") or st.get("run_mode"))
@@ -615,6 +651,8 @@ def api_recode(h, cid, body, **_):
     c = db.q1("SELECT * FROM cases WHERE id=?", (int(cid),))
     if not c:
         raise ApiError(404, "case not found")
+    if c.get("deleted_at"):  # D-096
+        raise ApiError(409, "this case is in Deleted cases; restore it before running it")
     from .research import usable_passage_count
     active = db.q1("SELECT id FROM jobs WHERE case_id=? AND status IN ('queued','running')", (int(cid),))
     if not active and usable_passage_count(int(cid)) == 0:  # D-045: refuse before any job or paid request exists
