@@ -306,4 +306,13 @@ def run_incident_check(case: dict, settings: dict, job_id: int | None, log, budg
                 f"({', '.join(f'{LABEL_TEXT.get(k, k)} {v}' for k, v in sorted(rep['labels'].items()))}); "
                 f"{len(rep['excluded'])} excluded as about a different incident{': ' + ex if ex else ''}; "
                 f"cost ${rep['cost_usd']:.3f}" + (f"; {rep['cache_hits']} reused from earlier checks" if rep["cache_hits"] else ""))
+    try:  # D-091: free re-scoring of the sources not labelled, with the words of the confirmed ones
+        from .research import rescore_case
+        rs = rescore_case(case["id"])
+        rep["rescored"] = rs
+        if rs["rescored"]:
+            log("info", f"relevance score v2: {rs['rescored']} unlabelled source(s) re-scored with words from confirmed "
+                        f"sources ({', '.join(rs['learned'][:8])}); {rs['changed']} changed status")
+    except Exception as e:  # noqa: BLE001 - re-scoring is an aid; the check's result stands
+        log("warn", f"relevance re-scoring skipped: {e}")
     return rep

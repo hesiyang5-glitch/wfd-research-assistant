@@ -2,9 +2,14 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
-## 2026-12-06 — END_DATE researcher-entered and folded (branch `feature/end-date-manual`, not merged) — D-092
+## 2026-12-06 — END_DATE researcher-entered and folded (merged to `main` 2026-12-06) — D-092
 - `app/coding.py`: END_DATE in `MANUAL_ONLY`; `form_date(case, fields)`; END_DATE prefill from `date_end` only.
 - Tests: `test_manual_fields` 33 (2 new); `test_bulk_agreement` checks date normalization directly (no model-coded date variable is left). Full suite 55/56 (`test_providers`: no openai SDK here).
+## 2026-12-07 — Relevance score v2 (merged to `main` 2026-12-06) — D-091
+- New `app/relevance.py` (features, fitted weights, learned words). `app/research.py`: `assess_relevance` uses v2
+  (v1 kept in the reason; manual sources never irrelevant; reviewer settings kept), new `rescore_case`.
+  `app/incident_check.py`: re-scores unlabelled sources after each check (free, logged).
+- Tests: new `test_relevance_v2` (29). Full suite 55/56 pass; `test_providers` cannot run here (no openai SDK). New `tools/relevance_fit.py` (free re-fit; only run on an empty database here).
 
 ## 2026-12-07 — Source quality (branch `feature/source-quality`, contains D-089, not merged) — D-090
 - `app/research.py`: no pre-download rejection; official first; routine-business skip; same-headline limit; anti-bot /

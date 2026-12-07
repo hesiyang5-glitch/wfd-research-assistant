@@ -4,7 +4,7 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
-## D-092 · 2026-12-06 · END_DATE researcher-entered, folded with EVENT_DATE and DATE_APPROX — Accepted for build (owner 2026-12-06 "把enddate和2一起折叠"); branch `feature/end-date-manual`, NOT merged
+## D-092 · 2026-12-06 · END_DATE researcher-entered, folded with EVENT_DATE and DATE_APPROX — Accepted for build (owner 2026-12-06 "把enddate和2一起折叠"); merged to `main` 2026-12-06 (owner "合并12")
 
 END_DATE joins the researcher-entered variables (D-083): the models no longer code it, and the review table folds
 EVENT_DATE, END_DATE and DATE_APPROX (positions 2–4) into one line. Reading of the request: only researcher-entered rows
@@ -13,6 +13,42 @@ hidden. It is prefilled only from a full end date stored for the case (`date_end
 researcher to confirm — never copied from EVENT_DATE (the endpoint rule is still the open PI question, memo A /
 PI-M5). INCIDENT_DURATION is still derived from two confirmed dates only, so it stays blank until a researcher enters
 END_DATE. Earlier model END_DATE output stays stored and openable. Not built on `feature/relevance-v2` (independent).
+## D-091 · 2026-12-07 · Relevance score v2 (event date, place + alert words together, words of confirmed sources) — Accepted for build (owner 2026-12-07 "可否从新设计相关度打分使其更有效？" → "分支做"); merged to `main` 2026-12-06 (owner "合并12")
+
+**Why.** The old score (v1: name words 50 % + place 30 % + year 20 %) did not separate sources about this incident from
+the rest. Measured on 313 sources from 9 cases that the incident check (D-090) had labelled (this incident = 109;
+background, different incident, unrelated = 204; "unsure" left out): AUC 0.48 — no better than chance; at "relevant"
+(≥ 0.6) only 36 % were about this incident.
+
+**What v2 looks at** (free, no model; `app/relevance.py`): the event's own date (day + month, or numeric); place and
+alert/hazard words in the SAME paragraph (with or without the date); words typical of the sources the incident check
+already confirmed in this case ("learned", e.g. Ferndale, Humboldt, sheriff; used once ≥ 2 are confirmed, never the
+source's own label); minus routine government business and archive/list pages spanning ≥ 6 years. Title, "only other
+years" and the "what happened" words are computed and shown but weigh 0 (fitted weight ≈ 0, or not measurable yet:
+no case had a "what happened" text). Weights are a logistic regression fitted with one whole case left out at a time.
+
+**Measured (leave-one-case-out, same 313 sources):**
+
+| | AUC | "relevant" share about this incident | this-incident sources set irrelevant |
+|---|---|---|---|
+| v1 | 0.48 | 36 % (≥ 0.6) | — |
+| v2 before any confirmed source | 0.69 | 78 % (≥ 0.5) | 0 (see rule below) |
+| v2 with learned words | 0.92 | 89 % (≥ 0.5) | 0 of 109 (< 0.08) |
+
+Targets set before building: "relevant" ≥ 70 % about this incident — met; this-incident sources missed ≤ 5 % — met at
+the "irrelevant" line (0 %), but 24 % of this-incident sources score below "relevant" with learned words and are only
+"uncertain" (still used and still checked).
+
+**Rules.** relevant ≥ 0.5; uncertain ≥ 0.08; else irrelevant. Before any source is confirmed, v2 alone sets
+"irrelevant" only when there is no event date, no place + alert words together AND the old v1 score is < 0.4 (0 of 109
+this-incident sources). A source the researcher added is never set irrelevant by the score; a reviewer's own setting is
+never overwritten; v1 stays in the reason for comparison. After each incident check, the sources it has not labelled are
+re-scored with the learned words (free; logged). The incident check still reads low-scored sources with real text
+(D-090), so the score never drops a source on its own when the check runs.
+
+**Limits.** 9 cases, mostly U.S. alert/notification failures; the weights may not suit other hazards or languages.
+The fit used the first 2,800 characters of each source; the app takes the higher of the opening and the whole text.
+Not used for the reading order before download (search results have no text). Re-fit when more labelled cases exist.
 
 ---
 
