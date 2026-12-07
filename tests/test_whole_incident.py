@@ -127,6 +127,63 @@ def main():
     p4 = coding.prepare(db.q1("SELECT * FROM cases WHERE id=?", (cid,)), st, ["FAILURE_TYPE"])
     check("19 not requested when SUMMARY is not coded", not p4["whole_idx"])
 
+    print("\n[5] review table shows the second channel when the usual answer is blank (display only)")
+
+    class OnlyWhole(Rec):  # usual channel: no value for SUMMARY; whole-incident reading: a value
+        def complete(self, system, user, max_tokens=4000):
+            keep = self.policy
+            if "READING MODE: WHOLE INCIDENT" not in user:
+                self.policy = {k: v for k, v in keep.items() if k != "SUMMARY"}
+            try:
+                return super().complete(system, user, max_tokens)
+            finally:
+                self.policy = keep
+    cid5, st5, _ = new_case("z", [("Forum", FORUM, "this_incident"), ("Chronicle", CHRON, "this_incident")])
+    coding.run_coding_plan(db.q1("SELECT * FROM cases WHERE id=?", (cid5,)), st5,
+                           [(OnlyWhole("anthropic", "claude-sonnet-5-5", pol), "independent"),
+                            (Rec("openai", "gpt-6.1-sol", pol), "independent")], None, lambda *a: None, 50, VARS,
+                           mode="dual_independent")
+    import os
+    import subprocess
+    import sys
+    import urllib.request
+    port = 8797
+    env = {**os.environ, "WFD_PORT": str(port)}
+    env.pop("WFD_PASSWORD", None)
+    srv = subprocess.Popen([sys.executable, "-m", "app.server"], cwd=str(base.ROOT), env=env, stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT)
+    try:
+        for _ in range(60):
+            try:
+                urllib.request.urlopen(f"http://127.0.0.1:{port}/healthz", timeout=1)
+                break
+            except Exception:
+                time.sleep(0.5)
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as p:
+            b = p.chromium.launch()
+            pg = b.new_page(viewport={"width": 1500, "height": 900})
+            errors = []
+            pg.on("pageerror", lambda e: errors.append(str(e)))
+            pg.goto(f"http://127.0.0.1:{port}/#/case/{cid5}/review")
+            pg.wait_for_selector("td.pc-anthropic")
+            row = pg.locator("tr", has=pg.locator("b.var-name", has_text="SUMMARY")).first
+            a_txt = row.locator("td.pc-anthropic").inner_text()
+            o_txt = row.locator("td.pc-openai").inner_text()
+            check("20 Claude's blank usual cell also shows its whole-incident reading, labelled",
+                  ("whole-incident" in a_txt or "通读版" in a_txt) and "San Mateo County residents" in a_txt, a_txt)
+            check("21 a cell with a usual value shows only that value", "whole-incident" not in o_txt and "通读版" not in o_txt, o_txt)
+            ft = pg.locator("tr", has=pg.locator("b.var-name", has_text="FAILURE_TYPE")).first.inner_text()
+            check("22 other variables unchanged", "通读版" not in ft and "whole-incident" not in ft.split("\n", 1)[-1], ft)
+            pg.screenshot(path=str(base.TMP / "whole_cell.png"))
+            check("23 no JavaScript errors", not errors, errors)
+            b.close()
+    finally:
+        srv.terminate()
+    ss5 = coding.suggestion_sets(cid5)["SUMMARY"]
+    check("24 display only: Claude's cell state stays 'no supported value'", ss5["cells"]["anthropic"]["state"] == "no_supported_value",
+          ss5["cells"]["anthropic"]["state"])
+
     print(f"\n{len(PASS)} passed, {len(FAIL)} failed")
     if FAIL:
         print("FAILED:\n  " + "\n  ".join(FAIL))

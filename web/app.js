@@ -117,6 +117,16 @@ function cellHtml(cell, row) {
     ? `<div class="small cand-line">${L("可能", "possible")}: ${c.candidates.map((v) => `<button class="linkish mono" data-cand-sid="${c.suggestion_id}" data-cand-val="${esc(v)}" title="${esc(L("采纳此候选值（模型认为证据不足，需你判断）", "Accept this candidate (the model found it not well supported; your judgment)"))}">${esc(v.slice(0, 30))}</button>`).join(" ")}</div>` : "";
   return `<span class="cell-tag st-${esc(c.state)}">${icon} ${esc(cellText(c.state))}</span>${esTag}${roleNote}${stopNote}${cands}`;
 }
+// D-095 display (owner 2026-12-06 "只改显示"): when a provider's usual answer has no value but its whole-incident
+// reading (second channel) does, the table cell also shows that reading, clearly labelled. Display only: the cell's
+// state, the comparison and exports are unchanged; accepting still goes through the panel.
+function wholeCellHtml(row, prov) {
+  const c = (row.cells || {})[prov] || {};
+  if (["suggested", "disputed", "partially_valid"].includes(c.state) && c.value) return "";
+  const w = (row.providers || []).find((m) => m.interpretation === "whole_incident" && (m.provider === "openai_compatible" ? "openai" : m.provider) === prov && m.value);
+  if (!w) return "";
+  return `<div class="cell-val whole-alt" title="${esc(L("常规通道没有给出答案；这是该模型通读全部本事件来源后的建议（第二通道），未参与比较，点开右侧面板可采纳", "The usual channel gave no value; this is the same model's whole-incident reading (second channel), not compared — open the panel to accept it"))}"><span class="badge info">${L("通读版", "whole-incident")}</span> <span class="mono">${esc(w.value.slice(0, 48))}…</span>${esBadge(w.evidence_status, true)}</div>`;
+}
 const availModes = () => (STATUS.modes || []).filter((m) => m.available);
 function providerCostRows(e) {
   return (e.providers || []).map((p) => `<div>${esc(provCoding(p.provider))}<br><span class="small muted">${esc(PROV[p.provider] || p.provider)} ${L("模型", "model")}: <span class="mono">${esc(p.model)}</span></span>${p.reasoning_effort ? `<br><span class="small muted" title="${esc(L("GPT 模型可以使用的内部推理量；越高可能越贵。", "How much internal reasoning the GPT model may use; higher can cost more."))}">${L("OpenAI 推理强度", "OpenAI reasoning effort")}: ${esc(p.reasoning_effort)}</span>` : ""}</div>
@@ -1107,7 +1117,7 @@ async function tabReview(c, body) {
         ? `<td colspan="2" class="val sys-cell"><span class="cell-tag st-system">${esc(r.rule_missing ? L("无编码规则", "no codebook rule") : r.field_class === "analyst_note" ? L("分析员填写", "analyst note") : r.field_class === "derived" ? L("计算得出（非模型）", "derived (not model-coded)") : r.field_class === "admin" ? L("系统生成（非模型）", "generated (not model-coded)") : L("非模型编码", "not model-coded"))}</span>${sysBoth(r, sys)}</td>`
         : sys
         ? `<td colspan="2" class="val sys-cell"><span class="cell-tag st-system">${esc(sys.basis === "retrieval_only" ? L("仅候选证据（人工编码）", "candidates only (manual coding)") : sys.basis === "derived" ? L("计算得出", "derived") : sys.basis === "generated" ? L("系统生成", "generated") : sys.status)}</span>${sysBoth(r, sys)}</td>`
-        : `<td class="val pc-anthropic">${cellHtml((r.cells || {}).anthropic, r)}</td><td class="val pc-openai">${cellHtml((r.cells || {}).openai, r)}</td>`;
+        : `<td class="val pc-anthropic">${cellHtml((r.cells || {}).anthropic, r)}${wholeCellHtml(r, "anthropic")}</td><td class="val pc-openai">${cellHtml((r.cells || {}).openai, r)}${wholeCellHtml(r, "openai")}</td>`;
       if (r.manual && !(WB.open || new Set()).has(r.name)) {
         // D-083: researcher-entered variable, folded to one line in its codebook position
         const pre = s.status === "manual_prefill" && s.value ? `<span class="small muted">${L("表单日期预填：", "form date: ")}<span class="mono">${esc(s.value)}</span></span>` : "";
