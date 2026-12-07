@@ -4,7 +4,7 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
-## D-095 · 2026-12-06 · Second channel for SUMMARY: read every confirmed this-incident source — Accepted for build (owner 2026-12-06 "像summery的text能不能直接交给模型来搜索理解之后生成答案，走两个通道" → "仅做summery"); branch `feature/summary-whole-incident`, NOT merged
+## D-095 · 2026-12-06 · Second channel for SUMMARY: read every confirmed this-incident source — Accepted for build (owner 2026-12-06 "像summery的text能不能直接交给模型来搜索理解之后生成答案，走两个通道" → "仅做summery"); merged to `main` 2026-12-06 (owner "合并部署 重跑")
 
 **Why.** The usual channel gives each variable ~8 passages chosen by a word search. For SUMMARY this missed the source
 describing the named event when its wording differs from the definition and case name (#78: "mistaken message" vs

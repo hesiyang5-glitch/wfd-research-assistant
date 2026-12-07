@@ -2,7 +2,7 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
-## 2026-12-06 — Second channel for SUMMARY (branch `feature/summary-whole-incident`, not merged) — D-095
+## 2026-12-06 — Second channel for SUMMARY (merged to `main` 2026-12-06) — D-095
 - `app/coding.py`: `WHOLE_INCIDENT_VARS`, `whole_incident_ids`, `batch_prompt`; `prepare` adds the whole-incident batch;
   `run_coding` stores it as interpretation `whole_incident` (no omitted-variable follow-up for it); `suggestion_sets`
   keeps it out of cells/comparison and lists it in members. `app/export.py`: second channel listed last.
