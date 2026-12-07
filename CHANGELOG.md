@@ -2,6 +2,10 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
+## 2026-12-06 — SUMMARY's evidence search uses the incident's own words (branch `fix/summary-incident-query`, not merged) — D-094
+- `app/coding.py`: `INCIDENT_QUERY_VARS`; `build_batches` adds case name / details / aliases to those variables' search.
+- Tests: new `test_summary_query` (4). Full suite 57/58 (`test_providers`: no openai SDK here).
+
 ## 2026-12-06 — Incident check accepts headline quotes for "this incident" (merged to `main` 2026-12-06) — D-093
 - `app/incident_check.py`: `parse_reply(..., titles)`, `title_repair`, `repair_title_quotes` (free, at the start of each
   check and on cache reuse). Tests: new `test_title_quote` (15); incident_check 31, source_quality 51, pipeline 44,

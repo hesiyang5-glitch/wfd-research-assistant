@@ -378,6 +378,10 @@ def _norm_text(t: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", (t or "").lower()).strip()
 
 
+# D-094: variables that narrate the incident as a whole; their evidence search adds the incident's own words
+INCIDENT_QUERY_VARS = ("SUMMARY",)
+
+
 def build_batches(case_id: int, fields: list[dict], settings: dict, diag: list | None = None):
     passages = load_case_passages(case_id)
     from .retrieval import get_index
@@ -388,12 +392,19 @@ def build_batches(case_id: int, fields: list[dict], settings: dict, diag: list |
     background = {r["id"] for r in db.q("SELECT id FROM sources WHERE case_id=? AND incident_label='background'", (case_id,))}
     incident = {r["id"] for r in db.q("SELECT id FROM sources WHERE case_id=? AND incident_label IN "
                                       "('this_incident','kept_by_reviewer')", (case_id,))}
+    crow = db.q1("SELECT name, details, aliases FROM cases WHERE id=?", (case_id,)) or {}
     per_var = {}
     for f in fields:
         # D-064: at most MAX_PASSAGES_PER_SOURCE of a variable's k passages from one source, so one very long document
         # (e.g. an unrelated 600-page report) cannot fill every place; the next-best passages from other sources
         # take the freed places. Order (best first) is kept.
         q = variable_query(f)
+        if f["name"] in INCIDENT_QUERY_VARS:
+            # D-094: a variable that narrates the incident as a whole has a definition with no words of THIS incident
+            # ("concise factual narrative ... circumstances"), so its search also uses the incident's own name, the
+            # researcher's "what happened" text and aliases (twice, to weigh as much as the definition)
+            ident = " ".join(x for x in (crow.get("name"), crow.get("details"), crow.get("aliases")) if x)
+            q = f"{q} {ident} {ident}"
         hits = index.search(q, k=k * 4)
         _deep: list = []
 

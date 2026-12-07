@@ -4,6 +4,21 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
+## D-094 · 2026-12-06 · SUMMARY's evidence search uses the incident's own words — Proposed (found while re-analysing #78 after D-093); branch `fix/summary-incident-query`, NOT merged
+
+**Problem.** After D-093, #78's S4288 (the article on the mistaken all-clear) became "this incident" and was cited for
+30 variables, but SUMMARY's evidence did not change (Claude's answer reused from cache, still blank). A variable's
+evidence search uses its codebook definition; SUMMARY's ("a concise, factual narrative … circumstances, nature, and
+consequences of the warning failure") has no word of THIS incident, so with ~30 this-incident sources the passages
+that read most like a narrative (the town-hall forum) win, not the one that describes the named event.
+
+**Rule.** For variables that narrate the incident as a whole (`INCIDENT_QUERY_VARS`, now only SUMMARY) the search also
+uses the case's own name, the researcher's "what happened" text and aliases. Every other variable is unchanged. The
+usual limits (3 per source, background 2, this-incident first) still apply. SUMMARY's evidence changes, so its next
+analysis is a new paid request (not reused).
+
+---
+
 ## D-093 · 2026-12-06 · Incident check: a headline quote counts for "this incident"; earlier results repaired free — Accepted for build (owner 2026-12-06 "在分支做修复"); merged to `main` 2026-12-06 (owner "合并到 main；重新分析78")
 
 **Problem.** The incident check shows the model each source's TITLE and opening text and asks for an exact quote as
