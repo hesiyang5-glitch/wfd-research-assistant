@@ -4,7 +4,7 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
-## D-093 · 2026-12-06 · Incident check: a headline quote counts for "this incident"; earlier results repaired free — Accepted for build (owner 2026-12-06 "在分支做修复"); branch `fix/incident-title-quote`, NOT merged
+## D-093 · 2026-12-06 · Incident check: a headline quote counts for "this incident"; earlier results repaired free — Accepted for build (owner 2026-12-06 "在分支做修复"); merged to `main` 2026-12-06 (owner "合并到 main；重新分析78")
 
 **Problem.** The incident check shows the model each source's TITLE and opening text and asks for an exact quote as
 proof. The proof was looked for in the body text only. When the model quoted the headline, the quote was "not found"

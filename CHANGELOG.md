@@ -2,7 +2,7 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
-## 2026-12-06 — Incident check accepts headline quotes for "this incident" (branch `fix/incident-title-quote`, not merged) — D-093
+## 2026-12-06 — Incident check accepts headline quotes for "this incident" (merged to `main` 2026-12-06) — D-093
 - `app/incident_check.py`: `parse_reply(..., titles)`, `title_repair`, `repair_title_quotes` (free, at the start of each
   check and on cache reuse). Tests: new `test_title_quote` (15); incident_check 31, source_quality 51, pipeline 44,
   relevance_v2 29 pass.
