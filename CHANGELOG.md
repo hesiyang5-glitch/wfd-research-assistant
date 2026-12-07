@@ -2,7 +2,7 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
-## 2026-12-06 — Whole-incident request gets a larger output allowance (branch `fix/whole-incident-output`, not merged) — D-095
+## 2026-12-06 — Whole-incident request gets a larger output allowance (merged to `main` 2026-12-06) — D-095
 - Claude's #78 whole-incident reply was cut off at 2,700 tokens. `WHOLE_INCIDENT_OUT_VARS` = 4 in `run_coding` and the
   estimate. Tests: test_whole_incident 20, test_costs 32, test_thinking_tokens 15, test_claude_structured 28,
   test_omitted_followup 14 pass.
