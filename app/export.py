@@ -105,7 +105,8 @@ def case_results(case_id: int) -> dict:
         providers = sorted([{**m, "provider_label": PROVIDER_LABELS.get(m.get("provider"), m.get("provider")),
                              "interpretation": interpretation_of(m),
                              "interpretation_label": INTERPRETATION_LABELS.get(interpretation_of(m), "")}
-                            for m in ss.get("members", []) if m.get("provider")], key=lambda m: m["provider"])
+                            for m in ss.get("members", []) if m.get("provider")],
+                           key=lambda m: (m.get("interpretation") == "whole_incident", m["provider"]))  # D-095: second channel last
         cat = review_category(f, s, r)
         if cat == "insufficient" and s is None and not analyzed:
             cat = "not_analyzed"

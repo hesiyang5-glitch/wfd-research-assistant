@@ -64,6 +64,7 @@ def load_pricing() -> dict:
 
 
 DEFAULT_SETTINGS = {
+    "whole_incident_channel": True,  # D-095: second channel for SUMMARY (reads every confirmed source)
     "search_provider": "auto",          # auto (= claude, D-080) | claude | brave | tavily | searxng | none
     "model_provider": "auto",           # auto | anthropic | openai | none
     "model_name": "claude-sonnet-5-5",

@@ -133,6 +133,7 @@ python3 -m tests.test_alert_text_search # follow-up round asks for the alert tex
 python3 -m tests.test_inferred_guidance # models give INFERRED suggestions from indirect, case-specific signals (D-088)
 python3 -m tests.test_fill_incident   # evidence places filled past the limits; this-incident sources first (D-089)
 python3 -m tests.test_summary_query   # SUMMARY's evidence search also uses the incident's name / what happened / aliases (D-094)
+python3 -m tests.test_whole_incident  # second channel for SUMMARY: reads every confirmed this-incident source; shown beside, not compared (D-095)
 python3 -m tests.test_source_quality  # read by incident check, routine-business skip, anti-bot pages, what happened, kinds-of-sources check, zip upload, types by address (D-090)
 python3 -m tools.source_coverage refs.json sources.json # free: share of researchers' sources found / read / kept / cited (D-090)
 python3 -m tests.test_relevance_v2   # relevance score v2: event date, place+alert words together, learned words, re-scoring (D-091)

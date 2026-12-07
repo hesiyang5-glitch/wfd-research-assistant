@@ -381,6 +381,47 @@ def _norm_text(t: str) -> str:
 # D-094: variables that narrate the incident as a whole; their evidence search adds the incident's own words
 INCIDENT_QUERY_VARS = ("SUMMARY",)
 
+# D-095 (owner 2026-12-06 "仅做summery"): a second channel for SUMMARY — besides the usual ~8 searched passages, each
+# provider also reads the opening text of EVERY source the incident check confirmed as this incident and writes its own
+# suggestion. Same rules, same validation (exact quotes with passage ids), stored as interpretation "whole_incident",
+# shown beside the usual suggestion, never compared or merged with it.
+WHOLE_INCIDENT_VARS = ("SUMMARY",)
+WHOLE_INCIDENT_CHARS = 1500      # opening text per source
+WHOLE_INCIDENT_MAX_SOURCES = 40  # most sources in the request
+WHOLE_INCIDENT_MIN_SOURCES = 2   # fewer confirmed sources: the usual channel already covers them
+
+
+def whole_incident_ids(case_id: int, pmap: dict) -> list[str]:
+    """Passage ids making up the opening WHOLE_INCIDENT_CHARS of each confirmed this-incident source (oldest id first),
+    or [] when fewer than WHOLE_INCIDENT_MIN_SOURCES are confirmed."""
+    srcs = db.q("SELECT id FROM sources WHERE case_id=? AND incident_label IN ('this_incident','kept_by_reviewer') "
+                "AND excluded=0 AND fetch_status='ok' AND duplicate_of IS NULL ORDER BY id", (case_id,))
+    by_src: dict[int, list] = {}
+    for pid, p in pmap.items():
+        by_src.setdefault(p["source_id"], []).append(p)
+    out, n_src = [], 0
+    for r in srcs:
+        ps = sorted(by_src.get(r["id"], []), key=lambda p: p.get("seq") or 0)
+        if not ps:
+            continue
+        n_src += 1
+        if n_src > WHOLE_INCIDENT_MAX_SOURCES:
+            break
+        used = 0
+        for p in ps:
+            out.append(p["id"])
+            used += len(p["text"])
+            if used >= WHOLE_INCIDENT_CHARS:
+                break
+    return out if n_src >= WHOLE_INCIDENT_MIN_SOURCES else []
+
+
+WHOLE_INCIDENT_NOTE = (
+    "## READING MODE: WHOLE INCIDENT\nBelow is the opening text of EVERY source confirmed to be about this incident "
+    "(not passages picked by a word search). Read all of it before answering, so the account covers what the sources "
+    "together say happened, including the specific event the incident is named for. All rules still apply: only what "
+    "the passages establish, exact quotes with passage ids.\n\n")
+
 
 def build_batches(case_id: int, fields: list[dict], settings: dict, diag: list | None = None):
     passages = load_case_passages(case_id)
@@ -573,6 +614,12 @@ def source_inventory(pmap: dict, src_meta: dict) -> str:
     return head + "\n" + "\n".join(lines) + more
 
 
+def batch_prompt(case: dict, fs: list[dict], ids: list[str], prep: dict, bi: int) -> str:
+    """D-095: the prompt for batch `bi` of a prepared job; whole-incident batches carry their reading note."""
+    pr = make_prompt(case, fs, ids, prep["pmap"], prep["smeta"])
+    return (WHOLE_INCIDENT_NOTE + pr) if bi in prep.get("whole_idx", ()) else pr
+
+
 def make_prompt(case: dict, fields: list[dict], ids: list[str], pmap: dict, src_meta: dict) -> str:
     specs = "\n\n".join(field_spec_text(f) for f in fields)
     ev = "\n\n".join(passage_block(pmap[i], src_meta) for i in ids)
@@ -617,6 +664,7 @@ ROLE_NOTES = {  # legacy role labels, kept only to describe historical rows
     "reviewer": "CROSS-MODEL REVIEW — saw another model's suggestions before answering; not independent (audit only)",
 }
 INTERPRETATION_LABELS = {"independent": "Independent provider result",
+                         "whole_incident": "Whole-incident reading (second channel: every confirmed source)",
                          "cross_model_review": "Cross-model review (audit only — saw another model's answer)"}
 
 
@@ -872,8 +920,15 @@ def prepare(case: dict, settings: dict, variables: list[str] | None = None) -> d
     smeta = source_meta(case["id"])
     snap = evidence_snapshot(case["id"], pmap, smeta, codebook, settings, index)
     record_retrieval_diagnostics(case["id"], snap, diag)
+    whole_idx: set = set()
+    wfs = [f for f in model_fields if f["name"] in WHOLE_INCIDENT_VARS]
+    if wfs and settings.get("whole_incident_channel", True):
+        wids = whole_incident_ids(case["id"], pmap)
+        if wids:
+            batches = list(batches) + [(wfs, wids)]
+            whole_idx.add(len(batches) - 1)
     return {"schema": schema, "targets": targets, "model_fields": model_fields, "batches": batches, "pmap": pmap,
-            "index": index, "per_var": per_var, "smeta": smeta, "codebook": codebook,
+            "index": index, "per_var": per_var, "smeta": smeta, "codebook": codebook, "whole_idx": whole_idx,
             "evidence_snapshot_id": snap, "analysis_spec_id": analysis_spec(codebook, settings)}
 
 
@@ -996,8 +1051,8 @@ def _estimate_one(case, settings, prep, client, role) -> dict:
     in_tok = out_tok = out_max = 0
     uncached = 0
     hi_new = 0.0
-    for fs, ids in prep["batches"]:
-        prompt = make_prompt(case, fs, ids, prep["pmap"], prep["smeta"])
+    for bi, (fs, ids) in enumerate(prep["batches"]):
+        prompt = batch_prompt(case, fs, ids, prep, bi)
         if role == "reviewer":
             prompt += "\n" + "x" * (len(fs) * 900)  # room for the primary model's suggestions (~250 tokens/variable)
         schema = build_batch_schema(fs, ids) if getattr(client, "supports_schema", False) else None
@@ -1241,7 +1296,12 @@ def run_coding(case: dict, settings: dict, client, job_id: int | None, log, budg
         last_sig, abort_reason, preflight_done = None, None, False
         default_attempts = 3 if provider == "openai" else 4
         stop_reason = None
+        whole_idx = prep.get("whole_idx", set())
+        base_meta, base_interp = meta, interp
         for bi, (fs, ids) in enumerate(batches):
+            whole = bi in whole_idx  # D-095: second channel (whole incident) for SUMMARY
+            interp = "whole_incident" if whole else base_interp
+            meta = {**base_meta, "interpretation": interp}
             if stop_reason is None:
                 if cancelled():
                     stop_reason = "the whole job was cancelled"
@@ -1268,7 +1328,7 @@ def run_coding(case: dict, settings: dict, client, job_id: int | None, log, budg
                 for f in fs:
                     _store(case["id"], run_id, f["name"], "", "model_error", abort_reason, basis="none", meta=meta)
                 continue
-            prompt = make_prompt(case, fs, ids, pmap, smeta)
+            prompt = batch_prompt(case, fs, ids, prep, bi)
             if role == "reviewer":
                 prompt += review_block(fs, primary_rows or {}, (primary_rows or {}).get("_label", "primary model"))
             rschema = build_batch_schema(fs, ids) if getattr(client, "supports_schema", False) else None
@@ -1439,7 +1499,7 @@ def run_coding(case: dict, settings: dict, client, job_id: int | None, log, budg
                            "source_type": (smeta.get(pmap[i]["source_id"]) or {}).get("source_type") or ""} for i in ids}
             all_valid = True
             missing = [f for f in fs if by_name.get(f["name"]) is None]
-            followup = bool(missing) and bi not in topup_of and stop_reason is None and abort_reason is None
+            followup = bool(missing) and bi not in topup_of and not whole and stop_reason is None and abort_reason is None
             if followup:
                 # D-055 (owner decision 2026-11-29): a complete, readable reply that left variables out gets ONE
                 # follow-up request for just those variables (same evidence and rules), sent through the same budget,
@@ -1504,7 +1564,10 @@ def run_coding(case: dict, settings: dict, client, job_id: int | None, log, budg
                 rt = resp.get("reasoning_tokens")
                 out_used = f", {resp.get('output_tokens')} of {max_out} output tokens" + \
                            (f" ({rt} reasoning)" if rt is not None else "")
-            log("info", f"coded batch {bi+1}/{len(batches)} [{PROVIDER_DISPLAY.get(provider, provider)}] ({len(fs)} variables, {len(ids)} passages{out_used})")
+            log("info", f"coded batch {bi+1}/{len(batches)} [{PROVIDER_DISPLAY.get(provider, provider)}] ({len(fs)} variables, {len(ids)} passages{out_used})"
+                        + (" — whole-incident reading (second channel for " + ", ".join(f["name"] for f in fs) + ")" if whole else ""))
+    if client is not None:
+        meta, interp = base_meta, base_interp
     report["spent_usd"] = round(report["spent_usd"], 4)
     if derive:
         derive_fields(case, schema, run_id, targets, group_id=group_id)
@@ -1745,7 +1808,8 @@ def suggestion_sets(case_id: int) -> dict:
         by_var.setdefault(s["variable"], []).append(_load_row(s))
     out = {}
     for var, ss in by_var.items():
-        prov_rows = [x for x in ss if x.get("provider")]
+        whole_rows = [x for x in ss if x.get("provider") and x.get("interpretation") == "whole_incident"]
+        prov_rows = [x for x in ss if x.get("provider") and x.get("interpretation") != "whole_incident"]
         sys_rows = [x for x in ss if not x.get("provider")]
         cells = {}
         for col in ("anthropic", "openai"):
@@ -1793,6 +1857,11 @@ def suggestion_sets(case_id: int) -> dict:
             comparison["providers"] = [ra["provider"], rb["provider"]]
             comparison["reused_from_cache"] = any(is_cached(r) for r in (ra, rb))
         members = [c["row"] for c in cells.values() if c["row"] is not None]
+        latest_whole: dict = {}
+        for x in whole_rows:  # D-095: the latest completed whole-incident row per provider, beside the usual one
+            if x["status"] != "stopped":
+                latest_whole[PROVIDER_COLUMN.get(x["provider"], x["provider"])] = x
+        members += list(latest_whole.values())
         out[var] = {"display": display, "members": members, "comparison": comparison, "previous": previous,
                     "cells": cells, "system": sys_rows[-1] if sys_rows else None}
     # D-083: researcher-entered variables — earlier model output stays in 'cells' / 'members' (openable), but it is never

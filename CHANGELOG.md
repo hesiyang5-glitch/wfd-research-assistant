@@ -2,6 +2,13 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
+## 2026-12-06 — Second channel for SUMMARY (branch `feature/summary-whole-incident`, not merged) — D-095
+- `app/coding.py`: `WHOLE_INCIDENT_VARS`, `whole_incident_ids`, `batch_prompt`; `prepare` adds the whole-incident batch;
+  `run_coding` stores it as interpretation `whole_incident` (no omitted-variable follow-up for it); `suggestion_sets`
+  keeps it out of cells/comparison and lists it in members. `app/export.py`: second channel listed last.
+  `app/config.py`: `whole_incident_channel`. `web/app.js`: label in the detail panel and the row.
+- Tests: new `test_whole_incident` (19). Full suite 58/59 (`test_providers`: no openai SDK here; `test_form_draft` timed out once in the full run, passed 10/10 when re-run).
+
 ## 2026-12-06 — SUMMARY's evidence search uses the incident's own words (merged to `main` 2026-12-06) — D-094
 - `app/coding.py`: `INCIDENT_QUERY_VARS`; `build_batches` adds case name / details / aliases to those variables' search.
 - Tests: new `test_summary_query` (4). Full suite 57/58 (`test_providers`: no openai SDK here).

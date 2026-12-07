@@ -4,6 +4,24 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
+## D-095 · 2026-12-06 · Second channel for SUMMARY: read every confirmed this-incident source — Accepted for build (owner 2026-12-06 "像summery的text能不能直接交给模型来搜索理解之后生成答案，走两个通道" → "仅做summery"); branch `feature/summary-whole-incident`, NOT merged
+
+**Why.** The usual channel gives each variable ~8 passages chosen by a word search. For SUMMARY this missed the source
+describing the named event when its wording differs from the definition and case name (#78: "mistaken message" vs
+"Erroneous All-Clear"; D-094 could not bridge it).
+
+**Rule.** For SUMMARY only, each provider also gets one extra request: the opening ~1,500 characters of every source the
+incident check confirmed as this incident (≤ 40 sources; only when ≥ 2 are confirmed), with a note asking it to read all
+of it before answering. Same rules and validation: exact quotes with passage ids, evidence status, nothing invented.
+Stored as interpretation `whole_incident`; shown beside the usual suggestion in the detail panel ("+ whole-incident
+reading" in the row), listed last in exports, acceptable as a human value with "Accept this". It is never the provider
+cell, never compared with the other channel or the other provider, never merged; Claude and GPT still never see each
+other's answers (D-036). No web search by the model: only the case's stored sources, so every quote stays traceable.
+Counted in the estimate and the per-case budget like any request; a validated reply is cached by its own prompt.
+Setting `whole_incident_channel` (default on). About 10–15k input tokens per provider per run (~$0.05 each).
+
+---
+
 ## D-094 · 2026-12-06 · SUMMARY's evidence search uses the incident's own words — Accepted (found while re-analysing #78 after D-093; owner "合并，重跑"); merged to `main` 2026-12-06 (owner "合并，重跑")
 
 **Problem.** After D-093, #78's S4288 (the article on the mistaken all-clear) became "this incident" and was cited for
