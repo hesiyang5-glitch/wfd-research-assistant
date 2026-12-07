@@ -124,6 +124,7 @@ python3 -m tests.test_leave_batch      # take a case out of its batch; case kept
 python3 -m tests.test_near_duplicate_family # near-duplicate copies share one 3-passage allowance; identical text not chosen twice (D-075)
 python3 -m tests.test_claude_search   # Claude web search replaces Tavily; Claude web fetch after a failed download; costs, limits (D-080)
 python3 -m tests.test_incident_check  # incident check before analysis: labels, verified exclusion, budget, cache, pipeline (D-078)
+python3 -m tests.test_title_quote     # incident check: headline quote counts for this incident; earlier results repaired free (D-093)
 python3 -m tests.test_manual_fields   # researcher-entered variables: not model-coded, folded in place, EVENT_DATE form prefill (D-083); END_DATE researcher-entered (D-092)
 python3 -m tests.test_location_prefill # LAT/LONG + GEOCODE researcher-entered; county/city prefilled from the form location (D-084)
 python3 -m tests.test_candidate_accept # model candidate values in the review row, one-click accept as a human value (D-085)

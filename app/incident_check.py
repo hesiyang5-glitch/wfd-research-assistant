@@ -27,7 +27,7 @@ import time
 
 from . import db
 
-CHECK_VERSION = "incident-check-v4"  # v4 (D-090): WHAT HAPPENED line from the researcher
+CHECK_VERSION = "incident-check-v4"  # v4 (D-090): WHAT HAPPENED line. D-093 changed only the quote check (title counts), so v4 is kept
 LABELS = ("this_incident", "different_incident", "background", "unrelated", "unsure")
 BATCH = 5
 EXCERPT_CHARS = 3500
@@ -143,7 +143,15 @@ def build_prompt(case: dict, batch: list[dict], excerpts: dict) -> str:
     return head + "\n".join(parts) + f"\nAnswer for: {', '.join('S' + str(s['id']) for s in batch)}."
 
 
-def parse_reply(text: str, batch: list[dict], excerpts: dict) -> dict:
+NO_QUOTE = "(no exact quote describing this incident, so not marked as this incident) "
+
+
+def _quote_in(quote: str, text: str) -> bool:
+    q = _norm(quote).replace("[…]", "")
+    return len(q) >= 8 and q in _norm(text or "")
+
+
+def parse_reply(text: str, batch: list[dict], excerpts: dict, titles: dict | None = None) -> dict:
     """{source_id: {label, other, quote, reason}}. Anything unreadable → unsure. A different_incident whose quote is not
     in the source's text becomes unsure (never excluded on an unverifiable claim)."""
     from .llm.clients import parse_json_block
@@ -165,14 +173,42 @@ def parse_reply(text: str, batch: list[dict], excerpts: dict) -> dict:
         rec = {"label": label, "other": str(it.get("other_incident") or "")[:200], "quote": quote,
                "reason": str(it.get("reason") or "")[:400]}
         if label in ("different_incident", "this_incident"):
-            q = _norm(quote).replace("[…]", "")
-            if len(q) < 8 or q not in _norm(excerpts.get(sid, "")):
+            # D-093: for this_incident the document's own title counts as its text (the model is shown it and often
+            # quotes the headline); an exclusion (different_incident) still needs a quote from the body
+            found = _quote_in(quote, excerpts.get(sid, "")) or (
+                label == "this_incident" and _quote_in(quote, (titles or {}).get(sid, "")))
+            if not found:
                 rec["label"] = "unsure"
                 rec["reason"] = (("(quote not found in the source text, so not excluded) " if label == "different_incident"
-                                  else "(no exact quote describing this incident, so not marked as this incident) ")
-                                 + rec["reason"])[:400]
+                                  else NO_QUOTE) + rec["reason"])[:400]
         out[sid] = rec
     return out
+
+
+def title_repair(rec: dict, title: str) -> dict:
+    """D-093: a result saved before the fix — the model said this_incident but its quote was the headline, which was
+    not looked for — is read as this_incident when the quote is in the title (no new request)."""
+    reason = rec.get("reason") or ""
+    if rec.get("label") == "unsure" and reason.startswith(NO_QUOTE) and _quote_in(rec.get("quote") or "", title):
+        return {**rec, "label": "this_incident", "reason": "(quote is the document's title) " + reason[len(NO_QUOTE):]}
+    return rec
+
+
+def repair_title_quotes(case_id: int, log=None) -> list[int]:
+    """D-093: free, no model — sources this case already checked that were marked 'unsure' only because the quote was
+    the headline become 'this_incident' (incident_note says so). A reviewer's own label is never changed."""
+    fixed = []
+    for s in db.q("SELECT * FROM sources WHERE case_id=? AND incident_label='unsure' AND excluded=0 "
+                  "AND incident_note LIKE ?", (case_id, NO_QUOTE.strip() + "%")):
+        rec = title_repair({"label": "unsure", "reason": s["incident_note"] or "", "quote": s["incident_quote"] or "",
+                            "other": ""}, s.get("title") or "")
+        if rec["label"] == "this_incident":
+            _store(s, rec, s.get("incident_model") or "")
+            fixed.append(s["id"])
+    if fixed and log:
+        log("info", f"incident check: {len(fixed)} source(s) marked 'unsure' only because the quote was the headline are "
+                    f"now 'this incident' (free, no new request): " + ", ".join(f"S{i}" for i in fixed))
+    return fixed
 
 
 def _store(source: dict, rec: dict, model: str) -> bool:
@@ -211,6 +247,10 @@ def run_incident_check(case: dict, settings: dict, job_id: int | None, log, budg
     from .coding import CaseLimits
     from .llm.clients import LLMError, cost_usd, estimate_tokens
     rep = {"checked": 0, "excluded": [], "labels": {}, "cost_usd": 0.0, "skipped": None, "cache_hits": 0, "model": None}
+    try:
+        rep["title_repaired"] = repair_title_quotes(case["id"], log)  # D-093, free
+    except Exception as e:  # noqa: BLE001 - a repair aid; the check itself goes on
+        log("warn", f"title-quote repair skipped: {e}")
     import os
     if not settings.get("incident_check", True) or \
             os.environ.get("WFD_INCIDENT_CHECK", "1").strip().lower() in ("0", "false", "no", "off"):
@@ -238,6 +278,7 @@ def run_incident_check(case: dict, settings: dict, job_id: int | None, log, budg
     for s in todo:
         hit = db.cache_get(_cache_key(model, case, s.get("content_hash") or ""))
         if hit and s.get("content_hash"):
+            hit = title_repair(hit, s.get("title") or "")
             rep["cache_hits"] += 1
             rep["checked"] += 1
             rep["labels"][hit["label"]] = rep["labels"].get(hit["label"], 0) + 1
@@ -289,7 +330,8 @@ def run_incident_check(case: dict, settings: dict, job_id: int | None, log, budg
         finally:
             limits.release(tok)
         complete = str(resp.get("stop_reason") or "") not in ("max_tokens", "length")
-        labels = parse_reply(resp.get("text") or "", batch, excerpts) if complete else \
+        labels = parse_reply(resp.get("text") or "", batch, excerpts, {x["id"]: x.get("title") or "" for x in batch}) \
+            if complete else \
             {s["id"]: {"label": "unsure", "other": "", "quote": "", "reason": "reply cut off"} for s in batch}
         for s in batch:
             rec = labels[s["id"]]

@@ -4,6 +4,25 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
+## D-093 · 2026-12-06 · Incident check: a headline quote counts for "this incident"; earlier results repaired free — Accepted for build (owner 2026-12-06 "在分支做修复"); branch `fix/incident-title-quote`, NOT merged
+
+**Problem.** The incident check shows the model each source's TITLE and opening text and asks for an exact quote as
+proof. The proof was looked for in the body text only. When the model quoted the headline, the quote was "not found"
+and a source it had judged "this incident" was stored as "unsure" — so the D-089 rule (this-incident sources first)
+did not apply and its passages were not chosen as evidence. Example: #78, S4288 (SF Chronicle "Mistaken message on
+tsunami danger…"), the source that documents the erroneous all-clear; Claude then left SUMMARY blank. Live count
+2026-12-06: 5 sources in 3 cases (#78 ×2, #76, #39 ×2), all plainly about their incident.
+
+**Rule.** For "this incident", a quote found in the document's title counts. An exclusion ("different incident") still
+needs a quote from the body — a headline alone never removes a source. Invented or very short quotes still become
+"unsure". Results saved before the fix are repaired without any new request: at the start of each incident check
+(and when a cached result is reused), a source stored as "unsure" only for this reason, whose quote is in its title,
+becomes "this incident"; the note says "(quote is the document's title)" and the change is logged. Reviewer labels are
+never changed. The request and CHECK_VERSION are unchanged, so nothing is re-checked or billed. Coding results change
+only after the case is analysed again (paid; asked per case).
+
+---
+
 ## D-092 · 2026-12-06 · END_DATE researcher-entered, folded with EVENT_DATE and DATE_APPROX — Accepted for build (owner 2026-12-06 "把enddate和2一起折叠"); merged to `main` 2026-12-06 (owner "合并12")
 
 END_DATE joins the researcher-entered variables (D-083): the models no longer code it, and the review table folds

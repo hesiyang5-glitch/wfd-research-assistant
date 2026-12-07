@@ -2,6 +2,11 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
+## 2026-12-06 — Incident check accepts headline quotes for "this incident" (branch `fix/incident-title-quote`, not merged) — D-093
+- `app/incident_check.py`: `parse_reply(..., titles)`, `title_repair`, `repair_title_quotes` (free, at the start of each
+  check and on cache reuse). Tests: new `test_title_quote` (15); incident_check 31, source_quality 51, pipeline 44,
+  relevance_v2 29 pass.
+
 ## 2026-12-06 — END_DATE researcher-entered and folded (merged to `main` 2026-12-06) — D-092
 - `app/coding.py`: END_DATE in `MANUAL_ONLY`; `form_date(case, fields)`; END_DATE prefill from `date_end` only.
 - Tests: `test_manual_fields` 33 (2 new); `test_bulk_agreement` checks date normalization directly (no model-coded date variable is left). Full suite 55/56 (`test_providers`: no openai SDK here).
