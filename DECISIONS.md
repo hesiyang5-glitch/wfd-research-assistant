@@ -4,7 +4,7 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
-## D-096 · 2026-12-07 · Delete cases from the Cases page (Edit → ×), restorable — Accepted for build (owner 2026-12-07 "设计一个编辑按钮，点击后可以删除案例历史的，在每个案例右侧出现小叉"); branch `feature/delete-cases`, NOT merged
+## D-096 · 2026-12-07 · Delete cases from the Cases page (Edit → ×), restorable — Accepted for build (owner 2026-12-07 "设计一个编辑按钮，点击后可以删除案例历史的，在每个案例右侧出现小叉"); merged to `main` 2026-12-07 (owner "合并")
 
 An **Edit** button on the Cases page shows a small × at the right of each single case; **Done** hides them. The × asks
 for confirmation in the app's own dialog, then moves the case to **Deleted cases** (listed below while editing, with

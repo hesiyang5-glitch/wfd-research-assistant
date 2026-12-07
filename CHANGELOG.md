@@ -2,7 +2,7 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
-## 2026-12-07 — Delete cases (Edit → ×), restorable (branch `feature/delete-cases`, not merged) — D-096
+## 2026-12-07 — Delete cases (Edit → ×), restorable (merged to `main` 2026-12-07) — D-096
 - `app/migrations.py` (migration 7), `app/server.py` (`/delete`, `/restore`, case list `?deleted=1`, run guards),
   `web/app.js` (Edit / Done, ×, Deleted cases with Restore, note on a deleted case's page), `web/styles.css`.
 - Tests: new `test_delete_cases` (18, incl. browser); schema pins updated (additive columns). Full suite 59/60 (`test_providers`: no openai SDK here; `test_form_draft` timed out in the full run, passed 10/10 alone; legacy migration 18 pass).
