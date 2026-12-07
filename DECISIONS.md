@@ -23,7 +23,7 @@ Setting `whole_incident_channel` (default on). About 10–15k input tokens per p
 valid). Claude's reply was cut off at one variable's output allowance (2,700 tokens, 1,458 of them thinking), discarded
 and not cached. Fix (merged to `main` 2026-12-06, owner "合并重跑"): the whole-incident request gets the allowance of
 `WHOLE_INCIDENT_OUT_VARS` = 4 variables (6,300 for Claude); estimate and worst-case budget check use the same figure.
-**Display (owner 2026-12-06 "只改显示"; branch `feature/whole-incident-cell`, not merged):** when a provider's usual
+**Display (owner 2026-12-06 "只改显示"; merged to `main` 2026-12-06, owner "合并"):** when a provider's usual
 answer has no value but its whole-incident reading does, the review-table cell also shows that reading, labelled
 "whole-incident" / "通读版", with its evidence status. Display only — the cell state, comparison, review category and
 exports are unchanged; accepting still goes through the panel.

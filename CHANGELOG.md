@@ -2,7 +2,7 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
-## 2026-12-06 — Review table shows the whole-incident reading in a blank cell (branch `feature/whole-incident-cell`, not merged) — D-095
+## 2026-12-06 — Review table shows the whole-incident reading in a blank cell (merged to `main` 2026-12-06) — D-095
 - `web/app.js`: `wholeCellHtml`. Display only. Tests: test_whole_incident 25 (browser check added), test_visual,
   test_ui_labels 38, test_candidate_accept 11, test_ui_flow pass.
 
