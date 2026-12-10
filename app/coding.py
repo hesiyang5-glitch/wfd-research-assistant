@@ -304,6 +304,7 @@ def passage_block(p: dict, src_meta: dict) -> str:
     if m.get("relevance_status") == "uncertain":
         flags.append("RELEVANCE UNCERTAIN")
     flags += incident_flags(m)
+    flags += p.get("jflags") or []  # D-099: passage-level jurisdiction warnings (same text to every provider)
     return (f"[{p['id']}] (source S{p['source_id']}: {m.get('source_type','?')}; \"{(m.get('title') or '')[:200]}\"; "
             f"{m.get('published_date') or 'date unknown'}; {loc}{'; ' + '; '.join(flags) if flags else ''})\n{p['text']}")
 
@@ -436,7 +437,20 @@ def build_batches(case_id: int, fields: list[dict], settings: dict, diag: list |
     background = {r["id"] for r in db.q("SELECT id FROM sources WHERE case_id=? AND incident_label='background'", (case_id,))}
     incident = {r["id"] for r in db.q("SELECT id FROM sources WHERE case_id=? AND incident_label IN "
                                       "('this_incident','kept_by_reviewer')", (case_id,))}
-    crow = db.q1("SELECT name, details, aliases FROM cases WHERE id=?", (case_id,)) or {}
+    crow = db.q1("SELECT * FROM cases WHERE id=?", (case_id,)) or {}
+    # D-099: passage-level jurisdiction check (free word rules): passages of another jurisdiction's own document are not
+    # used for jurisdiction-specific variables (mode "block") and carry a warning to the models
+    from . import jurisdiction as jur
+    jmode = jur.mode_of(settings)
+    jscopes = jur.case_scopes(crow, passages, source_meta(case_id)) if jmode != "off" and crow else {}
+    if jscopes:
+        own = jur.case_places(crow)
+        place_label = (form_location(crow).get("COUNTY_OR_PARISH") or form_location(crow).get("CITY_OR_TOWN")
+                       or own[0].title()).split(";")[0].strip()
+        for p in passages:
+            fl = jur.flag_text(jscopes.get(p["id"]), place_label)
+            if fl:
+                p["jflags"] = fl
     per_var = {}
     for f in fields:
         # D-064: at most MAX_PASSAGES_PER_SOURCE of a variable's k passages from one source, so one very long document
@@ -504,6 +518,11 @@ def build_batches(case_id: int, fields: list[dict], settings: dict, diag: list |
             nonlocal n_bg
             if len(kept) >= k:
                 why[h["id"]] = f"not selected: below the top {k}"
+                return
+            if jur.blocks(jscopes.get(h["id"]), f["name"], jmode):
+                jr = jscopes[h["id"]]
+                why[h["id"]] = ("not selected (D-099): " + (jr["why"] if jr["scope"] in jur.BLOCKED_SCOPES
+                                                            else "names other years, not this incident's"))
                 return
             if h["source_id"] in background and n_bg >= bg_cap:
                 why[h["id"]] = f"not selected: {bg_cap} passages from general-background sources already (incident check)"
@@ -968,6 +987,11 @@ def evidence_snapshot(case_id: int, pmap: dict, smeta: dict, codebook: str, sett
                  "max_passages_per_source": MAX_PASSAGES_PER_SOURCE}
     if NEAR_DUPLICATE_FAMILY:
         retrieval["near_duplicate_family"] = True  # D-075 (only added when on, so earlier snapshots keep their identity)
+    if any(p.get("jflags") for p in pmap.values()):
+        # D-099: only when the jurisdiction check marked a passage, so other evidence keeps its identity
+        from . import jurisdiction as jur
+        retrieval["jurisdiction_check"] = {"version": jur.VERSION, "mode": jur.mode_of(settings),
+                                           "free": sorted(jur.JURISDICTION_FREE)}
     if any((smeta.get(sid) or {}).get("incident_label") == "background" for sid in srcs):
         # D-081: only when the cap can matter, so evidence without background sources keeps its identity
         retrieval["background_cap"] = {"default": BACKGROUND_MAX_PER_VARIABLE, **BACKGROUND_CONTEXT_VARIABLES}

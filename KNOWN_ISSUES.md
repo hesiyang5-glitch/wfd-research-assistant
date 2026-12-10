@@ -11,6 +11,12 @@ Last reviewed: 2026-10-01 (commit `33a0c5e`). Severity: **High** (blocks correct
 | K-02 | **Per-case cap on search requests missing.** Model-attempt caps per case are implemented on `feature/openai-provider` (D-027, not deployed); search query count (40) is still per run. | Medium |
 
 ## Live verification gaps
+- **K-99 · Passage-level jurisdiction check not validated on real passages (D-099, branch).** The word lists are a
+  first guess, checked only on a reconstruction of the #78 audit. Run `tools.jurisdiction_audit` with the owner's 16
+  real passage ids before merging. Known weak spots: no gazetteer, so a town inside the case's county counts as another
+  jurisdiction unless its document says it lies in the county (or the town is typed in the case location); a passage
+  naming an older year with event words is blocked even when it is useful context (e.g. "used since 2019"); news
+  passages that say "the city" without a name are not recognised as another jurisdiction's.
 - **K-84 · Missing values beyond the codebook (D-082).** Researchers wrote -9 102 times in variables whose codebook
   entry defines no -9 (message characteristics, POLICY_CHANGE_LEVEL, ALERT_INITIATION_AUTHORITY, ALERT_APPROVAL_PROCESS);
   the tool keeps these blank until the PIs decide. DATE_APPROX / EVENT_DATE from the researcher-entered date waits for

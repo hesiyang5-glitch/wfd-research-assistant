@@ -4,6 +4,46 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
+## D-099 · 2026-12-10 · Passage-level jurisdiction check; incident check before each gap check — Proposed (prototype on branch `claude/project-thread-v259iz`, NOT merged)
+
+**Why.** Handoff problem 1 and 4. Case #78 (San Mateo County) cited the City of Berkeley's after-action report 16 times;
+the owner's audit: 5 valid, 3 partly valid, 8 not valid (Berkeley's own reviews, reforms, sirens, lessons). The incident
+check labels whole sources, so a right-incident source could still supply another jurisdiction's passages. Owner
+2026-12-10: "不论输入什么案例,都能保证sources是相关的(尽管数量少)" — only relevant text should reach the models,
+even if little is left.
+
+**Rule (free, word rules only, `app/jurisdiction.py`).** The case's own places come from the form location (a case
+located only by a state or country: the check does nothing). A government document (types aar / government / regulatory
+/ legislative / legal, or "after action" in the title) gets a HOME jurisdiction from its title, web address and opening
+text. Each passage is `own` (names the case's place), `shared` (another home's document, regional facts only: NWS,
+tsunami centre, magnitude, WEA…), `mixed` (regional facts and that jurisdiction's own actions), `other` (another home's
+document, its own actions only), `other_named` (any source: names another jurisdiction's own actions, not the case's
+place) or `neutral`; plus `other_event` (years named, none the case's, with event words, case place not named).
+Setting `passage_jurisdiction_check`: **block** (default) — `other`, `other_named` and `other_event` passages are not
+selected for any variable except COUNTRY, STATE_OR_TERRITORY and TRIGGER_OR_HAZARD_CONTEXT; `mixed` passages are used
+with a warning shown to both models (same text, D-036). **flag** — nothing blocked, warnings only. **off** — as before.
+Not a county-for-a-city-only case, and not a city document that places itself inside the case's county ("Half Moon Bay,
+San Mateo County"). The retrieval diagnostics say why a passage was not selected. The evidence snapshot records the
+check's version only when it marked something, so other cases keep their evidence identity; #78's next analysis is a
+new evidence version (new paid requests).
+The gap check counts only passages coding would use, so a variable supported only by another jurisdiction's passages
+stays a gap and gets a follow-up search.
+
+**Incident check before each gap check.** `run_research` now runs the incident check before every evidence-gap check
+(setting `incident_check_before_gaps`, default on), not only before coding, so a different-incident source is excluded
+before it can make a variable look covered. Each source is still checked once (cache by content); expected extra cost:
+a few more small Haiku requests per case (partly filled batches of 5), about $0.001–0.003 each. Not run while
+`pause_before_coding` waits for approval, nor on resume. The job's incident-check report adds up every round.
+
+**Status / evidence.** All word lists and the variable list are the assistant's GUESS. Offline test `test_jurisdiction`
+(22) uses a RECONSTRUCTION of the Berkeley report written from the audit's description; it reproduces 5/3/8 by
+construction, so it shows the mechanics, not accuracy. Accuracy needs the 16 real passage ids of the audit:
+`python3 -m tools.jurisdiction_audit 78 --source 4247 --key audit.csv` (free, reads the database). Owner decisions
+still open: #78 scope (San Mateo only vs the whole regional warning — if the whole region, set the check to "flag" for
+that case), whether "block" should be the default.
+
+---
+
 ## D-096 · 2026-12-07 · Delete cases from the Cases page (Edit → ×), restorable — Accepted for build (owner 2026-12-07 "设计一个编辑按钮，点击后可以删除案例历史的，在每个案例右侧出现小叉"); merged to `main` 2026-12-07 (owner "合并")
 
 An **Edit** button on the Cases page shows a small × at the right of each single case; **Done** hides them. The × asks

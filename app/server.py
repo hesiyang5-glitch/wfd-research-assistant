@@ -191,8 +191,13 @@ def api_put_settings(h, body, **_):
             continue
         if k == "coding_mode":
             v = check_mode(v, {**DEFAULT_SETTINGS, **cur}) or "single"
-        elif k in ("pause_before_coding", "claude_structured_output", "claude_fetch_fallback", "incident_check", "incident_check_in_search_only"):
+        elif k in ("pause_before_coding", "claude_structured_output", "claude_fetch_fallback", "incident_check", "incident_check_in_search_only",
+                   "incident_check_before_gaps"):
             v = bool(v)
+        elif k == "passage_jurisdiction_check":
+            from .jurisdiction import MODES as JMODES
+            if v not in JMODES:
+                raise ApiError(400, f"passage_jurisdiction_check must be one of {', '.join(JMODES)}")
         elif k == "openai_reasoning_effort" and v not in REASONING_EFFORTS:
             raise ApiError(400, f"openai_reasoning_effort must be one of {', '.join(REASONING_EFFORTS)}")
         elif k == "max_embedding_usd_per_case":  # D-051: an explicit, finite cap; never removed

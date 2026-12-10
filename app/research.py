@@ -982,11 +982,19 @@ def stage_gaps(ctx: Ctx) -> list[dict]:
     if not passages:
         gaps = [{"name": f["name"], "strength": 0.0} for f in fields]
     else:
+        from . import jurisdiction as jur
+        from .coding import source_meta
         from .retrieval import get_index
         idx = get_index(ctx.case["id"], passages)
+        # D-099: passages the coding step would not use (another jurisdiction's own actions, another event) do not count
+        # as evidence, so the gap stays visible and the follow-up round searches for it
+        jmode = jur.mode_of(ctx.settings)
+        jscopes = jur.case_scopes(ctx.case, passages, source_meta(ctx.case["id"])) if jmode == "block" else {}
         gaps = []
         for f in fields:
-            hits = idx.search(variable_query(f), k=5)
+            hits = idx.search(variable_query(f), k=5 + (10 if jscopes else 0))
+            if jscopes:
+                hits = [h for h in hits if not jur.blocks(jscopes.get(h["id"]), f["name"], jmode)][:5]
             s = evidence_strength(hits, f)
             if s < 0.35:
                 gaps.append({"name": f["name"], "strength": s})
@@ -1251,6 +1259,7 @@ def run_research(job: dict):
                 return
             # gap-driven follow-up rounds
             while ctx.state["round"] < int(ctx.settings["max_search_rounds"]) and ctx.provider:
+                early_incident_check(ctx)  # D-099: label the sources found so far before judging what is missing
                 gaps = stage_gaps(ctx)
                 if not gaps:
                     break
@@ -1271,19 +1280,18 @@ def run_research(job: dict):
                 if after == before:
                     ctx.log("info", "follow-up round found no new sources; stopping follow-up")
                     break
+            early_incident_check(ctx)
             stage_gaps(ctx)
             if "missing_types" not in done:
                 missing_types_round(ctx)  # D-090 (item 4); the incident check below labels the new sources
                 done.append("missing_types")
             done.append("followup"); ctx.save()
         # D-078: before analysis, label every unchecked source; verified "different incident" sources are excluded
-        waiting_approval = (ctx.job.get("kind") == "research" and ctx.settings.get("pause_before_coding")
-                            and not ctx.params.get("coding_approved"))  # nothing paid before the owner approves
-        if not ctx.params.get("resume") and not waiting_approval and usable_passage_count(ctx.case["id"]):
+        if incident_check_allowed(ctx):
             from .incident_check import run_incident_check
-            ctx.state["incident_check"] = run_incident_check(
+            ctx.state["incident_check"] = merge_check_reports(ctx.state.get("incident_check"), run_incident_check(
                 ctx.case, ctx.settings, ctx.id, ctx.log, ctx.budget(),
-                cancelled=lambda: bool(db.q1("SELECT cancel_requested FROM jobs WHERE id=?", (ctx.id,))["cancel_requested"]))
+                cancelled=lambda: bool(db.q1("SELECT cancel_requested FROM jobs WHERE id=?", (ctx.id,))["cancel_requested"])))
             ctx.save()
         # D-045: analysis needs USABLE selected text (read, not a duplicate, not deselected, not marked irrelevant) —
         # the same rule the evidence snapshot uses. No usable text → no model calls at all.
@@ -1319,6 +1327,51 @@ def run_research(job: dict):
         import traceback
         ctx.log("error", traceback.format_exc()[-1500:])
         ctx.save(status="failed", error=f"{type(e).__name__}: {e}")
+
+
+def incident_check_allowed(ctx: Ctx) -> bool:
+    """The incident check may run now: not a resumed job, not waiting for the owner's approval before paid analysis
+    (pause_before_coding), and there is usable text."""
+    waiting_approval = (ctx.job.get("kind") == "research" and ctx.settings.get("pause_before_coding")
+                        and not ctx.params.get("coding_approved"))  # nothing paid before the owner approves
+    return not ctx.params.get("resume") and not waiting_approval and bool(usable_passage_count(ctx.case["id"]))
+
+
+def early_incident_check(ctx: Ctx) -> None:
+    """D-099: run the incident check before each evidence-gap check, so a source about another incident is excluded
+    before it can make a variable look covered (it would otherwise hide a gap and stop a follow-up search). Each source
+    is still checked once (cached by content); the check before coding then only labels the sources found later.
+    Setting incident_check_before_gaps (default on)."""
+    if not ctx.settings.get("incident_check_before_gaps", True) or not incident_check_allowed(ctx):
+        return
+    from .incident_check import pending_sources, run_incident_check
+    if not pending_sources(ctx.case["id"]):
+        return
+    rep = run_incident_check(ctx.case, ctx.settings, ctx.id, ctx.log, ctx.budget(),
+                             cancelled=lambda: bool(db.q1("SELECT cancel_requested FROM jobs WHERE id=?",
+                                                          (ctx.id,))["cancel_requested"]))
+    ctx.state.setdefault("incident_check_rounds", []).append(
+        {k: rep.get(k) for k in ("checked", "labels", "cost_usd", "skipped", "cache_hits")} | {"round": ctx.state["round"]})
+    ctx.state["incident_check"] = merge_check_reports(ctx.state.get("incident_check"), rep)
+    ctx.save()
+
+
+def merge_check_reports(prev: dict | None, new: dict) -> dict:
+    """D-099: one job may run the incident check several times (before each gap check, then before coding); the job's
+    report adds them up so the Progress page shows every source checked in the job, not only the last call's."""
+    if not prev:
+        return new
+    out = {**new}
+    for k in ("checked", "cache_hits"):
+        out[k] = (prev.get(k) or 0) + (new.get(k) or 0)
+    out["cost_usd"] = round((prev.get("cost_usd") or 0) + (new.get("cost_usd") or 0), 4)
+    out["labels"] = dict(prev.get("labels") or {})
+    for k, v in (new.get("labels") or {}).items():
+        out["labels"][k] = out["labels"].get(k, 0) + v
+    out["excluded"] = list(prev.get("excluded") or []) + list(new.get("excluded") or [])
+    out["title_repaired"] = list(prev.get("title_repaired") or []) + list(new.get("title_repaired") or [])
+    out["skipped"] = new.get("skipped") or prev.get("skipped")
+    return out
 
 
 def usable_passage_count(case_id: int) -> int:

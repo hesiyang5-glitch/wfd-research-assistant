@@ -2,6 +2,17 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
+## 2026-12-10 — Passage-level jurisdiction check; incident check before each gap check (branch `claude/project-thread-v259iz`, NOT merged) — D-099
+- New `app/jurisdiction.py` (free word rules), `app/coding.py` (`build_batches` skips blocked passages, warnings in
+  `passage_block`, snapshot records the check), `app/research.py` (`early_incident_check`, `merge_check_reports`, gap
+  check ignores blocked passages), `app/config.py` / `app/server.py` (settings `passage_jurisdiction_check`,
+  `incident_check_before_gaps`), new `tools/jurisdiction_audit.py`.
+- Tests: new `test_jurisdiction` 22 pass (reconstruction of the #78 audit, not the real passages). Also pass:
+  test_incident_check 31, test_fill_incident 9, test_title_quote 15, test_summary_query 4, test_source_type_pref 8,
+  test_near_duplicate_family 10, test_retrieval_diagnostics 13, test_relevance_aliases 22, test_alert_text_search 7,
+  test_costs 32, test_resilience 38, test_source_quality 51, test_relevance_v2 29, test_omitted_followup 14.
+  Not run here: browser tests (Chromium build mismatch in this sandbox), test_pipeline / tests needing the Texas PDFs.
+
 ## 2026-12-07 — Delete cases (Edit → ×), restorable (merged to `main` 2026-12-07) — D-096
 - `app/migrations.py` (migration 7), `app/server.py` (`/delete`, `/restore`, case list `?deleted=1`, run guards),
   `web/app.js` (Edit / Done, ×, Deleted cases with Restore, note on a deleted case's page), `web/styles.css`.
