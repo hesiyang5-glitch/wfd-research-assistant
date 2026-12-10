@@ -2,6 +2,12 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
+## 2026-12-09 — Non-U.S. cases: source types, queries, local name, keyword discovery (branch `feature/intl-sources`, not merged) — D-097
+- `app/ingest.py`: `_ACADEMIC_HOST`, `_INTL_LEGISLATIVE_HOST`, `_INTL_GOV_HOST`, `_INTL_NEWS_HOST` in `classify_source`.
+- `app/research.py`: `initial_templates()` / `US_ONLY_TEMPLATES`. `app/search/expansion.py`: `local_place`,
+  `LOCAL_VALLEY`, `_same_document` (title-only results count once per document).
+- Tests: new `test_intl_sources` (41). Full suite: 60/61 pass (`test_providers`: no openai SDK here); `test_relevance_aliases` first failed (short headlines merged as one document) — fixed by counting only long titles (≥ 6 distinctive words) as copies; it and the query-expansion, identity-discovery and relevance tests pass again.
+
 ## 2026-12-07 — Delete cases (Edit → ×), restorable (merged to `main` 2026-12-07) — D-096
 - `app/migrations.py` (migration 7), `app/server.py` (`/delete`, `/restore`, case list `?deleted=1`, run guards),
   `web/app.js` (Edit / Done, ×, Deleted cases with Restore, note on a deleted case's page), `web/styles.css`.

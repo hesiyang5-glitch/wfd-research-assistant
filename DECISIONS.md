@@ -4,6 +4,30 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
+## D-097 · 2026-12-09 · Non-U.S. cases: source types by address, no U.S.-only queries, local place name, no junk keyword queries — Accepted for build (owner 2026-12-09 "2", after the case #79 Ahr valley review); branch `feature/intl-sources`, NOT merged
+
+Found on case #79 (Ahr valley flood, Germany, Search only):
+1. **Source types.** German government sites (kreis-ahrweiler.de, landkreistag.de, emergency.copernicus.eu) were typed
+   "media", the state parliament (landtag.rlp.de) "media", and journal copies on .gov hosts (PubMed Central, NSF PAR)
+   "government" — so "prefer official sources" (D-086) worked backwards. Now, in this order: scholarly hosts (also on
+   .gov) → national/state legislatures → governments (gov./gouv./gob./go. country domains, gc.ca, admin.ch, europa.eu,
+   bund.de, German state domains, Kreis/Landkreis/Stadt sites, DWD …) → known national news outlets. U.S. rules are
+   unchanged. Sources already read keep their stored type (changeable on the Sources page).
+2. **U.S.-only queries.** For a recognised non-U.S. location the ".gov" and "Wireless Emergency Alert / EAS" initial
+   templates are skipped (they returned only U.S./English hits); the local-language and official-domain queries
+   (D-043) are used as before.
+3. **Local place name.** German and Dutch join "<name> valley" into one word (Ahrtal, Geuldal); local-language queries
+   now use it ("Hochwasser Ahrtal 2021 Warnung", not "Hochwasser Ahr valley …"). Other languages unchanged.
+4. **Keyword discovery.** Claude web search returns titles only; copies of one paper on several websites (journal,
+   ResearchGate, preprint) made its title words look "recurring" and produced junk queries ("Staying The Case 2021
+   Warnung", "Adaptation 2021 Warnung"). Title-only results now count once per document (≥ 70 % shared title words =
+   same document; short headlines never merged). Results with snippets still count per website.
+
+Not done here: re-typing sources already read; raising #79's reading limit; finding the missing German official
+reports (Landtag inquiry final report, Koblenz prosecutor) — those need a new search run (paid) or uploads.
+
+---
+
 ## D-096 · 2026-12-07 · Delete cases from the Cases page (Edit → ×), restorable — Accepted for build (owner 2026-12-07 "设计一个编辑按钮，点击后可以删除案例历史的，在每个案例右侧出现小叉"); merged to `main` 2026-12-07 (owner "合并")
 
 An **Edit** button on the Cases page shows a small × at the right of each single case; **Done** hides them. The × asks
