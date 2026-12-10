@@ -2,14 +2,14 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
-## 2026-12-09 — Cases by latest activity + run number; spending in Settings (branch `feature/cases-recent-order`, not merged) — D-098
+## 2026-12-09 — Cases by latest activity + run number; spending in Settings (branch `feature/cases-recent-order`, merged to `main` 2026-12-10) — D-098
 - `app/server.py`: `api_cases` adds `n_runs` / `last_run_at` and orders by latest activity; new `GET /api/spending`.
 - `web/app.js`: run tag and last-run time in the case list; spending columns removed (Cases page, batch page);
   Settings → Spending panel.
 - Tests: new `test_cases_order` (15, incl. browser); batches, model rows, visual, UI flow, queue order, case navigation,
   timing, batch full export, delete cases, leave batch and auth tests pass.
 
-## 2026-12-09 — Non-U.S. cases: source types, queries, local name, keyword discovery (branch `feature/intl-sources`, not merged) — D-097
+## 2026-12-09 — Non-U.S. cases: source types, queries, local name, keyword discovery (branch `feature/intl-sources`, merged to `main` 2026-12-10) — D-097
 - `app/ingest.py`: `_ACADEMIC_HOST`, `_INTL_LEGISLATIVE_HOST`, `_INTL_GOV_HOST`, `_INTL_NEWS_HOST` in `classify_source`.
 - `app/research.py`: `initial_templates()` / `US_ONLY_TEMPLATES`. `app/search/expansion.py`: `local_place`,
   `LOCAL_VALLEY`, `_same_document` (title-only results count once per document).
@@ -58,7 +58,7 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
   `app/incident_check.py`: re-scores unlabelled sources after each check (free, logged).
 - Tests: new `test_relevance_v2` (29). Full suite 55/56 pass; `test_providers` cannot run here (no openai SDK). New `tools/relevance_fit.py` (free re-fit; only run on an empty database here).
 
-## 2026-12-07 — Source quality (branch `feature/source-quality`, contains D-089, not merged) — D-090
+## 2026-12-07 — Source quality (branch `feature/source-quality`, contains D-089, on `main` (checked 2026-12-10)) — D-090
 - `app/research.py`: no pre-download rejection; official first; routine-business skip; same-headline limit; anti-bot /
   empty pages → failed download; manual links get Claude web fetch (`_ManualCtx`); description query; source checklist +
   missing-kinds search. `app/ingest.py`: body-only links; types by address (`legal`, `other`). `app/incident_check.py`:
@@ -67,12 +67,12 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 - Tests: new `test_source_quality` (51); updates in `test_form_draft`, `test_ui_flow`, `test_incident_check`,
   `test_source_type_pref`.
 
-## 2026-12-07 — Fill empty evidence places; this-incident sources first (branch `feature/fill-and-incident-priority`, not merged) — D-089
+## 2026-12-07 — Fill empty evidence places; this-incident sources first (branch `feature/fill-and-incident-priority`, on `main` (checked 2026-12-10)) — D-089
 - `app/coding.py` `build_batches`: FILL_SEARCH_DEPTH, INCIDENT_PRIORITY_SLOTS. Tests: new `test_fill_incident` (9);
   `test_incident_check` V6 updated. Full suite 52 pass (`test_form_draft` passed on rerun after a browser timeout);
   `test_providers` cannot run here (no openai SDK).
 
-## 2026-12-07 — INFERRED suggestions from indirect signals (branch `feature/inferred-suggestions`, not merged) — D-088
+## 2026-12-07 — INFERRED suggestions from indirect signals (branch `feature/inferred-suggestions`, on `main` (checked 2026-12-10)) — D-088
 - `app/coding.py`: prompt rule 3 INFERRED guidance; PROMPT_VERSION `wfd-prompt-2026-12-07`. Tests: new
   `test_inferred_guidance` (6); prompt/cache pins updated in `test_export_labels`, `test_ui_labels`, `test_providers`,
   and version lists in three tests. Full suite 52 pass; `test_providers` cannot run here (no openai SDK).
@@ -81,27 +81,27 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 - `web/app.js`, `web/styles.css`: neighbouring researcher-entered rows → one line (▸ / ▾). Tests: `test_manual_fields`,
   `test_visual`, `test_ui_flow`, `test_ui_labels`, `test_candidate_accept` pass; checked by screenshot on a local copy.
 
-## 2026-12-06 — Alert-text queries in the follow-up round (branch `feature/alert-text-search`, not merged) — D-087
+## 2026-12-06 — Alert-text queries in the follow-up round (branch `feature/alert-text-search`, on `main` (checked 2026-12-10)) — D-087
 - `app/research.py`: ALERT_TEXT_QUERIES replace per-message-variable gap queries. Tests: new `test_alert_text_search` (7);
   full suite 51 pass, `test_providers` cannot run here (no openai SDK).
 
-## 2026-12-06 — Preferred source types per variable (branch `feature/source-type-pref`, not merged) — D-086
+## 2026-12-06 — Preferred source types per variable (branch `feature/source-type-pref`, on `main` (checked 2026-12-10)) — D-086
 - `app/coding.py`: SOURCE_TYPE_PREFERENCE (14 variables), up to 3 reserved places for preferred source types.
 - Tests: new `test_source_type_pref` (8). Full suite: 50 pass (`test_form_draft` passed on rerun after a browser
   timeout); `test_providers` cannot run here (no openai SDK).
 
-## 2026-12-06 — Candidate values in the review row (branch `feature/candidate-accept`, not merged) — D-085
+## 2026-12-06 — Candidate values in the review row (branch `feature/candidate-accept`, on `main` (checked 2026-12-10)) — D-085
 - `app/export.py`: each provider cell lists up to 3 candidate values when it has no value. `app/server.py`: review action
   `accept_candidate`. `web/app.js`: "possible: …" buttons under the provider cell.
 - Tests: new `test_candidate_accept` (11). Full suite: 49 pass; `test_providers` cannot run here (no openai SDK).
 
-## 2026-12-06 — Coordinates researcher-entered; county/city form prefill (branch `feature/location-prefill`, not merged) — D-084
+## 2026-12-06 — Coordinates researcher-entered; county/city form prefill (branch `feature/location-prefill`, on `main` (checked 2026-12-10)) — D-084
 - `app/coding.py`: LAT/LONG and GEOCODE_SPECIFICITY added to MANUAL_ONLY; county/city prefill from the form location when
   no model gives a value. `app/export.py`, `app/server.py`, `web/app.js`: prefill is pending, accepted as a human value.
 - Tests: new `test_location_prefill` (17); `test_manual_fields` (9 variables), `test_evidence_status` (fabricated-quote case
   moved to ALERTING_AUTHORITY_TYPE), `test_search_only` (a prefill may be pending before analysis).
 
-## 2026-12-06 — Researcher-entered variables (branch `feature/manual-fields`, contains D-082, not merged) — D-083
+## 2026-12-06 — Researcher-entered variables (branch `feature/manual-fields`, contains D-082, on `main` (checked 2026-12-10)) — D-083
 - `app/coding.py`: MANUAL_ONLY (7 variables), `model_coded()`, `form_date()`; manual variables never the display of a
   model result; EVENT_DATE prefill from a full form date (status `manual_prefill`, not exported until confirmed).
 - `app/research.py` gap check, `app/agreement.py` bulk agreement, cost estimate: same `model_coded()` rule.
@@ -110,7 +110,7 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 - Tests: new `test_manual_fields` (27); `test_bulk_agreement` uses END_DATE for date agreement; `test_missingness`,
   `test_retrieval_diagnostics`, `test_search_only` expectations updated.
 
-## 2026-12-06 — More "not documented" codes, -9 instruction, incident check v3, keyword fix (branch `feature/missing-codes-and-check-fixes`, not merged) — D-082
+## 2026-12-06 — More "not documented" codes, -9 instruction, incident check v3, keyword fix (branch `feature/missing-codes-and-check-fixes`, on `main` (checked 2026-12-10)) — D-082
 - `app/validator.py`: ABSENCE_FROM_SILENCE + RELATED_EVENT_FLAG, EQUITY_IMPACT, FAILURE_SEVERITY (Material Impact),
   TRUST_AND_LEGITIMACY_IMPACT. `app/coding.py`: -9 expected when no passage gives a -9 variable; prompt version
   `wfd-prompt-2026-12-06`; flags for `unrelated`.
@@ -121,7 +121,7 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
 - Case #77 on the live site: S4105, S4164, S4166 restored by hand (owner approval 2026-12-06).
 - Tests: `tests/test_incident_check.py` U1–U3; other tests updated where expectations changed.
 
-## 2026-12-05 — Incident check v2 on Claude Haiku 5.5; background passages capped (branch `feature/incident-check-claude`, not merged) — D-081
+## 2026-12-05 — Incident check v2 on Claude Haiku 5.5; background passages capped (branch `feature/incident-check-claude`, on `main` (checked 2026-12-10)) — D-081
 - D-078 combined with D-080 (conflicts in `app/server.py`, `tests/test_providers.py`, docs resolved keeping both).
 - `app/incident_check.py`: Haiku 5.5 default; instructions v2 (identity = event, place, date; keywords not enough;
   quote required and verified for this_incident and different_incident); excerpt adds passages naming the incident.
@@ -147,7 +147,7 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
   whose cost cannot be priced is recorded at the worst-case reserve.
 - `tests/test_claude_search.py` (32 checks); `tests/test_ui_labels.py` expects "Claude web search" as the search
   service; `tests/test_providers.py` sets `WFD_CLAUDE_WEB=0`.
-## 2026-12-01 — Incident check before analysis (branch `feature/incident-check`, not merged) — D-078
+## 2026-12-01 — Incident check before analysis (branch `feature/incident-check`, on `main` (checked 2026-12-10)) — D-078
 - `app/incident_check.py` (new): labels, verified exclusion, manual sources never excluded, budget reservations,
   ledger, no retry, cache, cut-off handling. `app/research.py`: runs before analysis (not when resuming one provider,
   not before a pause-before-coding approval). `app/migrations.py`: additive `2026-12-01-incident-check` (6 columns on
@@ -734,7 +734,7 @@ Deferred/planned: K-40 fix; lower OpenAI reasoning reserve from measured data (K
   `c57214a` legacy fixture that old Claude results (no prompt version) plus a later OpenAI run become eligible with a
   warning. Not tested on the production data.
 
-## 2026-10-02 — Default case budget $3 → $5 (branch `feature/budget-default-5`, NOT merged, NOT deployed)
+## 2026-10-02 — Default case budget $3 → $5 (branch `feature/budget-default-5`, on `main` (checked 2026-12-10))
 - `app/config.py`: `budget_usd` default 5.00 (D-034, owner approved). OpenAI sub-budget ($3) and attempt caps unchanged.
 - `app/coding.py`: the fallback in `limit_needs` now reads the default instead of a hard-coded 3.0.
 - `tests/test_costs.py`: checks the new default; the per-case budget test now pre-spends "default − $0.05" instead of
@@ -772,7 +772,7 @@ Status at handoff (2026-10-02):
   cost about $0.02. During it Render health checks failed and the service restarted (502); the old code re-queued the
   job, which then finished. Fix on branch `fix/health-under-load` (above).
 
-## 2026-10-01 — Bulk confirmation of independent model agreement (branch `feature/bulk-agreement`, NOT merged, NOT deployed)
+## 2026-10-01 — Bulk confirmation of independent model agreement (branch `feature/bulk-agreement`, on `main` (checked 2026-12-10))
 - New `app/agreement.py`: eligibility rules (D-032) and `bulk_confirm()`; endpoints `GET /api/cases/{id}/bulk_agreements`
   (read-only) and `POST /api/cases/{id}/bulk_confirm` (requires `confirmed: true`; re-checks eligibility in one
   transaction; never touches a variable that has any review).
@@ -808,7 +808,7 @@ Status at handoff (2026-10-02):
   new `tests/test_legacy_migration.py` (18 checks) on a database produced by the deployed code `c57214a`
   (`tests/fixtures/legacy_c57214a_marshall.sqlite3`, built by `tools/make_legacy_fixture.py`).
 
-## 2026-10-01 — OpenAI as a second model provider (branch `feature/openai-provider`, NOT merged, NOT deployed)
+## 2026-10-01 — OpenAI as a second model provider (branch `feature/openai-provider`, on `main` (checked 2026-12-10))
 - New `app/llm/openai_responses.py`: official `openai` SDK (≥3.23), Responses API, Structured Outputs with a strict
   JSON Schema per batch (`app/llm/structured.py`): codebook codes as enums, `-9` only where defined, passage ids limited
   to the batch, every variable required. SDK auto-retry off; only "never sent" errors and plain 429 are retried;
