@@ -196,6 +196,11 @@ def parse_rows(text: str | None = None, filename: str | None = None, data_b64: s
             # not blocking, but without a year the search may ask which incident is meant (D-059)
             r["warning"] = ("no year in the date column — the search may stop and ask which incident is meant"
                             if r["date_text"] else "no date — the search may stop and ask which incident is meant")
+        if r["name"]:
+            from .dates import date_problems  # D-101: doubled / future / impossible dates, not blocking
+            dp = date_problems(r["date_text"])
+            if dp:
+                r["warning"] = (r.get("warning", "") + "; " if r.get("warning") else "") + "date: " + "; ".join(dp)
         key = (r["name"].lower(), r["date_text"].lower(), r["location"].lower())
         if r["name"] and key in seen:
             r["problems"].append(f"same incident, place and date as line {seen[key]}")
@@ -214,10 +219,34 @@ def parse_rows(text: str | None = None, filename: str | None = None, data_b64: s
             "n_ok": sum(1 for r in rows if not r["problems"]), "n_bad": sum(1 for r in rows if r["problems"])}
 
 
+# D-102: why a case "needs your input". The batch page used to call every such case "waiting for approval", even when
+# it was waiting for the researcher to choose which incident was meant.
+WAITING_REASONS = ("identity", "approval", "budget", "price", "provider", "interrupted", "sources", "other")
+
+
+def waiting_reason(job: dict, state: dict) -> str | None:
+    if (job or {}).get("status") != "needs_input":
+        return None
+    a = (state or {}).get("awaiting")
+    if a == "identity":
+        return "identity"
+    if a == "coding_approval":
+        return "approval"
+    if a in ("budget", "price", "provider", "interrupted"):
+        return a
+    if (job.get("stage") == "fetch") and not a:
+        return "sources"  # no usable source text: add links, files or text
+    return "other"
+
+
 def case_summary(c: dict) -> dict:
     """What the batch page shows for one case (read-only)."""
     from .server import case_statuses
-    j = db.q1("SELECT id,status,stage,progress,message,kind FROM jobs WHERE case_id=? ORDER BY id DESC LIMIT 1", (c["id"],))
+    j = db.q1("SELECT id,status,stage,progress,message,kind,state_json FROM jobs WHERE case_id=? ORDER BY id DESC LIMIT 1",
+              (c["id"],))
+    if j:  # D-102: what a paused case is waiting for (choose the incident, approve spending, add sources ...)
+        st = json.loads(j.pop("state_json") or "{}")
+        j["waiting_for"] = waiting_reason(j, st)
     # D-069: working minutes over all of this case's jobs (paused time not counted)
     work = 0.0
     for r in db.q("SELECT state_json FROM jobs WHERE case_id=?", (c["id"],)):
@@ -239,11 +268,15 @@ def case_summary(c: dict) -> dict:
 def batch_overview(b: dict) -> dict:
     cases = db.q("SELECT * FROM cases WHERE batch_id=? ORDER BY id", (b["id"],))
     rows = [case_summary(c) for c in cases]
-    counts = {}
+    counts, waiting = {}, {}
     for r in rows:
         st = (r["job"] or {}).get("status") or "new"
         counts[st] = counts.get(st, 0) + 1
+        why = (r["job"] or {}).get("waiting_for")
+        if why:
+            waiting[why] = waiting.get(why, 0) + 1
     return {**b, "settings": json.loads(b.get("settings_json") or "{}"), "cases": rows, "counts": counts,
+            "waiting": waiting,
             "spent_usd": round(sum(r["spent_usd"] for r in rows), 4), "n_cases": len(rows)}
 
 

@@ -305,6 +305,7 @@ def case_statuses(cid: int) -> dict:
     n_ok = db.q1("SELECT COUNT(*) n FROM sources WHERE case_id=? AND fetch_status='ok'", (cid,))["n"]
     n_fail = db.q1("SELECT COUNT(*) n FROM sources WHERE case_id=? AND fetch_status!='ok'", (cid,))["n"]
     search = "not_started"
+    extra: dict = {}
     if research_jobs:
         r = research_jobs[-1]
         st = json.loads(r["state_json"] or "{}")
@@ -321,7 +322,16 @@ def case_statuses(cid: int) -> dict:
             search = "no_usable_content"
         else:
             limits = (st.get("coverage") or {}).get("limits_hit") or st.get("limits_hit") or []
-            search = "partial" if (n_fail or limits) else "complete"
+            # D-103: some pages found by search are always unreadable (paywalls, 404s, blocked sites), so "any failure"
+            # put a warning on every case and meant nothing. The warning now appears only when it asks something of
+            # the researcher: a limit stopped the search, a link the researcher supplied could not be read, or most
+            # pages could not be read. Other unreadable pages are counted, without a warning.
+            n_own_fail = db.q1("SELECT COUNT(*) n FROM sources WHERE case_id=? AND fetch_status!='ok' "
+                               "AND origin='manual_url'", (cid,))["n"]
+            reasons = (["limits"] if limits else []) + (["your_links"] if n_own_fail else []) + \
+                      (["most_unread"] if n_fail > n_ok else [])
+            search = "partial" if reasons else "complete"
+            extra = {"partial_reasons": reasons, "n_unread": n_fail, "n_own_unread": n_own_fail}
     elif n_ok:
         search = "complete"  # manually added sources only
     analysis_jobs = [j for j in jobs_ if j["kind"] == "recode" or
@@ -343,7 +353,7 @@ def case_statuses(cid: int) -> dict:
         elif a["status"] == "done":
             ran = db.q1("SELECT COUNT(*) n FROM runs WHERE job_id=?", (a["id"],))["n"]
             analysis = "complete" if ran else "stopped"
-    return {"search": search, "analysis": analysis, "saved": True}
+    return {"search": search, "analysis": analysis, "saved": True, **extra}
 
 
 @route("GET", "/api/cases")
@@ -587,7 +597,16 @@ def api_case(h, cid, **_):
                                (int(cid),))["n"]
     c["max_fetch"] = c["settings"].get("max_fetch", DEFAULT_SETTINGS["max_fetch"])
     c["statuses"] = case_statuses(int(cid))
+    from .dates import date_problems
+    c["date_problems"] = date_problems(c.get("date_text") or "")  # D-101: shown beside the date, never blocking
     return c
+
+
+@route("POST", "/api/dates/check")
+def api_date_check(h, body, **_):
+    """D-101: free, read-only check of a typed incident date (the New-research form shows the warnings)."""
+    from .dates import date_problems
+    return {"problems": date_problems(str(body.get("date_text") or ""))}
 
 
 @route("PUT", "/api/cases/{cid}")
@@ -848,8 +867,16 @@ def api_resume(h, jid, body, **_):
     upd = {}
     if body.get("identity_year"):
         c = db.q1("SELECT * FROM cases WHERE id=?", (j["case_id"],))
-        if body["identity_year"] not in (c["date_text"] or ""):
-            db.update("cases", c["id"], {"date_text": f"{c['date_text']} {body['identity_year']}".strip()})
+        # D-101: the chosen year replaces the single year typed (4/7/2021 -> 4/7/2017) instead of being appended
+        # ("4/7/2021 2017"), so the case never carries two contradicting years; the change is logged
+        from .dates import replace_year
+        new_date, replaced = replace_year(c["date_text"] or "", str(body["identity_year"]))
+        if new_date != (c["date_text"] or ""):
+            db.update("cases", c["id"], {"date_text": new_date})
+            db.insert("job_log", {"job_id": j["id"], "at": time.time(), "stage": "identify", "level": "warn",
+                                  "message": f"date changed from '{c['date_text'] or ''}' to '{new_date}' "
+                                             f"({'year replaced' if replaced else 'year added'}: the researcher chose "
+                                             f"the incident of {body['identity_year']})"})
         upd["identity_confirmed"] = True
     if body.get("identity_confirmed"):
         upd["identity_confirmed"] = True

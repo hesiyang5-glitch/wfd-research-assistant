@@ -122,6 +122,7 @@ python3 -m tests.test_parallel_providers # both providers at the same time; rese
 python3 -m tests.test_claude_followup_required # Claude's follow-up for omitted variables requires each of them; schema fallback (D-074)
 python3 -m tests.test_leave_batch      # take a case out of its batch; case kept intact; batch page/exports/navigation exclude it (D-076)
 python3 -m tests.test_delete_cases    # Edit → × moves a case to Deleted cases (nothing erased), restore, run guards, browser (D-096)
+python3 -m tests.test_review_fixes   # date checks, batch waiting reasons, search warning rule, gap check basis (D-101..D-104)
 python3 -m tests.test_near_duplicate_family # near-duplicate copies share one 3-passage allowance; identical text not chosen twice (D-075)
 python3 -m tests.test_claude_search   # Claude web search replaces Tavily; Claude web fetch after a failed download; costs, limits (D-080)
 python3 -m tests.test_incident_check  # incident check before analysis: labels, verified exclusion, budget, cache, pipeline (D-078)

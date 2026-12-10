@@ -249,8 +249,10 @@ def main():
     cs = server.case_statuses
     so = new("search_only")
     run(so["job_id"])
-    check("search-only case: search partial (one blocked source), analysis not requested",
-          cs(so["id"]) == {"search": "partial", "analysis": "not_requested", "saved": True}, str(cs(so["id"])))
+    # D-103: one unreadable page found by search is counted, not a warning (search complete, n_unread 1)
+    check("search-only case: search complete with one unreadable page counted, analysis not requested",
+          cs(so["id"]) == {"search": "complete", "analysis": "not_requested", "saved": True, "partial_reasons": [],
+                           "n_unread": 1, "n_own_unread": 0}, str(cs(so["id"])))
     from app.export import case_results
     cats = {r["category"] for r in case_results(so["id"])["rows"]}
     check("before any analysis every variable is 'not analyzed' (never insufficient / validation failure)",
@@ -274,7 +276,7 @@ def main():
     behave["coding"] = "count"
     check("analysis failure: job failed, analysis status failed, search results untouched",
           db.q1("SELECT status FROM jobs WHERE id=?", (j1,))["status"] == "failed" and cs(so["id"])["analysis"] == "failed"
-          and cs(so["id"])["search"] == "partial"
+          and cs(so["id"])["search"] == "complete"
           and db.q1("SELECT COUNT(*) n FROM sources WHERE case_id=?", (so["id"],))["n"] == n_src
           and db.q1("SELECT COUNT(*) n FROM passages WHERE case_id=?", (so["id"],))["n"] == n_pass)
     # real analysis path (manual: no model key) → run with a frozen evidence snapshot
@@ -331,7 +333,7 @@ def main():
           and db.q1("SELECT status FROM jobs WHERE id=?", (se["job_id"],))["status"] == "needs_input", str(cs(se["id"])))
     sa = new("search_analyze")
     run(sa["job_id"])
-    check("Search & analyze case: search partial, analysis started automatically", cs(sa["id"])["search"] == "partial"
+    check("Search & analyze case: search complete, analysis started automatically", cs(sa["id"])["search"] == "complete"
           and calls["coding"] >= 1)
 
     print("\n[9] Access control")
@@ -408,7 +410,7 @@ def main():
             pg.screenshot(path=str(TMP / "progress_search_only.png"))
             check("Progress: View sources, Export source list, Analyze selected sources; separate statuses; saved",
                   all(x in txt for x in ("Analyze selected sources", "View sources", "Export source list", "not checked (search only)",
-                                         "Search: complete — partial retrieval", "Analysis: not requested", "Saved automatically")), txt[:600])
+                                         "Search: complete", "pages unreadable", "Analysis: not requested", "Saved automatically")), txt[:600])
             check("search-only completion described as a successful outcome", "not a failed analysis" in txt)
             pg.click("#rerunBtn")
             pg.wait_for_selector("#modalRoot #runModeChoice")

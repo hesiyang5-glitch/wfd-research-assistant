@@ -194,6 +194,32 @@ def load_case_passages(case_id: int, include_excluded: bool = False) -> list[dic
     return db.q(sql, (case_id,))
 
 
+# D-104: which sources count as evidence when the gap check decides whether a variable still needs a follow-up search.
+GAP_NOT_COUNTED_LABELS = ("background", "unsure", "unrelated", "different_incident")
+GAP_OTHER_YEAR_REASONS = ("only earlier years mentioned", "other years mentioned")
+
+
+def gap_counting_sources(case_id: int) -> set[int]:
+    """Sources whose passages show a variable is covered. Before, every usable passage counted, so a case with one
+    long general document (e.g. a 206-page planning guide) looked fully covered ("0 of 59 variables weak") and no
+    follow-up search ran. Now only sources that are about THIS incident count:
+    - labelled this_incident by the incident check, or added by the researcher (upload / paste / own link);
+    - not yet labelled, marked "relevant" by the relevance score, and not dated only to other years.
+    Labelled background / unsure / unrelated / different incident, and unlabelled "uncertain" sources, do not count.
+    This only decides where to search more (within the existing search limits); coding still reads all usable text."""
+    rows = db.q("SELECT id, origin, relevance_status, relevance_reason, incident_label FROM sources "
+                "WHERE case_id=? AND fetch_status='ok' AND duplicate_of IS NULL AND excluded=0", (case_id,))
+    out = set()
+    for r in rows:
+        label = r.get("incident_label") or ""
+        if label == "this_incident" or r.get("origin") in ("upload", "paste", "manual_url"):
+            out.add(r["id"])
+        elif not label and r.get("relevance_status") == "relevant" and \
+                not any(x in (r.get("relevance_reason") or "") for x in GAP_OTHER_YEAR_REASONS):
+            out.add(r["id"])
+    return out
+
+
 def evidence_strength(hits: list[dict], field: dict) -> float:
     """Rough 0..1 signal of whether the corpus seems to discuss this variable (used only to plan follow-up searches)."""
     if not hits:

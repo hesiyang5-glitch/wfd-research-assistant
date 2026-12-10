@@ -974,24 +974,33 @@ def gap_queries(ctx: Ctx, gaps: list[dict], limit: int = 8) -> list[tuple]:
 
 def stage_gaps(ctx: Ctx) -> list[dict]:
     from .coding import model_coded, schema_for_case
-    from .retrieval import CorpusIndex, evidence_strength, load_case_passages, variable_query
+    from .retrieval import CorpusIndex, evidence_strength, gap_counting_sources, load_case_passages, variable_query
     ctx.stage("gaps", 0.55 + 0.05 * ctx.state["round"], "Checking evidence gaps against the codebook")
     schema = schema_for_case(ctx.case)
     passages = load_case_passages(ctx.case["id"])
     fields = [f for f in schema["fields"] if model_coded(f)]
     if not passages:
         gaps = [{"name": f["name"], "strength": 0.0} for f in fields]
+        ctx.state["gap_basis"] = {}
     else:
         from .retrieval import get_index
         idx = get_index(ctx.case["id"], passages)
+        # D-104: only passages from sources about THIS incident show that a variable is covered (background documents
+        # used to hide every gap); the search goes deeper so the top hits can be filtered without losing them
+        counted = gap_counting_sources(ctx.case["id"])
+        n_counted = sum(1 for p in passages if p["source_id"] in counted)
         gaps = []
         for f in fields:
-            hits = idx.search(variable_query(f), k=5)
+            hits = [h for h in idx.search(variable_query(f), k=40) if h["source_id"] in counted][:5]
             s = evidence_strength(hits, f)
             if s < 0.35:
                 gaps.append({"name": f["name"], "strength": s})
+        ctx.state["gap_basis"] = {"passages": len(passages), "counted_passages": n_counted, "counted_sources": len(counted)}
     ctx.state["gaps"] = gaps
-    ctx.log("info", f"evidence gaps: {len(gaps)} of {len(fields)} variables have weak evidence in {len(passages)} passages")
+    basis = ctx.state.get("gap_basis") or {}
+    ctx.log("info", f"evidence gaps: {len(gaps)} of {len(fields)} variables have weak evidence in {len(passages)} passages"
+            + (f" (counting only the {basis['counted_passages']} passages from {basis['counted_sources']} sources about "
+               f"this incident)" if passages and basis else ""))
     return gaps
 
 

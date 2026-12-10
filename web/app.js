@@ -215,8 +215,18 @@ const ANALYSIS_ST = { not_requested: ["未请求", "not requested", ""], waiting
   failed: ["失败", "failed", "bad"], stopped: ["已停止", "stopped", ""], not_run_no_content: ["未运行（没有可用内容）", "not run — no usable content", "warn"] };
 function statusPills(sts) {
   if (!sts) return "";
-  const s = SEARCH_ST[sts.search] || [sts.search, sts.search, ""], a = ANALYSIS_ST[sts.analysis] || [sts.analysis, sts.analysis, ""];
-  return `<span class="badge ${s[2]}" title="${esc(sts.search)}">${L("搜索", "Search")}: ${esc(L(s[0], s[1]))}</span> <span class="badge ${a[2]}" title="${esc(sts.analysis)}">${L("分析", "Analysis")}: ${esc(L(a[0], a[1]))}</span>`;
+  let s = SEARCH_ST[sts.search] || [sts.search, sts.search, ""];
+  const a = ANALYSIS_ST[sts.analysis] || [sts.analysis, sts.analysis, ""];
+  // D-103: a warning only when it asks something of the researcher; other unreadable pages are just counted
+  const why = sts.partial_reasons || [];
+  if (sts.search === "partial" && why.length) {
+    const parts = why.map((r) => r === "limits" ? L("达到上限", "a limit was reached")
+      : r === "your_links" ? L(`你提供的 ${sts.n_own_unread} 个链接未能读取`, `${sts.n_own_unread} of your links unreadable`)
+      : L("大部分页面未能读取", "most pages unreadable"));
+    s = [`完成（${parts.join("；")}）`, `complete — ${parts.join("; ")}`, "warn"];
+  }
+  const unread = sts.search === "complete" && sts.n_unread ? ` <span class="small muted" title="${esc(L("搜索找到但读不到的网页（付费墙、404、被网站拦截）。不影响结果；需要的话可以在来源页手动添加正文。", "Pages found by search that could not be read (paywall, 404, blocked). Usual; add their text on the Sources tab if you need them."))}">${L(`${sts.n_unread} 个页面未能读取`, `${sts.n_unread} pages unreadable`)}</span>` : "";
+  return `<span class="badge ${s[2]}" title="${esc(sts.search)}">${L("搜索", "Search")}: ${esc(L(s[0], s[1]))}</span>${unread} <span class="badge ${a[2]}" title="${esc(sts.analysis)}">${L("分析", "Analysis")}: ${esc(L(a[0], a[1]))}</span>`;
 }
 
 // ------------------------------------------------------------------ router
@@ -357,7 +367,7 @@ async function renderHome() {
         <a href="#/" role="tab" data-entry="batch">${L("批量输入", "Batch")}</a></div>
       <label for="f_name" class="single-only">${t("f_name")}</label><input id="f_name" class="single-only" placeholder="${esc(t("f_name_ph"))}">
       <div class="grid2 single-only"><div><label for="f_location">${t("f_location")}</label><input id="f_location" placeholder="${esc(t("f_location_ph"))}"></div>
-      <div><label for="f_date">${t("f_date")}</label><input id="f_date" placeholder="${esc(t("f_date_ph"))}"></div></div>
+      <div><label for="f_date">${t("f_date")}</label><input id="f_date" placeholder="${esc(t("f_date_ph"))}"><div id="dateWarn" class="small"></div></div></div>
       <label for="f_aliases" class="single-only">${t("f_aliases")}</label><input id="f_aliases" class="single-only" placeholder="e.g. Kerr County flood; Camp Mystic flood">
       <div class="single-only"><label for="f_details">${t("f_details")}</label><textarea id="f_details" rows="2" placeholder="${esc(t("f_details_ph"))}"></textarea>
         <p class="small muted" style="margin:2px 0 0">${L("用于搜索和来源核查：案例名称只是描述时尤其有用。", "Used for searching and for checking sources: especially useful when the case name is only a description.")}</p>
@@ -554,6 +564,19 @@ async function renderHome() {
       location.hash = `#/batch/${r.id}`;
     } catch (e) { toast(e.message, true); $("#startBtn").disabled = false; $("#startBtn").textContent = startLabel(); }
   };
+  // D-101: free check of the typed date (two different years, future year, impossible day); a warning, never blocking
+  const checkDate = async () => {
+    const v = $("#f_date").value.trim(), w = $("#dateWarn");
+    if (!w) return;
+    if (!v) { w.innerHTML = ""; return; }
+    try {
+      const r = await api("POST", "/api/dates/check", { date_text: v });
+      w.innerHTML = (r.problems || []).length ? `<span class="badge warn">${L("日期可能有误", "Check the date")}: ${esc(r.problems.join("; "))}</span>` : "";
+    } catch (e) { w.innerHTML = ""; }
+  };
+  $("#f_date").addEventListener("change", checkDate);
+  $("#f_date").addEventListener("blur", checkDate);
+  if ($("#f_date").value) checkDate();
   $("#startBtn").onclick = async () => {
     if (entry === "batch") return startBatch();
     const name = $("#f_name").value.trim();
@@ -621,7 +644,7 @@ async function renderCases() {
   app.innerHTML = `<div class="row"><h1>${t("cases_title")}</h1><span class="spacer"></span><button id="editCases" class="${EDIT_CASES ? "" : "ghost"}">${EDIT_CASES ? L("完成", "Done") : L("编辑", "Edit")}</button></div>
     ${batches.length ? `<h3>${L("批次", "Batches")}</h3><div class="panel" style="padding:0"><table><thead><tr><th>${L("批次", "Batch")}</th><th>${L("案例", "Cases")}</th><th>${L("状态", "Status")}</th><th>${L("已花费", "Spent")}</th><th>${t("c_created")}</th></tr></thead>
       <tbody>${batches.map((b) => `<tr class="click" data-batch="${b.id}"><td><b>📁 ${esc(b.name)}</b><div class="small muted">${esc(L(RUN_MODES[b.run_mode]?.title[0] || "", RUN_MODES[b.run_mode]?.title[1] || ""))}${b.mode ? ` · ${esc(modeText(b.mode))}` : ""}</div></td>
-        <td>${b.n_cases}</td><td class="small">${batchCounts(b.counts)}</td><td>${money(b.spent_usd)}</td><td class="small">${fmtTime(b.created_at)}</td></tr>`).join("")}</tbody></table></div>
+        <td>${b.n_cases}</td><td class="small">${batchCounts(b.counts, b.waiting)}</td><td>${money(b.spent_usd)}</td><td class="small">${fmtTime(b.created_at)}</td></tr>`).join("")}</tbody></table></div>
       <h3>${L("单个案例", "Single cases")}</h3>` : ""}
     <div class="panel" style="padding:0">
     <table><thead><tr><th>#</th><th>${t("c_name")}</th><th>${t("c_status")}</th><th>${t("c_sources")}</th><th>${t("c_confirmed")}</th><th>${t("c_created")}</th>${EDIT_CASES ? "<th></th>" : ""}</tr></thead>
@@ -646,10 +669,16 @@ async function renderCases() {
 
 // D-057: status counts of a batch, e.g. "3 done · 1 running · 46 queued"
 const BATCH_STATUS = { done: ["完成", "done"], running: ["运行中", "running"], queued: ["排队中", "queued"],
-  needs_input: ["等待批准", "waiting for approval"], failed: ["失败", "failed"], cancelled: ["已取消", "cancelled"], new: ["未开始", "not started"] };
-function batchCounts(counts) {
+  needs_input: ["需要你处理", "need your input"], failed: ["失败", "failed"], cancelled: ["已取消", "cancelled"], new: ["未开始", "not started"] };
+// D-102: what a paused case waits for (the batch page used to call all of them "waiting for approval")
+const WAITING_TEXT = { identity: ["选择事件", "choose the incident"], approval: ["批准开始分析", "approve the analysis"],
+  budget: ["超出预算，需批准", "over budget: approve"], price: ["确认价格", "confirm the price"], provider: ["编码服务不可用", "coding provider unavailable"],
+  interrupted: ["中断，需继续", "interrupted: resume"], sources: ["需要来源", "add sources"], other: ["见案例页", "see the case"] };
+const waitText = (k) => L(...(WAITING_TEXT[k] || [k, k]));
+function batchCounts(counts, waiting) {
   const order = ["running", "needs_input", "failed", "queued", "done", "cancelled", "new"];
-  return order.filter((k) => (counts || {})[k]).map((k) => `<span class="badge ${k === "failed" ? "bad" : k === "needs_input" ? "warn" : k === "done" ? "ok" : ""}">${counts[k]} ${esc(L(...(BATCH_STATUS[k] || [k, k])))}</span>`).join(" ") || "—";
+  const why = Object.entries(waiting || {}).map(([k, n]) => `${n} ${waitText(k)}`).join(", ");
+  return order.filter((k) => (counts || {})[k]).map((k) => `<span class="badge ${k === "failed" ? "bad" : k === "needs_input" ? "warn" : k === "done" ? "ok" : ""}"${k === "needs_input" && why ? ` title="${esc(why)}"` : ""}>${counts[k]} ${esc(L(...(BATCH_STATUS[k] || [k, k])))}${k === "needs_input" && why ? `: ${esc(why)}` : ""}</span>`).join(" ") || "—";
 }
 
 // D-062: finished = latest job done and a model analysis exists (same rule as the server's export)
@@ -665,7 +694,7 @@ async function renderBatch(id) {
   try { (await api("GET", "/api/queue")).order.forEach((q, i) => { if (!(q.case_id in qpos)) qpos[q.case_id] = { pos: i + 1, job: q.id }; }); } catch (e) { /* queue unavailable */ }
   app.innerHTML = `<div class="row"><div><a href="#/cases" class="small">← ${t("cases_title")}</a><h1>📁 ${esc(b.name)}</h1>
       <div class="muted">${L("批次", "Batch")} #${b.id} · ${b.n_cases} ${L("个案例", "cases")} · ${esc(L(RUN_MODES[b.run_mode]?.title[0] || "", RUN_MODES[b.run_mode]?.title[1] || ""))}${b.mode ? ` · ${esc(modeText(b.mode))}` : ""} · ${fmtTime(b.created_at)}</div></div></div>
-    <div class="panel"><div class="kv"><div>${L("状态", "Status")}</div><div>${batchCounts(b.counts)}</div>
+    <div class="panel"><div class="kv"><div>${L("状态", "Status")}</div><div>${batchCounts(b.counts, b.waiting)}</div>
       <div>${L("整批已花费", "Spent (whole batch)")}</div><div>${money(b.spent_usd)}</div></div>
       <p class="small muted">${L("服务器一次运行一个任务，案例依次进行。每个案例有自己的预算和上限；某个案例暂停等你批准时，其他案例继续。", "The server runs one job at a time, so cases run one after another. Each case has its own budget and limits; if one case pauses for approval, the others continue.")}</p>
       ${await queueBox()}
@@ -678,7 +707,7 @@ async function renderBatch(id) {
       <p class="small muted" style="margin:6px 0 0">${L("勾选下表中已完成的案例（未完成的不能选），再选择导出方式。", "Tick finished cases in the table below (unfinished ones cannot be ticked), then choose an export.")}</p></div>
     <div class="panel" style="padding:0"><table><thead><tr><th><input type="checkbox" id="mrAll" title="${esc(L("全选已完成的案例", "Select all finished cases"))}" aria-label="${esc(L("全选已完成的案例", "Select all finished cases"))}"></th><th>#</th><th>${t("c_name")}</th><th>${t("c_status")}</th><th>${t("c_sources")}</th><th>${t("c_confirmed")}</th><th>${L("已花费 / 上限", "Spent / cap")}</th></tr></thead>
     <tbody>${b.cases.map((c) => `<tr class="click" data-id="${c.id}"><td class="mr-td">${mrDone(c) ? `<input type="checkbox" class="mr-pick" data-pick="${c.id}" ${mrSel(b.id).has(c.id) ? "checked" : ""} aria-label="${esc(L("选择", "Select") + " " + c.name)}">` : `<input type="checkbox" disabled title="${esc(L("尚未完成分析", "Not finished / not analysed yet"))}">`}</td><td>${c.id}</td><td><b>${esc(c.name)}</b><div class="small muted">${esc(c.location)} · ${esc(c.date_text)}</div></td>
-      <td>${statusBadge(c.job, "")}${qpos[c.id] ? ` <span class="small muted">${L("队列第", "queue #")}${qpos[c.id].pos}${L(" 位", "")}</span>${qpos[c.id].pos > 1 ? ` <button class="small run-next" data-job="${qpos[c.id].job}" title="${esc(L("移到队列最前面：当前任务结束后先分析这个案例", "Move to the front: this case starts as soon as the current job ends"))}">${L("先跑这个", "Run next")}</button>` : ""}` : ""}<div class="small" style="margin-top:4px">${statusPills(c.statuses)}</div></td><td>${c.n_sources}</td><td>${c.n_confirmed}</td><td class="small">${money(c.spent_usd)} / ${money(c.budget_usd)}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">${t("none")}</td></tr>`}</tbody></table></div>`;
+      <td>${statusBadge(c.job, "")}${c.job && c.job.waiting_for ? ` <span class="badge warn" data-waiting="${esc(c.job.waiting_for)}">${esc(waitText(c.job.waiting_for))}</span>` : ""}${qpos[c.id] ? ` <span class="small muted">${L("队列第", "queue #")}${qpos[c.id].pos}${L(" 位", "")}</span>${qpos[c.id].pos > 1 ? ` <button class="small run-next" data-job="${qpos[c.id].job}" title="${esc(L("移到队列最前面：当前任务结束后先分析这个案例", "Move to the front: this case starts as soon as the current job ends"))}">${L("先跑这个", "Run next")}</button>` : ""}` : ""}<div class="small" style="margin-top:4px">${statusPills(c.statuses)}</div></td><td>${c.n_sources}</td><td>${c.n_confirmed}</td><td class="small">${money(c.spent_usd)} / ${money(c.budget_usd)}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">${t("none")}</td></tr>`}</tbody></table></div>`;
   $$("tr.click[data-id]").forEach((tr) => (tr.onclick = (e) => { if (e.target.closest(".mr-td") || e.target.closest(".run-next")) return; location.hash = `#/case/${tr.dataset.id}/progress`; }));
   $$(".run-next").forEach((bt) => (bt.onclick = async (e) => {
     e.stopPropagation();
@@ -756,7 +785,7 @@ async function renderCase(id, tab) {
       <span class="small muted">${L("批次中第", "Case")} ${c.batch.pos} / ${c.batch.n}${L(" 个", "")}</span>
       <button class="small" id="prevCase" ${c.batch.prev ? "" : "disabled"} title="${esc(L("上一个案例（同一页签）", "Previous case (same tab)"))}">← ${L("上一个", "Previous")}</button>
       <button class="small" id="nextCase" ${c.batch.next ? "" : "disabled"} title="${esc(L("下一个案例（同一页签）", "Next case (same tab)"))}">${L("下一个", "Next")} →</button></div>` : "";
-  app.innerHTML = `<div class="row"><div>${c.batch ? `<a href="#/batch/${c.batch.id}" class="small">← 📁 ${esc(c.batch.name)}</a> <button class="small" id="leaveBatch" title="${esc(L("把这个案例从批次中移出，作为单个案例保留（所有结果都保留）", "Take this case out of the batch and keep it as a single case (all results are kept)"))}">${L("移出批次", "Remove from batch")}</button>` : ""}<h1>${esc(c.name)}</h1><div class="muted">${esc(c.location)} · ${esc(c.date_text)} · case #${c.id}</div>${c.deleted_at ? `<div style="margin-top:6px"><span class="badge warn">${L("这个案例在“已删除的案例”里，不能运行", "This case is in Deleted cases and cannot be run")}</span> <button class="small" id="restoreCase">${L("恢复", "Restore")}</button></div>` : ""}</div>${nav}</div>
+  app.innerHTML = `<div class="row"><div>${c.batch ? `<a href="#/batch/${c.batch.id}" class="small">← 📁 ${esc(c.batch.name)}</a> <button class="small" id="leaveBatch" title="${esc(L("把这个案例从批次中移出，作为单个案例保留（所有结果都保留）", "Take this case out of the batch and keep it as a single case (all results are kept)"))}">${L("移出批次", "Remove from batch")}</button>` : ""}<h1>${esc(c.name)}</h1><div class="muted">${esc(c.location)} · ${esc(c.date_text)} · case #${c.id}</div>${(c.date_problems || []).length ? `<div style="margin-top:4px"><span class="badge warn" id="caseDateWarn">${L("日期可能有误", "Check the date")}: ${esc(c.date_problems.join("; "))}</span></div>` : ""}${c.deleted_at ? `<div style="margin-top:6px"><span class="badge warn">${L("这个案例在“已删除的案例”里，不能运行", "This case is in Deleted cases and cannot be run")}</span> <button class="small" id="restoreCase">${L("恢复", "Restore")}</button></div>` : ""}</div>${nav}</div>
     <div class="tabs">${tabs.map((x) => `<a href="#/case/${id}/${x}" class="${x === tab ? "active" : ""}">${t("tab_" + x)}</a>`).join("")}</div>
     <div id="tabBody"><div class="muted">${t("loading")}</div></div>`;
   if ($("#restoreCase")) $("#restoreCase").onclick = async () => { try { await api("POST", `/api/cases/${c.id}/restore`, {}); toast(L("已恢复", "Restored")); renderCase(c.id, tab); } catch (e) { toast(e.message); } };
