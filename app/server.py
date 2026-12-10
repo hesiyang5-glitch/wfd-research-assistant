@@ -361,13 +361,52 @@ def api_cases(h, query=None, **_):
     # D-096: deleted cases are listed only on request (the "Deleted cases" section), never with the others
     deleted = ((query or {}).get("deleted") or [""])[0] == "1"
     rows = db.q("SELECT * FROM cases WHERE deleted_at IS " + ("NOT NULL" if deleted else "NULL") + " ORDER BY id DESC")
+    # D-098: runs per case (research = search and/or analysis; recode = re-analysis of chosen variables) and the time of
+    # the latest one; the list is ordered by latest activity, so a case run again moves to the top
+    runs = {r["case_id"]: r for r in db.q(
+        "SELECT case_id, COUNT(*) n, SUM(kind='research') n_research, SUM(kind='recode') n_recode, MAX(created_at) last_at "
+        "FROM jobs WHERE kind IN ('research','recode') GROUP BY case_id")}
     for c in rows:
         j = db.q1("SELECT id,status,stage,progress,message FROM jobs WHERE case_id=? ORDER BY id DESC LIMIT 1", (c["id"],))
         c["job"] = j
+        r = runs.get(c["id"]) or {}
+        c["n_runs"] = int(r.get("n") or 0)
+        c["n_research_runs"] = int(r.get("n_research") or 0)
+        c["n_recode_runs"] = int(r.get("n_recode") or 0)
+        c["last_run_at"] = r.get("last_at")
+        c["last_activity_at"] = max(x for x in (c.get("created_at"), r.get("last_at"), 0) if x is not None)
         c["n_sources"] = db.q1("SELECT COUNT(*) n FROM sources WHERE case_id=? AND fetch_status='ok'", (c["id"],))["n"]
         c["n_confirmed"] = db.q1("SELECT COUNT(*) n FROM reviews WHERE case_id=? AND action IN ('accepted','edited','cleared')", (c["id"],))["n"]
         c["statuses"] = case_statuses(c["id"])
+    if not deleted:
+        rows.sort(key=lambda c: (c["last_activity_at"] or 0, c["id"]), reverse=True)
     return rows
+
+
+@route("GET", "/api/spending")
+def api_spending(h, **_):
+    """D-098: spending per case and per batch (recorded usage, all runs), shown on the Settings page."""
+    spent = {r["case_id"]: float(r["s"] or 0) for r in db.q("SELECT case_id, SUM(cost_usd) s FROM usage GROUP BY case_id")}
+    runs = {r["case_id"]: r for r in db.q("SELECT case_id, COUNT(*) n, MAX(created_at) last_at FROM jobs "
+                                          "WHERE kind IN ('research','recode') GROUP BY case_id")}
+    names = {b["id"]: b["name"] for b in db.q("SELECT id, name FROM batches")}
+    cases, by_batch = [], {}
+    for c in db.q("SELECT id, name, batch_id, deleted_at, settings_json FROM cases"):
+        st = json.loads(c["settings_json"] or "{}")
+        r = runs.get(c["id"]) or {}
+        row = {"id": c["id"], "name": c["name"], "batch_id": c["batch_id"], "batch_name": names.get(c["batch_id"]),
+               "deleted": bool(c["deleted_at"]), "spent_usd": round(spent.get(c["id"], 0.0), 4),
+               "budget_usd": st.get("budget_usd", DEFAULT_SETTINGS["budget_usd"]), "n_runs": int(r.get("n") or 0),
+               "last_run_at": r.get("last_at")}
+        cases.append(row)
+        if c["batch_id"] in names:
+            b = by_batch.setdefault(c["batch_id"], {"id": c["batch_id"], "name": names[c["batch_id"]], "spent_usd": 0.0,
+                                                    "n_cases": 0})
+            b["spent_usd"] = round(b["spent_usd"] + row["spent_usd"], 4)
+            b["n_cases"] += 1
+    cases.sort(key=lambda x: (x["spent_usd"], x["id"]), reverse=True)
+    return {"total_usd": round(sum(x["spent_usd"] for x in cases), 4), "cases": cases,
+            "batches": sorted(by_batch.values(), key=lambda b: -b["spent_usd"])}
 
 
 @route("POST", "/api/providers/check")

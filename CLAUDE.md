@@ -95,6 +95,7 @@ python3 -m tools.missingness_audit    # regenerate docs/missingness/missingness_
 python3 -m tests.test_sources_sort   # Sources tab ordering is display only: type priority / length / order found (D-041)
 python3 -m tests.test_visual         # no wrapped button/tab/tag text, hover feedback, theme switch sends nothing, readable status tags
 python3 -m tests.test_query_expansion # country/language queries, keyword discovery, local-name relevance (D-043; TEST-FIXTURE search)
+python3 -m tests.test_intl_sources    # non-U.S. cases: source types by address, no U.S.-only queries, local place name, keyword discovery (D-097)
 python3 -m tests.test_fetch_limit     # per-case reading limit counts all runs; raise on an existing case (1–300, logged) (D-044)
 python3 -m tests.test_search_only     # Search only vs Search & analyze: stop after retrieval, sources export, continue later (D-045)
 python3 -m tests.test_code_evidence_status # per-code evidence status for multi-select; 'Same codes — some uncertain' (D-047)
@@ -123,6 +124,7 @@ python3 -m tests.test_claude_followup_required # Claude's follow-up for omitted 
 python3 -m tests.test_leave_batch      # take a case out of its batch; case kept intact; batch page/exports/navigation exclude it (D-076)
 python3 -m tests.test_delete_cases    # Edit → × moves a case to Deleted cases (nothing erased), restore, run guards, browser (D-096)
 python3 -m tests.test_review_fixes   # date checks, batch waiting reasons, search warning rule, gap check basis (D-101..D-104)
+python3 -m tests.test_cases_order     # Cases list by latest activity with run number; spending panel in Settings, no spending columns (D-098)
 python3 -m tests.test_near_duplicate_family # near-duplicate copies share one 3-passage allowance; identical text not chosen twice (D-075)
 python3 -m tests.test_claude_search   # Claude web search replaces Tavily; Claude web fetch after a failed download; costs, limits (D-080)
 python3 -m tests.test_incident_check  # incident check before analysis: labels, verified exclusion, budget, cache, pipeline (D-078)

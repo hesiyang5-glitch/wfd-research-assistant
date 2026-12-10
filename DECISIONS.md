@@ -58,6 +58,44 @@ check runs. Both branches edit `stage_gaps`: a small merge conflict to resolve b
 
 ---
 
+## D-098 · 2026-12-09 · Cases list by latest activity with the run number; spending moved to Settings — Accepted for build (owner 2026-12-09 "一个过往案例重新被分析，应该重新出现在第一个吧，案例号可以有标注，第几次分析" and "去掉花费列吧，在设置里面单独设置花费列查看"); branch `feature/cases-recent-order`, merged to `main` 2026-12-10 (owner approved on the merge card)
+
+- The single-case list on the Cases page is ordered by **latest activity** (the newest research or re-coding job, or the
+  creation time when never run), so a case run again moves to the top. A case run more than once shows "第 N 次 / run
+  N" under its number (tooltip: research runs and re-coding runs) and "last run …" under the created date. "Runs" =
+  jobs of kind research (search and/or analysis) or recode (re-analysis of chosen variables). Batch pages keep their
+  own order. Deleted cases are listed as before.
+- The **spending columns** are removed from the Cases page (batches table) and the batch page (cases table). Settings
+  has a new **Spending** panel: total of all cases, each batch's total, and each case's spend (all runs, from the usage
+  ledger), its cap, number of runs and last run, highest spend first (`GET /api/spending`). The case's own Progress page
+  and the batch page summary still show what that case or batch has spent.
+
+---
+
+## D-097 · 2026-12-09 · Non-U.S. cases: source types by address, no U.S.-only queries, local place name, no junk keyword queries — Accepted for build (owner 2026-12-09 "2", after the case #79 Ahr valley review); branch `feature/intl-sources`, merged to `main` 2026-12-10 (owner approved on the merge card)
+
+Found on case #79 (Ahr valley flood, Germany, Search only):
+1. **Source types.** German government sites (kreis-ahrweiler.de, landkreistag.de, emergency.copernicus.eu) were typed
+   "media", the state parliament (landtag.rlp.de) "media", and journal copies on .gov hosts (PubMed Central, NSF PAR)
+   "government" — so "prefer official sources" (D-086) worked backwards. Now, in this order: scholarly hosts (also on
+   .gov) → national/state legislatures → governments (gov./gouv./gob./go. country domains, gc.ca, admin.ch, europa.eu,
+   bund.de, German state domains, Kreis/Landkreis/Stadt sites, DWD …) → known national news outlets. U.S. rules are
+   unchanged. Sources already read keep their stored type (changeable on the Sources page).
+2. **U.S.-only queries.** For a recognised non-U.S. location the ".gov" and "Wireless Emergency Alert / EAS" initial
+   templates are skipped (they returned only U.S./English hits); the local-language and official-domain queries
+   (D-043) are used as before.
+3. **Local place name.** German and Dutch join "<name> valley" into one word (Ahrtal, Geuldal); local-language queries
+   now use it ("Hochwasser Ahrtal 2021 Warnung", not "Hochwasser Ahr valley …"). Other languages unchanged.
+4. **Keyword discovery.** Claude web search returns titles only; copies of one paper on several websites (journal,
+   ResearchGate, preprint) made its title words look "recurring" and produced junk queries ("Staying The Case 2021
+   Warnung", "Adaptation 2021 Warnung"). Title-only results now count once per document (≥ 70 % shared title words =
+   same document; short headlines never merged). Results with snippets still count per website.
+
+Not done here: re-typing sources already read; raising #79's reading limit; finding the missing German official
+reports (Landtag inquiry final report, Koblenz prosecutor) — those need a new search run (paid) or uploads.
+
+---
+
 ## D-096 · 2026-12-07 · Delete cases from the Cases page (Edit → ×), restorable — Accepted for build (owner 2026-12-07 "设计一个编辑按钮，点击后可以删除案例历史的，在每个案例右侧出现小叉"); merged to `main` 2026-12-07 (owner "合并")
 
 An **Edit** button on the Cases page shows a small × at the right of each single case; **Done** hides them. The × asks
@@ -182,7 +220,7 @@ Not used for the reading order before download (search results have no text). Re
 
 ---
 
-## D-090 · 2026-12-07 · Source quality: read everything, let the incident check decide; read pages properly; "what happened"; kinds-of-sources check; zip upload; types by address; coverage tool — Accepted for build (owner 2026-12-06, items 1–7 + "watch for irrelevant government documents" + "review the relevance score"); branch `feature/source-quality` (contains D-089), NOT merged
+## D-090 · 2026-12-07 · Source quality: read everything, let the incident check decide; read pages properly; "what happened"; kinds-of-sources check; zip upload; types by address; coverage tool — Accepted for build (owner 2026-12-06, items 1–7 + "watch for irrelevant government documents" + "review the relevance score"); branch `feature/source-quality` (contains D-089), on `main` (checked 2026-12-10)
 
 1. **No rejection on the pre-download score.** Claude search returns no excerpts, so on case #78 official pages scored
    0.07–0.225 on title alone and were never read (county releases, grand jury reports, the NOAA review, the SF Chronicle
@@ -218,7 +256,7 @@ reads "irrelevant"-scored sources with ≥ 500 characters of text and restores t
 **Cost.** Reading more pages is free; the incident check costs about $0.001 per source; ≤ 5 extra searches per case
 (~$0.01 each). Tests: `tests/test_source_quality.py` (51).
 
-## D-089 · 2026-12-07 · Fill places left empty by the limits; this-incident sources first — Accepted for build (owner 2026-12-06); branch `feature/fill-and-incident-priority`, NOT merged
+## D-089 · 2026-12-07 · Fill places left empty by the limits; this-incident sources first — Accepted for build (owner 2026-12-06); branch `feature/fill-and-incident-priority`, on `main` (checked 2026-12-10)
 
 **Decision (owner).** (1) When the per-source limit (3) or the background limit (2) rejects candidates, evidence
 selection keeps going down a wider ranking (k × 25) until all k places are filled. (2) Up to 4 places go first to the
@@ -231,7 +269,7 @@ GPT (rightly) found no San Mateo evidence for FAILURE_TYPE and others. **Effect.
 evidence version for re-analyses (paid). Test: `tests/test_fill_incident.py`; `test_incident_check` V6 now accepts any
 recorded reason.
 
-## D-088 · 2026-12-07 · Models may give INFERRED suggestions from indirect, case-specific signals — Accepted for build (owner 2026-12-06, step 6 of the blank-cell plan); branch `feature/inferred-suggestions`, NOT merged
+## D-088 · 2026-12-07 · Models may give INFERRED suggestions from indirect, case-specific signals — Accepted for build (owner 2026-12-06, step 6 of the blank-cell plan); branch `feature/inferred-suggestions`, on `main` (checked 2026-12-10)
 
 **Decision (owner).** The shared prompt now tells both providers: when a passage about THIS incident gives an indirect
 but specific signal for a judgment variable (officials publicly acknowledging the error, residents reporting confusion,
@@ -253,7 +291,7 @@ positions, "researcher-entered", the variable names and how many are filled ("0/
 Display only. Tests: `test_manual_fields` 17, `test_visual` (the name-wrapping check now uses FAILURE_TYPE because
 GEOCODE_SPECIFICITY folds into a group line).
 
-## D-087 · 2026-12-06 · Search for the alert text when message variables are gaps — Accepted for build (owner 2026-12-06, step 5 of the blank-cell plan); branch `feature/alert-text-search` (contains D-084–D-086), NOT merged
+## D-087 · 2026-12-06 · Search for the alert text when message variables are gaps — Accepted for build (owner 2026-12-06, step 5 of the blank-cell plan); branch `feature/alert-text-search` (contains D-084–D-086), on `main` (checked 2026-12-10)
 
 **Decision.** When any MESSAGE_CHARACTERISTICS variable is an evidence gap, the follow-up round sends two queries for the
 alert's own wording (`{core} "emergency alert" message text read`, `{core} alert said screenshot wording`) instead of one
@@ -262,7 +300,7 @@ still applies. **Why.** Blank-cell study: 62 cells blank because no passage repr
 `research.ALERT_TEXT_QUERIES`, `gap_queries`. Test: `tests/test_alert_text_search.py`. Pasting the alert text as a source
 already works (Sources → add text).
 
-## D-086 · 2026-12-06 · Preferred source types per variable in evidence selection — Accepted for build (owner 2026-12-06, step 4 of the blank-cell plan; the mapping is the assistant's proposal); branch `feature/source-type-pref` (contains D-084, D-085), NOT merged
+## D-086 · 2026-12-06 · Preferred source types per variable in evidence selection — Accepted for build (owner 2026-12-06, step 4 of the blank-cell plan; the mapping is the assistant's proposal); branch `feature/source-type-pref` (contains D-084, D-085), on `main` (checked 2026-12-10)
 
 **Decision.** For 14 variables, up to 3 of the k passages are reserved for the best-matching passages from preferred
 source types, when the case has matching passages of those types (a wider search, k×15, finds ones that rank lower).
@@ -278,7 +316,7 @@ for affected batches: a re-analysis after merge is a new evidence version, not a
 **Code.** `coding.SOURCE_TYPE_PREFERENCE`, `PREFERRED_SOURCE_SLOTS`, `build_batches`; diagnostics "selected (preferred
 source type)". Test: `tests/test_source_type_pref.py`.
 
-## D-085 · 2026-12-06 · Model candidate values in the review row, one-click accept — Accepted for build (owner 2026-12-06, step 3 of the blank-cell plan); branch `feature/candidate-accept` (contains D-084), NOT merged
+## D-085 · 2026-12-06 · Model candidate values in the review row, one-click accept — Accepted for build (owner 2026-12-06, step 3 of the blank-cell plan); branch `feature/candidate-accept` (contains D-084), on `main` (checked 2026-12-10)
 
 **Decision (owner).** When a provider gives no value but proposed candidate values (its "alternatives", e.g. with
 evidence status AMBIGUOUS or CONFLICTING), the review row shows them under that provider's cell ("possible: 2 1"). A click
@@ -293,7 +331,7 @@ researcher's value. Showing it saves the reviewer opening the detail panel.
 **Code.** `export._cells_out` / `_candidates`; `server.api_review` action `accept_candidate`; `web/app.js` `cellHtml`.
 Test: `tests/test_candidate_accept.py`.
 
-## D-084 · 2026-12-06 · Coordinates researcher-entered; county and city prefilled from the form — Accepted for build (owner 2026-12-06, step 2 of the blank-cell plan); branch `feature/location-prefill`, NOT merged
+## D-084 · 2026-12-06 · Coordinates researcher-entered; county and city prefilled from the form — Accepted for build (owner 2026-12-06, step 2 of the blank-cell plan); branch `feature/location-prefill`, on `main` (checked 2026-12-10)
 
 **Decision (owner).** LAT/LONG and GEOCODE_SPECIFICITY join the researcher-entered variables (D-083: not model-coded,
 folded in place). COUNTY_OR_PARISH and CITY_OR_TOWN stay model-coded; when no model gives a value, the location typed on
@@ -315,7 +353,7 @@ Found live on case #39 (job 116): coding finished and all results were stored, t
 read a missing display row and the job failed. Fix: `current_value` returns nothing when there is no display value; the
 form date also accepts US month/day/year ("4/13/2017"), the format used on most cases. Test: `test_manual_fields` 15c.
 
-## D-083 · 2026-12-06 · Researcher-entered variables, folded in place; EVENT_DATE prefilled from the form — Accepted for build (owner 2026-12-06); branch `feature/manual-fields` (contains D-082), NOT merged
+## D-083 · 2026-12-06 · Researcher-entered variables, folded in place; EVENT_DATE prefilled from the form — Accepted for build (owner 2026-12-06); branch `feature/manual-fields` (contains D-082), on `main` (checked 2026-12-10)
 
 **Decision (owner).** EVENT_DATE, DATE_APPROX, UNCERTAINTY_FLAG, UNCERTAINTY_TYPE, RELATED_EVENT_FLAG, RELATED_ID and
 SERIES_ID are entered by researchers. The models no longer code them (no prompt, retrieval, gap check, cost estimate or
@@ -335,7 +373,7 @@ that PI question for EVENT_DATE and DATE_APPROX. UNCERTAINTY_FLAG/TYPE: owner ch
 `export.review_category` ("manual"), `agreement.assess`; `web/app.js` folded rows; `web/i18n.js` "Researcher entry" filter.
 Test: `tests/test_manual_fields.py`.
 
-## D-082 · 2026-12-06 · Four more "not documented" codes; -9 expected where defined; incident check v3; keyword-query fix — Accepted for build (owner 2026-12-06: "执行/批准123"); branch `feature/missing-codes-and-check-fixes`, NOT merged
+## D-082 · 2026-12-06 · Four more "not documented" codes; -9 expected where defined; incident check v3; keyword-query fix — Accepted for build (owner 2026-12-06: "执行/批准123"); branch `feature/missing-codes-and-check-fixes`, on `main` (checked 2026-12-10)
 - **Evidence:** 46 coded cases compared with workbook v1.9 (doc "Missing values and the San Mateo case check",
   2026-12-06): of 950 cells where both models were blank, researchers entered a real value in 72%, -9 in 9%, a codebook
   "none documented" code in 4%. Where -9 is defined, a model also wrote -9 for 95% of the researchers' -9 cells.
@@ -358,7 +396,7 @@ Test: `tests/test_manual_fields.py`.
 - **Decision 3 (keyword discovery, D-043):** no unanchored single-word keywords and no keywords made only of the case's own
   name / place words ("cleared 2024 warning", "Bay 2024 warning", "Mateo County 2024 warning" in case #77).
 - **Tested:** offline only. Live effect to check on the next cases.
-## D-081 · 2026-12-05 · Incident check v2 on Claude Haiku 5.5; background capped in retrieval — Proposed (owner 2026-12-05: "先将Claude接入"; branch `feature/incident-check-claude`, NOT merged; merge needs approval)
+## D-081 · 2026-12-05 · Incident check v2 on Claude Haiku 5.5; background capped in retrieval — Proposed (owner 2026-12-05: "先将Claude接入"; branch `feature/incident-check-claude`, on `main` (checked 2026-12-10))
 - **Why:** the owner asked how downloaded files are kept to the right incident. The word-matching relevance score
   (D-070) cannot do it (Denver crime / weather pages, other Johnson Counties, Ridgecrest 2019 vs 2020). Literature
   review 2026-12-05: event databases (GTD, ACLED, AI Incident Database) automate narrowing but keep people for "is
@@ -572,7 +610,7 @@ Edit actions; re-analysis never writes to Human final.
 **Owner choices (2026-10-01):** only the same dual-independent run qualifies (separate runs never); open lists only
 with listed options; a deferred review excludes the variable.
 
-## D-033 · 2026-10-02 · Stay responsive under load; never auto-restart an interrupted job — Proposed (branch `fix/health-under-load`, not merged)
+## D-033 · 2026-10-02 · Stay responsive under load; never auto-restart an interrupted job — Proposed (branch `fix/health-under-load`, on `main` (checked 2026-12-10))
 **Context.** 2026-10-01 ~11:45 pm (dual-mode test): while the server prepared one re-analysis, Render's health check
 (`/healthz`, 5 s timeout) failed repeatedly, Render restarted the service (502 for visitors), and on startup the code
 re-queued the running job, which repeated the heavy work. Logs show a 45 s gap between two steps that take ~0.3 s
@@ -591,7 +629,7 @@ request cut off by a crash still counts toward the case budget and attempt limit
 **Not chosen (yet).** A larger instance or a separate worker service would also isolate the web server from heavy
 work, but costs money; revisit only if the problem recurs after this fix (needs owner approval).
 
-## D-034 · 2026-10-02 · Default case budget raised from $3 to $5 — Active (branch `feature/budget-default-5`, not merged)
+## D-034 · 2026-10-02 · Default case budget raised from $3 to $5 — Active (branch `feature/budget-default-5`, on `main` (checked 2026-12-10))
 **Decision (owner approved 2026-10-02).** `budget_usd` default = $5.00 per case (model + search, all runs). The OpenAI
 sub-budget stays $3 and the attempt caps are unchanged. The cap remains a finite number; approval still raises it only
 to an explicit amount (D-011).
@@ -1307,7 +1345,7 @@ pages).**
 - The combined rank score is a rank fusion (relative); keyword score and meaning similarity are the absolute scores
   a future threshold could use. Diagnostics are recorded only for analyses run after this change.
 
-## D-078 · 2026-12-01 · Incident check before analysis — Accepted (owner 2026-12-01: option b, "选b，用Claude Haiku 4.5"; branch, not merged)
+## D-078 · 2026-12-01 · Incident check before analysis — Accepted (owner 2026-12-01: option b, "选b，用Claude Haiku 4.5"; branch, on `main` (checked 2026-12-10))
 - **Why:** the batch review found whole sources about other incidents (same place / same hazard / other year) used as
   evidence; source-level checking catches most of them. Owner asked for a model to judge sources before analysis.
 - **Decision:** before analysis (new research and re-analysis; never in Search only, never before an owner's

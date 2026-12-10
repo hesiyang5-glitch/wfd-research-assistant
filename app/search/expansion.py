@@ -135,11 +135,25 @@ def place_words(location: str, country: dict | None) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[,;]", " ", s)).strip()
 
 
+# D-097: how the local language writes "<name> valley" — German and Dutch join it into one word (Ahr valley → Ahrtal,
+# as German sources write it; "Hochwasser Ahr valley" found almost nothing German on case #79)
+LOCAL_VALLEY = {"de": "{x}tal", "nl": "{x}dal"}
+
+
+def local_place(place: str, lang: str) -> str:
+    """The place as the local language writes it, where a safe rule exists; otherwise unchanged."""
+    pat = LOCAL_VALLEY.get(lang)
+    if not pat:
+        return place
+    return re.sub(r"(?i)\b([^\W\d_][^\W_]*)\s+valley\b", lambda m: pat.format(x=m.group(1)), place)
+
+
 def localized_templates(case: dict, country: dict | None, year: str) -> list[tuple[str, str]]:
     """Extra (purpose, query) pairs for a non-U.S. incident. Empty for U.S. / unrecognised locations."""
     if not country:
         return []
     place = place_words(case.get("location", ""), country) or case.get("name", "")
+    lplace = local_place(place, country["lang"])
     yr = f" {year}" if year else ""
     hz = hazard_of(case.get("name", "")) or hazard_of(case.get("location", ""))
     out = [("local: official reports", f"{place}{yr} {hz or 'disaster'} report site:{country['site']}"),
@@ -149,10 +163,10 @@ def localized_templates(case: dict, country: dict | None, year: str) -> list[tup
     if words:
         local_hz = words["hazard"].get(hz, words["disaster"]) if hz else words["disaster"]
         out += [
-            ("local language: warning", f"{local_hz} {place}{yr} {words['warning']}"),
-            ("local language: inquiry / report", f"{local_hz} {place}{yr} {words['inquiry']} {words['report']}"),
-            ("local language: official", f"{local_hz} {place}{yr} {words['warning']} site:{country['site']}"),
-            ("local language: report (PDF)", f"{local_hz} {place}{yr} {words['report']} filetype:pdf"),
+            ("local language: warning", f"{local_hz} {lplace}{yr} {words['warning']}"),
+            ("local language: inquiry / report", f"{local_hz} {lplace}{yr} {words['inquiry']} {words['report']}"),
+            ("local language: official", f"{local_hz} {lplace}{yr} {words['warning']} site:{country['site']}"),
+            ("local language: report (PDF)", f"{local_hz} {lplace}{yr} {words['report']} filetype:pdf"),
         ]
     return out
 
@@ -226,6 +240,26 @@ def _candidates(text: str) -> set[str]:
     return out
 
 
+_TITLE_NOISE = {"pdf", "researchgate", "nhess", "egusphere", "mdpi", "pmc", "pubmed", "abstract", "preprint", "discussion",
+                "peer", "review", "relations", "html", "the", "of", "a", "an", "in", "on", "and", "during", "for", "to"}
+
+
+def _same_document(title: str, seen: list) -> str | None:
+    """D-097: a key for the document a title names, or None when the same document was already counted (two long titles
+    sharing ≥ 70 % of their distinctive words: "(PDF) Adaptation after …" = "Adaptation after … | MDPI")."""
+    words = {w for w in re.findall(r"[^\W\d_]{3,}", title.lower()) if w not in _TITLE_NOISE}
+    if not words:
+        return title.lower()[:80] or "untitled"
+    for key, ws in seen:
+        # long titles only (≥ 6 distinctive words each): short headlines about one incident share most words and are
+        # still different articles ("Chucky Doll Amber Alert sent by Texas DPS" / "Chucky Doll in Texas Amber Alert")
+        if min(len(words), len(ws)) >= 6 and len(words & ws) / max(len(words), len(ws)) >= 0.7:
+            return None
+    key = " ".join(sorted(words))[:80]
+    seen.append((key, words))
+    return key
+
+
 def discover_keywords(results: list[dict], terms: dict, min_sites: int = 2, top: int = 8) -> list[dict]:
     """Terms that recur across results that match the incident, counted once per website.
 
@@ -243,10 +277,19 @@ def discover_keywords(results: list[dict], terms: dict, min_sites: int = 2, top:
                and not re.fullmatch(r"\d+", t)]
     sites: dict[str, set] = defaultdict(set)
     shown: dict[str, str] = {}
+    seen_titles: list = []
     for r in results:
         if (r.get("identity_score") or 0) < 0.5:
             continue
+        # D-097: copies of ONE document on several websites (a paper on the journal, ResearchGate, a preprint server)
+        # count once — on case #79 the words of a single paper title ("Moving or Staying? The Case of …") became
+        # "recurring" keywords and junk queries ("Staying The Case 2021 Warnung", "Adaptation 2021 Warnung")
         host = urlparse(r.get("url") or "").netloc.lower().removeprefix("www.")
+        if not r.get("snippet"):  # title-only results (Claude web search gives no snippets): one vote per document
+            doc = _same_document(r.get("title") or "", seen_titles)
+            if doc is None:
+                continue
+            host = doc
         for tok in _candidates(f"{r.get('title', '')} {r.get('snippet', '')}"):
             low = tok.lower()
             if low in _STOP or low in known or low.isdigit():

@@ -434,6 +434,37 @@ _NEWS_HOST = re.compile(r"(journal|times|post|news|herald|tribune|gazette|chroni
                         r"cnn|kt[a-z]{2}|k[a-z]{3}|w[a-z]{3}|apnews|reuters|npr|pbs|bbc|guardian)")
 
 
+# D-097 (owner 2026-12-09, "2"): non-U.S. addresses. Case #79 (Germany) typed the district and state-parliament sites
+# as "media" and PubMed Central / NSF journal copies (.gov hosts) as "government", so "prefer official sources" worked
+# backwards. Checked in this order: scholarly hosts (even on .gov) → legislatures → governments → news.
+_ACADEMIC_HOST = re.compile(
+    r"(^|\.)(ncbi\.nlm\.nih\.gov|europepmc\.org|par\.nsf\.gov|osti\.gov|adsabs\.harvard\.edu|copernicus\.org|"
+    r"mdpi\.com|frontiersin\.org|plos\.org|sagepub\.com|cambridge\.org|oup\.com|ieee\.org|acm\.org|iop\.org|"
+    r"ametsoc\.org|agu\.org|ovid\.com|scielo\.[a-z.]+|cyberleninka\.ru|hal\.science|archives-ouvertes\.fr|zenodo\.org|"
+    r"semanticscholar\.org|jstage\.jst\.go\.jp|cnki\.net|tandfonline\.com|elsevier\.com|emerald\.com|degruyter\.com|"
+    r"gfz\.de|gfz-potsdam\.de|helmholtz[a-z-]*\.de|fraunhofer\.de|mpg\.de|ethz\.ch|epfl\.ch|kit\.edu)$|"
+    r"(^|\.)ac\.[a-z]{2}$|(^|\.)edu\.[a-z]{2}$|(^|\.)(uni|tu|fh|hs)-[a-z-]+\.(de|at|ch)$|(^|\.)univ-[a-z-]+\.fr$|"
+    r"(^|\.)uni[a-z]*\.(it|es|nl|pt|be|dk|se|no|fi|pl|cz)$")
+_INTL_LEGISLATIVE_HOST = re.compile(
+    r"(^|\.)(landtag[a-z-]*\.[a-z.]+|bundestag\.de|bundesrat\.de|parlament[a-z-]*\.[a-z.]+|parliament\.[a-z.]+|"
+    r"europarl\.europa\.eu|assemblee-nationale\.fr|senat\.fr|congreso\.es|senado\.es|camera\.it|senato\.it|"
+    r"tweedekamer\.nl|eerstekamer\.nl|aph\.gov\.au|ourcommons\.ca|parl\.ca|shugiin\.go\.jp|sangiin\.go\.jp)$")
+_INTL_GOV_HOST = re.compile(
+    r"(^|\.)(gov|gouv|gob|go|govt|gv|gub|gc)\.[a-z]{2}$|(^|\.)(gc\.ca|govt\.nz|admin\.ch|europa\.eu|copernicus\.eu|"
+    r"bund\.de|bundesregierung\.de|dwd\.de|thw\.de|fgov\.be|belgium\.be|overheid\.nl|rijksoverheid\.nl|nhs\.uk|"
+    r"police\.uk|lg\.jp|go\.jp|go\.kr|gov\.cn)$|"
+    r"(^|\.)(rlp|nrw|bayern|sachsen|sachsen-anhalt|thueringen|hessen|niedersachsen|brandenburg|berlin|hamburg|bremen|"
+    r"saarland|schleswig-holstein|mv-regierung|baden-wuerttemberg|service-bw)\.de$|"
+    r"(^|\.)((land)?kreis-[a-z-]+|[a-z-]+-kreis|stadt-[a-z-]+|landkreistag|staedtetag|landratsamt[a-z-]*)\.de$|"
+    r"(^|\.)(gemeente|provincie)[a-z-]*\.nl$|(^|\.)(comune|regione|provincia)\.[a-z-]+\.it$")
+_INTL_NEWS_HOST = re.compile(
+    r"(^|\.)(tagesschau|spiegel|zeit|faz|sueddeutsche|swr|wdr|ndr|br|mdr|zdf|hr|rbb24|dw|welt|focus|stern|rnd|t-online|"
+    r"n-tv|rhein-zeitung|general-anzeiger-bonn|ksta|wsws|lemonde|lefigaro|liberation|francetvinfo|ouest-france|elpais|"
+    r"elmundo|rtve|corriere|repubblica|ansa|nos|nu|abc\.net|cbc|globalnews|nhk|asahi|mainichi|yomiuri|scmp|straitstimes|"
+    r"theguardian|independent|telegraph|sky|euronews|france24|aljazeera|bluewin|thenationalnews|rtl|orf|srf|derstandard|"
+    r"diepresse|nzz)\.[a-z.]+$")
+
+
 _JUNK_LINK = re.compile(r"facebook\.com|twitter\.com|x\.com/|instagram\.com|linkedin\.com|tiktok\.com|youtube\.com|"
                         r"/login|/signin|/sign-in|/subscribe|/newsletter|/share|mailto:|/account|/privacy|/terms|"
                         r"/about-us|/contact|/advertis|/careers|/jobs", re.I)
@@ -451,11 +482,19 @@ def classify_source(url: str, title: str, text_head: str = "") -> str:
         return "legal"
     if re.search(r"after[- ]action|\baar\b|after-action review|improvement plan", t):
         return "aar"
+    if host and _INTL_LEGISLATIVE_HOST.search(host):
+        return "legislative"  # D-097
     if re.search(r"legis|senate\.|house\.gov|capitol\.|statutes|bill history|\bbill\b.*\b(sb|hb)\s?\d", t) and \
             re.search(r"\.gov|\.us|legis|capitol", host):
         return "legislative"
     if host.endswith("fcc.gov") or re.search(r"docket|public notice", t) and host.endswith(".gov"):
         return "regulatory"
+    if host and _ACADEMIC_HOST.search(host):
+        return "academic"  # D-097: before the .gov rule (PubMed Central, NSF and OSTI copies are journal articles)
+    if host and _INTL_GOV_HOST.search(host):
+        return "government"  # D-097
+    if host and _INTL_NEWS_HOST.search(host):
+        return "media"  # D-097
     if host.endswith(".gov") or host.endswith(".mil") or re.search(r"\.(state|co|ci|city|county)\.[a-z]{2}\.us$", host) \
             or host.endswith(".us") and ("county" in host or "city" in host) or _GOV_HOST.search(host):
         return "government"

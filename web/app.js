@@ -634,17 +634,19 @@ async function renderCases() {
   const delCell = (c) => EDIT_CASES ? `<td class="del-cell">${busy(c)
     ? `<span class="small muted" title="${esc(L("运行中或排队中的案例不能删除，请先停止", "A running or queued case cannot be deleted; stop it first"))}">—</span>`
     : `<button class="del-x" data-del="${c.id}" data-name="${esc(c.name)}" title="${esc(L("删除这个案例（移到“已删除的案例”，可以恢复）", "Delete this case (moves it to Deleted cases; can be restored)"))}" aria-label="${esc(L("删除案例", "Delete case"))} ${c.id}">×</button>`}</td>` : "";
-  const caseRow = (c) => `<tr class="click" data-id="${c.id}"><td>${c.id}</td><td><b>${esc(c.name)}</b><div class="small muted">${esc(c.location)} · ${esc(c.date_text)}</div></td>
-    <td>${statusBadge(c.job, c.status)}<div class="small" style="margin-top:4px">${statusPills(c.statuses)}</div></td><td>${c.n_sources}</td><td>${c.n_confirmed}</td><td class="small">${fmtTime(c.created_at)}</td>${delCell(c)}</tr>`;
+  // D-098: run number next to the case number; latest run time under the created date
+  const runTag = (c) => c.n_runs > 1 ? `<div><span class="badge info small" title="${esc(L(`搜索/分析 ${c.n_research_runs} 次，重新编码 ${c.n_recode_runs} 次`, `${c.n_research_runs} research run(s), ${c.n_recode_runs} re-coding run(s)`))}">${L(`第 ${c.n_runs} 次`, `run ${c.n_runs}`)}</span></div>` : "";
+  const caseRow = (c) => `<tr class="click" data-id="${c.id}"><td>${c.id}${runTag(c)}</td><td><b>${esc(c.name)}</b><div class="small muted">${esc(c.location)} · ${esc(c.date_text)}</div></td>
+    <td>${statusBadge(c.job, c.status)}<div class="small" style="margin-top:4px">${statusPills(c.statuses)}</div></td><td>${c.n_sources}</td><td>${c.n_confirmed}</td><td class="small">${fmtTime(c.created_at)}${c.n_runs > 1 && c.last_run_at ? `<div class="muted">${L("最近运行", "last run")} ${fmtTime(c.last_run_at)}</div>` : ""}</td>${delCell(c)}</tr>`;
   const trash = EDIT_CASES ? `<h3>${L("已删除的案例", "Deleted cases")} <span class="small muted">${deleted.length}</span></h3>
     <div class="panel" style="padding:0"><table><tbody>${deleted.map((c) => `<tr><td>${c.id}</td><td><b>${esc(c.name)}</b><div class="small muted">${esc(c.location)} · ${esc(c.date_text)}</div></td>
       <td class="small muted">${L("删除于", "deleted")} ${fmtTime(c.deleted_at)}${c.deleted_batch_id ? ` · ${L("原批次", "from batch")} #${c.deleted_batch_id}` : ""}</td>
       <td style="text-align:right"><button class="ghost" data-restore="${c.id}">${L("恢复", "Restore")}</button></td></tr>`).join("") || `<tr><td class="muted">${t("none")}</td></tr>`}</tbody></table></div>
     <p class="small muted">${L("删除只是把案例移到这里：来源、结果、审核记录和费用都保留，可以随时恢复。", "Deleting only moves a case here: its sources, results, reviews and costs are kept, and it can be restored at any time.")}</p>` : "";
   app.innerHTML = `<div class="row"><h1>${t("cases_title")}</h1><span class="spacer"></span><button id="editCases" class="${EDIT_CASES ? "" : "ghost"}">${EDIT_CASES ? L("完成", "Done") : L("编辑", "Edit")}</button></div>
-    ${batches.length ? `<h3>${L("批次", "Batches")}</h3><div class="panel" style="padding:0"><table><thead><tr><th>${L("批次", "Batch")}</th><th>${L("案例", "Cases")}</th><th>${L("状态", "Status")}</th><th>${L("已花费", "Spent")}</th><th>${t("c_created")}</th></tr></thead>
+    ${batches.length ? `<h3>${L("批次", "Batches")}</h3><div class="panel" style="padding:0"><table><thead><tr><th>${L("批次", "Batch")}</th><th>${L("案例", "Cases")}</th><th>${L("状态", "Status")}</th><th>${t("c_created")}</th></tr></thead>
       <tbody>${batches.map((b) => `<tr class="click" data-batch="${b.id}"><td><b>📁 ${esc(b.name)}</b><div class="small muted">${esc(L(RUN_MODES[b.run_mode]?.title[0] || "", RUN_MODES[b.run_mode]?.title[1] || ""))}${b.mode ? ` · ${esc(modeText(b.mode))}` : ""}</div></td>
-        <td>${b.n_cases}</td><td class="small">${batchCounts(b.counts, b.waiting)}</td><td>${money(b.spent_usd)}</td><td class="small">${fmtTime(b.created_at)}</td></tr>`).join("")}</tbody></table></div>
+        <td>${b.n_cases}</td><td class="small">${batchCounts(b.counts, b.waiting)}</td><td class="small">${fmtTime(b.created_at)}</td></tr>`).join("")}</tbody></table></div>
       <h3>${L("单个案例", "Single cases")}</h3>` : ""}
     <div class="panel" style="padding:0">
     <table><thead><tr><th>#</th><th>${t("c_name")}</th><th>${t("c_status")}</th><th>${t("c_sources")}</th><th>${t("c_confirmed")}</th><th>${t("c_created")}</th>${EDIT_CASES ? "<th></th>" : ""}</tr></thead>
@@ -705,9 +707,9 @@ async function renderBatch(id) {
         <label class="small" style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap"><input type="checkbox" id="fdUnrev" style="width:auto;margin:0" ${FD_UNREV[b.id] ? "checked" : ""}>${L("包含未复核的模型建议（已标记）", "incl. unreviewed suggestions (marked)")}</label>
         <button id="mrExportBtn" title="${esc(L("工作簿原有的列；每个案例一行 Claude、一行 GPT；案例之间空一行。只含已完成分析的案例。模型建议未经人工复核。", "Workbook columns; one Claude row and one GPT row per case; a blank row between cases. Finished, analysed cases only. Model suggestions are not human-reviewed."))}">${L("导出所选案例的模型答案", "Export model answers (selected)")} <span id="mrCount"></span></button></div>
       <p class="small muted" style="margin:6px 0 0">${L("勾选下表中已完成的案例（未完成的不能选），再选择导出方式。", "Tick finished cases in the table below (unfinished ones cannot be ticked), then choose an export.")}</p></div>
-    <div class="panel" style="padding:0"><table><thead><tr><th><input type="checkbox" id="mrAll" title="${esc(L("全选已完成的案例", "Select all finished cases"))}" aria-label="${esc(L("全选已完成的案例", "Select all finished cases"))}"></th><th>#</th><th>${t("c_name")}</th><th>${t("c_status")}</th><th>${t("c_sources")}</th><th>${t("c_confirmed")}</th><th>${L("已花费 / 上限", "Spent / cap")}</th></tr></thead>
+    <div class="panel" style="padding:0"><table><thead><tr><th><input type="checkbox" id="mrAll" title="${esc(L("全选已完成的案例", "Select all finished cases"))}" aria-label="${esc(L("全选已完成的案例", "Select all finished cases"))}"></th><th>#</th><th>${t("c_name")}</th><th>${t("c_status")}</th><th>${t("c_sources")}</th><th>${t("c_confirmed")}</th></tr></thead>
     <tbody>${b.cases.map((c) => `<tr class="click" data-id="${c.id}"><td class="mr-td">${mrDone(c) ? `<input type="checkbox" class="mr-pick" data-pick="${c.id}" ${mrSel(b.id).has(c.id) ? "checked" : ""} aria-label="${esc(L("选择", "Select") + " " + c.name)}">` : `<input type="checkbox" disabled title="${esc(L("尚未完成分析", "Not finished / not analysed yet"))}">`}</td><td>${c.id}</td><td><b>${esc(c.name)}</b><div class="small muted">${esc(c.location)} · ${esc(c.date_text)}</div></td>
-      <td>${statusBadge(c.job, "")}${c.job && c.job.waiting_for ? ` <span class="badge warn" data-waiting="${esc(c.job.waiting_for)}">${esc(waitText(c.job.waiting_for))}</span>` : ""}${qpos[c.id] ? ` <span class="small muted">${L("队列第", "queue #")}${qpos[c.id].pos}${L(" 位", "")}</span>${qpos[c.id].pos > 1 ? ` <button class="small run-next" data-job="${qpos[c.id].job}" title="${esc(L("移到队列最前面：当前任务结束后先分析这个案例", "Move to the front: this case starts as soon as the current job ends"))}">${L("先跑这个", "Run next")}</button>` : ""}` : ""}<div class="small" style="margin-top:4px">${statusPills(c.statuses)}</div></td><td>${c.n_sources}</td><td>${c.n_confirmed}</td><td class="small">${money(c.spent_usd)} / ${money(c.budget_usd)}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">${t("none")}</td></tr>`}</tbody></table></div>`;
+      <td>${statusBadge(c.job, "")}${c.job && c.job.waiting_for ? ` <span class="badge warn" data-waiting="${esc(c.job.waiting_for)}">${esc(waitText(c.job.waiting_for))}</span>` : ""}${qpos[c.id] ? ` <span class="small muted">${L("队列第", "queue #")}${qpos[c.id].pos}${L(" 位", "")}</span>${qpos[c.id].pos > 1 ? ` <button class="small run-next" data-job="${qpos[c.id].job}" title="${esc(L("移到队列最前面：当前任务结束后先分析这个案例", "Move to the front: this case starts as soon as the current job ends"))}">${L("先跑这个", "Run next")}</button>` : ""}` : ""}<div class="small" style="margin-top:4px">${statusPills(c.statuses)}</div></td><td>${c.n_sources}</td><td>${c.n_confirmed}</td></tr>`).join("") || `<tr><td colspan="6" class="muted">${t("none")}</td></tr>`}</tbody></table></div>`;
   $$("tr.click[data-id]").forEach((tr) => (tr.onclick = (e) => { if (e.target.closest(".mr-td") || e.target.closest(".run-next")) return; location.hash = `#/case/${tr.dataset.id}/progress`; }));
   $$(".run-next").forEach((bt) => (bt.onclick = async (e) => {
     e.stopPropagation();
@@ -1612,6 +1614,24 @@ function editRule(s, f) {
 }
 
 // ------------------------------------------------------------------ settings
+// D-098 (owner 2026-12-09 "去掉花费列吧，在设置里面单独设置花费列查看"): spending is shown here, not in the case lists
+async function spendingPanel() {
+  const box = $("#spendBox");
+  if (!box) return;
+  try {
+    const d = await api("GET", "/api/spending");
+    const row = (c) => `<tr class="click" data-id="${c.id}"><td>${c.id}</td><td>${esc(c.name)}${c.deleted ? ` <span class="badge">${L("已删除", "deleted")}</span>` : ""}</td>
+      <td class="small">${c.batch_name ? `📁 ${esc(c.batch_name)}` : `<span class="muted">${L("单个案例", "single")}</span>`}</td>
+      <td class="small">${c.n_runs}</td><td>${money(c.spent_usd)}</td><td class="small muted">${money(c.budget_usd)}</td><td class="small">${c.last_run_at ? fmtTime(c.last_run_at) : ""}</td></tr>`;
+    box.innerHTML = `<div class="kv"><div>${L("全部案例合计", "All cases, total")}</div><div><b>${money(d.total_usd)}</b></div>
+      ${(d.batches || []).map((b) => `<div>📁 ${esc(b.name)}</div><div>${money(b.spent_usd)} <span class="small muted">(${b.n_cases} ${L("个案例", "cases")})</span></div>`).join("")}</div>
+      <table style="margin-top:8px"><thead><tr><th>#</th><th>${t("c_name")}</th><th>${L("批次", "Batch")}</th><th>${L("运行次数", "Runs")}</th><th>${L("已花费", "Spent")}</th><th>${L("上限", "Cap")}</th><th>${L("最近运行", "Last run")}</th></tr></thead>
+      <tbody>${(d.cases || []).map(row).join("") || `<tr><td colspan="7" class="muted">${t("none")}</td></tr>`}</tbody></table>
+      <p class="small muted">${L("按花费从高到低排列；包含所有运行（搜索、事件核查、模型编码、重新编码）。上限是每个案例自己的研究预算上限。", "Highest spend first; includes every run (search, incident check, model coding, re-coding). Cap is each case's own research budget limit.")}</p>`;
+    $$("#spendBox tr.click[data-id]").forEach((tr) => (tr.onclick = () => (location.hash = `#/case/${tr.dataset.id}/progress`)));
+  } catch (e) { box.textContent = e.message; }
+}
+
 async function renderSettings() {
   const s = STATUS.settings, k = STATUS.secrets;
   const yn = (b) => `<span class="badge ${b ? "ok" : ""}">${b ? t("yes") : t("no")}</span>`;
@@ -1650,7 +1670,9 @@ async function renderSettings() {
     <p class="small muted">${LANG === "zh" ? "“每次模型请求的证据段落数”是批量大小，不是上限：证据更多时会分成更多次请求。" : "Evidence passages per model request is a batch size, not a cap: more evidence means more requests."}</p>
     <p class="small muted">${L("OpenAI 模型由服务器环境变量 OPENAI_MODEL 决定（默认 gpt-6.1-sol）。新案例使用这里的默认值；已有案例保留创建时的设置，上限可在暂停时按明确数值提高。", "The OpenAI model is set by the server's OPENAI_MODEL environment variable (default gpt-6.1-sol). New cases use these defaults; existing cases keep the settings they were created with, and their limits can be raised to explicit values when a run pauses.")}</p></div></div>
   <div class="panel" style="margin-top:12px"><h3 style="margin-top:0">${t("pricing")}</h3><p class="small muted">${LANG === "zh" ? "应用不会联网获取实时价格。请按你的账户价格修改（美元）。" : "The app never fetches live prices. Edit to match your account (USD)."}</p>
-    <textarea id="priceJson" style="min-height:260px" class="mono">${esc(JSON.stringify(STATUS.pricing, null, 2))}</textarea><button id="savePrice" style="margin-top:6px">${t("save")}</button></div>`;
+    <textarea id="priceJson" style="min-height:260px" class="mono">${esc(JSON.stringify(STATUS.pricing, null, 2))}</textarea><button id="savePrice" style="margin-top:6px">${t("save")}</button></div>
+  <div class="panel" style="margin-top:14px"><h3 style="margin-top:0">${L("花费", "Spending")}</h3><div id="spendBox" class="small muted">${L("加载中…", "Loading…")}</div></div>`;
+  spendingPanel();
   $("#saveSet").onclick = async () => {
     const body = {};
     $$("[data-set]").forEach((el) => { let v = el.value; if (v === "true" || v === "false") v = v === "true"; else if (!isNaN(+v) && v !== "" && !["model_name"].includes(el.dataset.set)) v = +v; body[el.dataset.set] = v; });
