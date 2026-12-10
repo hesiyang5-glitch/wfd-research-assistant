@@ -64,7 +64,7 @@ check runs. Both branches edit `stage_gaps`: a small merge conflict to resolve b
   creation time when never run), so a case run again moves to the top. A case run more than once shows "第 N 次 / run
   N" under its number (tooltip: research runs and re-coding runs) and "last run …" under the created date. "Runs" =
   jobs of kind research (search and/or analysis) or recode (re-analysis of chosen variables). Batch pages keep their
-  own order. Deleted cases are listed as before.
+  own order. Deleted cases are listed as before. (2026-12-10, owner: the run number is plain small gray text, not a highlighted badge.)
 - The **spending columns** are removed from the Cases page (batches table) and the batch page (cases table). Settings
   has a new **Spending** panel: total of all cases, each batch's total, and each case's spend (all runs, from the usage
   ledger), its cap, number of runs and last run, highest spend first (`GET /api/spending`). The case's own Progress page
