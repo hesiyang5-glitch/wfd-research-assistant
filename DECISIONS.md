@@ -4,6 +4,25 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
+## D-099 · 2026-12-10 · SUMMARY counts as 3 variables in a batch's output allowance — Proposed (handoff 2026-12-09 priority 3, owner started the thread 2026-12-10); on branch `claude/project-thread-ivnl4x`, not on `main`
+
+**Problem.** In ordinary batch coding each variable gets 1,200 output tokens (D-095 raised only the separate
+whole-incident request). SUMMARY is a 150–250-word narrative with verbatim quotes from several passages, plus Claude's
+thinking, so its batch (SUMMARY + INCLUSION_CRITERIA_INDICATORS = 3,900 tokens) was cut off on #31 and #19. A cut-off
+reply is billed in full and discarded.
+
+**Decision.** `coding.OUT_VAR_WEIGHTS = {"SUMMARY": 3}`: when a batch's output allowance is set, SUMMARY counts as 3
+variables (its batch now gets 6,300 tokens for Claude; OpenAI's reasoning reserve is added on top as before, under its
+hard cap). The same weighted count is used by the cost estimate, the preliminary estimate, the per-call worst-case budget
+reserve, the omitted-variable follow-up and the batch split rule (`MAX_VARS_PER_CALL` = 12 weighted units). The
+whole-incident request keeps its own minimum of 4. Only tokens actually produced are billed; the change raises only the
+worst-case reserve checked against the budget. Batch composition is unchanged for the current codebook (SUMMARY's
+section has 2 variables), the analysis version and the cache key are unchanged (the allowance was never part of them),
+so earlier complete replies are still reused and matched-version comparisons still match. Cut-off replies were never
+cached, so re-coding a case sends only the batches that failed.
+
+---
+
 ## D-096 · 2026-12-07 · Delete cases from the Cases page (Edit → ×), restorable — Accepted for build (owner 2026-12-07 "设计一个编辑按钮，点击后可以删除案例历史的，在每个案例右侧出现小叉"); merged to `main` 2026-12-07 (owner "合并")
 
 An **Edit** button on the Cases page shows a small × at the right of each single case; **Done** hides them. The × asks

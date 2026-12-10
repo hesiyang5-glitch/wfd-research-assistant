@@ -223,6 +223,18 @@ MAX_OUT_TOKENS = 16000
 MAX_VARS_PER_CALL = 12  # keeps OUT_BASE_TOKENS + 12 * OUT_TOKENS_PER_VAR under MAX_OUT_TOKENS
 
 
+# D-099: variables whose answer is much longer than a code, counted as this many variables when a batch's output
+# allowance is set. SUMMARY is a 150–250-word narrative with verbatim quotes from several passages (plus Claude's
+# thinking); one variable's 1,200 tokens left it cut off in batch coding (#31, #19). Only tokens actually produced are
+# billed; the larger allowance raises only the worst-case reserve checked against the budget.
+OUT_VAR_WEIGHTS = {"SUMMARY": 3}
+
+
+def out_units(fs) -> int:
+    """Output-allowance units of a batch: one per variable, OUT_VAR_WEIGHTS for long-answer variables."""
+    return sum(OUT_VAR_WEIGHTS.get(f["name"] if isinstance(f, dict) else f, 1) for f in fs)
+
+
 def batch_max_tokens(n_vars: int) -> int:
     return min(MAX_OUT_TOKENS, OUT_BASE_TOKENS + OUT_TOKENS_PER_VAR * n_vars)
 
@@ -565,7 +577,7 @@ def build_batches(case_id: int, fields: list[dict], settings: dict, diag: list |
         for f in fs:
             ids = per_var[f["name"]]
             union = list(dict.fromkeys(cur_ids + ids))
-            if cur and (len(union) > limit or len(cur) >= MAX_VARS_PER_CALL):
+            if cur and (len(union) > limit or out_units(cur + [f]) > MAX_VARS_PER_CALL):  # D-099: weighted
                 batches.append((cur, cur_ids))
                 cur, cur_ids = [], []
                 union = list(dict.fromkeys(ids))
@@ -1060,7 +1072,7 @@ def _estimate_one(case, settings, prep, client, role) -> dict:
             prompt += "\n" + "x" * (len(fs) * 900)  # room for the primary model's suggestions (~250 tokens/variable)
         schema = build_batch_schema(fs, ids) if getattr(client, "supports_schema", False) else None
         t = estimate_tokens(system + prompt + _schema_text(client, schema))
-        mo = provider_max_tokens(client, max(len(fs), WHOLE_INCIDENT_OUT_VARS) if bi in prep.get("whole_idx", ()) else len(fs),
+        mo = provider_max_tokens(client, max(out_units(fs), WHOLE_INCIDENT_OUT_VARS) if bi in prep.get("whole_idx", ()) else out_units(fs),
                                  settings)
         in_tok += t
         out_tok += len(fs) * 320  # typical reply size; D-038 added alternatives and missing evidence (was 260)
@@ -1153,7 +1165,8 @@ def preliminary_estimate(settings: dict, mode: str) -> dict:
     from .llm.clients import price_note
     from .search.providers import get_provider
     s = settings
-    n = sum(1 for f in active_schema()["fields"] if model_coded(f))
+    coded = [f for f in active_schema()["fields"] if model_coded(f)]
+    n, n_units = len(coded), out_units(coded)  # D-099: SUMMARY counts as more than one variable
     calls_lo, calls_hi = max(1, n // 12), max(2, -(-n // 5) + 4)
     per_call_in = _per_call_input_tokens(s)
     selected = mode_providers(mode, s)
@@ -1166,7 +1179,7 @@ def preliminary_estimate(settings: dict, mode: str) -> dict:
             continue
         sp = _Spec(prov, model)
         out_hi = sum(provider_max_tokens(sp, 5, s) for _ in range(calls_hi)) if prov == "openai" else \
-            calls_hi * OUT_BASE_TOKENS + OUT_TOKENS_PER_VAR * n
+            calls_hi * OUT_BASE_TOKENS + OUT_TOKENS_PER_VAR * n_units
         per.append({"provider": prov, "model": model, "selected": True, "calls_low": calls_lo, "calls_high": calls_hi,
                     "cost_low": cost_usd(model, int(calls_lo * per_call_in // 2), n * 150),
                     "cost_high": cost_usd(model, int(calls_hi * per_call_in * 1.25), out_hi),
@@ -1342,7 +1355,7 @@ def run_coding(case: dict, settings: dict, client, job_id: int | None, log, budg
             if claude_required:
                 rschema = required_reply_schema(fs)
             est_in = estimate_tokens(system + prompt + _schema_text(client, rschema))
-            max_out = provider_max_tokens(client, max(len(fs), WHOLE_INCIDENT_OUT_VARS) if whole else len(fs), settings)
+            max_out = provider_max_tokens(client, max(out_units(fs), WHOLE_INCIDENT_OUT_VARS) if whole else out_units(fs), settings)
             # Worst case for this call: input estimate +25% and every allowed output token used.
             worst_cost = cost_usd(client.model, int(est_in * 1.25), max_out)
             if budget_cap is not None and worst_cost is None:

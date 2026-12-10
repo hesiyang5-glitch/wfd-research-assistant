@@ -2,6 +2,13 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
+## 2026-12-10 — SUMMARY counts as 3 variables in its batch's output allowance (branch, not on `main`) — D-099
+- `app/coding.py`: `OUT_VAR_WEIGHTS`, `out_units`; used in `run_coding`, `_estimate_one`, `preliminary_estimate` and the
+  batch split rule. Analysis version and cache key unchanged.
+- Tests: new `test_summary_allowance` (17). test_costs 32, test_whole_incident 26, test_omitted_followup 14,
+  test_thinking_tokens 15, test_claude_structured 28, test_parallel_providers 20, test_claude_followup_required 19,
+  test_summary_query 4, test_independent_providers 69 pass. test_pipeline not run (sample PDFs not available here).
+
 ## 2026-12-07 — Delete cases (Edit → ×), restorable (merged to `main` 2026-12-07) — D-096
 - `app/migrations.py` (migration 7), `app/server.py` (`/delete`, `/restore`, case list `?deleted=1`, run guards),
   `web/app.js` (Edit / Done, ×, Deleted cases with Restore, note on a deleted case's page), `web/styles.css`.
