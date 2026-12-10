@@ -2,6 +2,13 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
+## 2026-12-09 — Cases by latest activity + run number; spending in Settings (branch `feature/cases-recent-order`, not merged) — D-098
+- `app/server.py`: `api_cases` adds `n_runs` / `last_run_at` and orders by latest activity; new `GET /api/spending`.
+- `web/app.js`: run tag and last-run time in the case list; spending columns removed (Cases page, batch page);
+  Settings → Spending panel.
+- Tests: new `test_cases_order` (15, incl. browser); batches, model rows, visual, UI flow, queue order, case navigation,
+  timing, batch full export, delete cases, leave batch and auth tests pass.
+
 ## 2026-12-09 — Non-U.S. cases: source types, queries, local name, keyword discovery (branch `feature/intl-sources`, not merged) — D-097
 - `app/ingest.py`: `_ACADEMIC_HOST`, `_INTL_LEGISLATIVE_HOST`, `_INTL_GOV_HOST`, `_INTL_NEWS_HOST` in `classify_source`.
 - `app/research.py`: `initial_templates()` / `US_ONLY_TEMPLATES`. `app/search/expansion.py`: `local_place`,

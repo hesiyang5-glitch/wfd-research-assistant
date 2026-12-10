@@ -4,6 +4,20 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
+## D-098 · 2026-12-09 · Cases list by latest activity with the run number; spending moved to Settings — Accepted for build (owner 2026-12-09 "一个过往案例重新被分析，应该重新出现在第一个吧，案例号可以有标注，第几次分析" and "去掉花费列吧，在设置里面单独设置花费列查看"); branch `feature/cases-recent-order`, NOT merged
+
+- The single-case list on the Cases page is ordered by **latest activity** (the newest research or re-coding job, or the
+  creation time when never run), so a case run again moves to the top. A case run more than once shows "第 N 次 / run
+  N" under its number (tooltip: research runs and re-coding runs) and "last run …" under the created date. "Runs" =
+  jobs of kind research (search and/or analysis) or recode (re-analysis of chosen variables). Batch pages keep their
+  own order. Deleted cases are listed as before.
+- The **spending columns** are removed from the Cases page (batches table) and the batch page (cases table). Settings
+  has a new **Spending** panel: total of all cases, each batch's total, and each case's spend (all runs, from the usage
+  ledger), its cap, number of runs and last run, highest spend first (`GET /api/spending`). The case's own Progress page
+  and the batch page summary still show what that case or batch has spent.
+
+---
+
 ## D-097 · 2026-12-09 · Non-U.S. cases: source types by address, no U.S.-only queries, local place name, no junk keyword queries — Accepted for build (owner 2026-12-09 "2", after the case #79 Ahr valley review); branch `feature/intl-sources`, NOT merged
 
 Found on case #79 (Ahr valley flood, Germany, Search only):
