@@ -611,8 +611,8 @@ async function renderCases() {
   const delCell = (c) => EDIT_CASES ? `<td class="del-cell">${busy(c)
     ? `<span class="small muted" title="${esc(L("运行中或排队中的案例不能删除，请先停止", "A running or queued case cannot be deleted; stop it first"))}">—</span>`
     : `<button class="del-x" data-del="${c.id}" data-name="${esc(c.name)}" title="${esc(L("删除这个案例（移到“已删除的案例”，可以恢复）", "Delete this case (moves it to Deleted cases; can be restored)"))}" aria-label="${esc(L("删除案例", "Delete case"))} ${c.id}">×</button>`}</td>` : "";
-  // D-098: run number next to the case number; latest run time under the created date
-  const runTag = (c) => c.n_runs > 1 ? `<div><span class="badge info small" title="${esc(L(`搜索/分析 ${c.n_research_runs} 次，重新编码 ${c.n_recode_runs} 次`, `${c.n_research_runs} research run(s), ${c.n_recode_runs} re-coding run(s)`))}">${L(`第 ${c.n_runs} 次`, `run ${c.n_runs}`)}</span></div>` : "";
+  // D-098: run number next to the case number (plain gray text, no badge: owner 2026-12-10); latest run time under the created date
+  const runTag = (c) => c.n_runs > 1 ? `<div class="small muted" title="${esc(L(`搜索/分析 ${c.n_research_runs} 次，重新编码 ${c.n_recode_runs} 次`, `${c.n_research_runs} research run(s), ${c.n_recode_runs} re-coding run(s)`))}">${L(`第 ${c.n_runs} 次`, `run ${c.n_runs}`)}</div>` : "";
   const caseRow = (c) => `<tr class="click" data-id="${c.id}"><td>${c.id}${runTag(c)}</td><td><b>${esc(c.name)}</b><div class="small muted">${esc(c.location)} · ${esc(c.date_text)}</div></td>
     <td>${statusBadge(c.job, c.status)}<div class="small" style="margin-top:4px">${statusPills(c.statuses)}</div></td><td>${c.n_sources}</td><td>${c.n_confirmed}</td><td class="small">${fmtTime(c.created_at)}${c.n_runs > 1 && c.last_run_at ? `<div class="muted">${L("最近运行", "last run")} ${fmtTime(c.last_run_at)}</div>` : ""}</td>${delCell(c)}</tr>`;
   const trash = EDIT_CASES ? `<h3>${L("已删除的案例", "Deleted cases")} <span class="small muted">${deleted.length}</span></h3>

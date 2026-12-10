@@ -2,6 +2,9 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
+## 2026-12-10 — Run number on the Cases list shown as plain gray text (D-098 follow-up)
+- `web/app.js`: the "第 N 次 / run N" tag is small gray text instead of a blue badge (owner 2026-12-10 "次数改成灰色文字，不需要高亮，隐蔽一点"). Tests: `test_cases_order` 15/15, `test_visual` pass.
+
 ## 2026-12-09 — Cases by latest activity + run number; spending in Settings (branch `feature/cases-recent-order`, merged to `main` 2026-12-10) — D-098
 - `app/server.py`: `api_cases` adds `n_runs` / `last_run_at` and orders by latest activity; new `GET /api/spending`.
 - `web/app.js`: run tag and last-run time in the case list; spending columns removed (Cases page, batch page);
