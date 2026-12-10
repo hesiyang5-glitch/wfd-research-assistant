@@ -1,4 +1,4 @@
-"""Passage-level jurisdiction check (D-099, prototype). Free: word rules only, no model request.
+"""Passage-level jurisdiction check (D-100, prototype). Free: word rules only, no model request.
 
 Problem (owner's audit of case #78, Dec 2026): the incident check labels whole SOURCES. A source about the right
 incident can still supply passages about another jurisdiction's own actions. #78 (San Mateo County) cited the City of

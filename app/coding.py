@@ -304,7 +304,7 @@ def passage_block(p: dict, src_meta: dict) -> str:
     if m.get("relevance_status") == "uncertain":
         flags.append("RELEVANCE UNCERTAIN")
     flags += incident_flags(m)
-    flags += p.get("jflags") or []  # D-099: passage-level jurisdiction warnings (same text to every provider)
+    flags += p.get("jflags") or []  # D-100: passage-level jurisdiction warnings (same text to every provider)
     return (f"[{p['id']}] (source S{p['source_id']}: {m.get('source_type','?')}; \"{(m.get('title') or '')[:200]}\"; "
             f"{m.get('published_date') or 'date unknown'}; {loc}{'; ' + '; '.join(flags) if flags else ''})\n{p['text']}")
 
@@ -438,7 +438,7 @@ def build_batches(case_id: int, fields: list[dict], settings: dict, diag: list |
     incident = {r["id"] for r in db.q("SELECT id FROM sources WHERE case_id=? AND incident_label IN "
                                       "('this_incident','kept_by_reviewer')", (case_id,))}
     crow = db.q1("SELECT * FROM cases WHERE id=?", (case_id,)) or {}
-    # D-099: passage-level jurisdiction check (free word rules): passages of another jurisdiction's own document are not
+    # D-100: passage-level jurisdiction check (free word rules): passages of another jurisdiction's own document are not
     # used for jurisdiction-specific variables (mode "block") and carry a warning to the models
     from . import jurisdiction as jur
     jmode = jur.mode_of(settings)
@@ -521,7 +521,7 @@ def build_batches(case_id: int, fields: list[dict], settings: dict, diag: list |
                 return
             if jur.blocks(jscopes.get(h["id"]), f["name"], jmode):
                 jr = jscopes[h["id"]]
-                why[h["id"]] = ("not selected (D-099): " + (jr["why"] if jr["scope"] in jur.BLOCKED_SCOPES
+                why[h["id"]] = ("not selected (D-100): " + (jr["why"] if jr["scope"] in jur.BLOCKED_SCOPES
                                                             else "names other years, not this incident's"))
                 return
             if h["source_id"] in background and n_bg >= bg_cap:
@@ -988,7 +988,7 @@ def evidence_snapshot(case_id: int, pmap: dict, smeta: dict, codebook: str, sett
     if NEAR_DUPLICATE_FAMILY:
         retrieval["near_duplicate_family"] = True  # D-075 (only added when on, so earlier snapshots keep their identity)
     if any(p.get("jflags") for p in pmap.values()):
-        # D-099: only when the jurisdiction check marked a passage, so other evidence keeps its identity
+        # D-100: only when the jurisdiction check marked a passage, so other evidence keeps its identity
         from . import jurisdiction as jur
         retrieval["jurisdiction_check"] = {"version": jur.VERSION, "mode": jur.mode_of(settings),
                                            "free": sorted(jur.JURISDICTION_FREE)}

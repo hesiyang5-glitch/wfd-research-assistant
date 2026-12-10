@@ -2,7 +2,7 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
-## 2026-12-10 — Passage-level jurisdiction check; incident check before each gap check (branch `claude/project-thread-v259iz`, NOT merged) — D-099
+## 2026-12-10 — Passage-level jurisdiction check; incident check before each gap check (branch `claude/project-thread-v259iz`, NOT merged) — D-100
 - New `app/jurisdiction.py` (free word rules), `app/coding.py` (`build_batches` skips blocked passages, warnings in
   `passage_block`, snapshot records the check), `app/research.py` (`early_incident_check`, `merge_check_reports`, gap
   check ignores blocked passages), `app/config.py` / `app/server.py` (settings `passage_jurisdiction_check`,

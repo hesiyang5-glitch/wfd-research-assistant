@@ -1,4 +1,4 @@
-"""D-099: what the passage-level jurisdiction check would do to a case's CITED passages (free, no model, reads the
+"""D-100: what the passage-level jurisdiction check would do to a case's CITED passages (free, no model, reads the
 database only; writes nothing).
 
     python3 -m tools.jurisdiction_audit 78                  # every passage cited by the case's current suggestions

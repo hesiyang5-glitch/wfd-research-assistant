@@ -986,7 +986,7 @@ def stage_gaps(ctx: Ctx) -> list[dict]:
         from .coding import source_meta
         from .retrieval import get_index
         idx = get_index(ctx.case["id"], passages)
-        # D-099: passages the coding step would not use (another jurisdiction's own actions, another event) do not count
+        # D-100: passages the coding step would not use (another jurisdiction's own actions, another event) do not count
         # as evidence, so the gap stays visible and the follow-up round searches for it
         jmode = jur.mode_of(ctx.settings)
         jscopes = jur.case_scopes(ctx.case, passages, source_meta(ctx.case["id"])) if jmode == "block" else {}
@@ -1259,7 +1259,7 @@ def run_research(job: dict):
                 return
             # gap-driven follow-up rounds
             while ctx.state["round"] < int(ctx.settings["max_search_rounds"]) and ctx.provider:
-                early_incident_check(ctx)  # D-099: label the sources found so far before judging what is missing
+                early_incident_check(ctx)  # D-100: label the sources found so far before judging what is missing
                 gaps = stage_gaps(ctx)
                 if not gaps:
                     break
@@ -1338,7 +1338,7 @@ def incident_check_allowed(ctx: Ctx) -> bool:
 
 
 def early_incident_check(ctx: Ctx) -> None:
-    """D-099: run the incident check before each evidence-gap check, so a source about another incident is excluded
+    """D-100: run the incident check before each evidence-gap check, so a source about another incident is excluded
     before it can make a variable look covered (it would otherwise hide a gap and stop a follow-up search). Each source
     is still checked once (cached by content); the check before coding then only labels the sources found later.
     Setting incident_check_before_gaps (default on)."""
@@ -1357,7 +1357,7 @@ def early_incident_check(ctx: Ctx) -> None:
 
 
 def merge_check_reports(prev: dict | None, new: dict) -> dict:
-    """D-099: one job may run the incident check several times (before each gap check, then before coding); the job's
+    """D-100: one job may run the incident check several times (before each gap check, then before coding); the job's
     report adds them up so the Progress page shows every source checked in the job, not only the last call's."""
     if not prev:
         return new

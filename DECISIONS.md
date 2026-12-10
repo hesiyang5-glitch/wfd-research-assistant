@@ -4,7 +4,7 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
-## D-099 · 2026-12-10 · Passage-level jurisdiction check; incident check before each gap check — Proposed (prototype on branch `claude/project-thread-v259iz`, NOT merged)
+## D-100 · 2026-12-10 · Passage-level jurisdiction check; incident check before each gap check — Proposed (prototype on branch `claude/project-thread-v259iz`, NOT merged)
 
 **Why.** Handoff problem 1 and 4. Case #78 (San Mateo County) cited the City of Berkeley's after-action report 16 times;
 the owner's audit: 5 valid, 3 partly valid, 8 not valid (Berkeley's own reviews, reforms, sirens, lessons). The incident

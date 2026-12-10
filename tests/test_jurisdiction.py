@@ -1,4 +1,4 @@
-"""D-099: passage-level jurisdiction check + incident check before the gap check. Run:  python -m tests.test_jurisdiction
+"""D-100: passage-level jurisdiction check + incident check before the gap check. Run:  python -m tests.test_jurisdiction
 
 Offline. The #78 fixture is a RECONSTRUCTION, not the real report: 16 passages written to match the owner's audit of the
 City of Berkeley after-action report cited in case #78 (San Mateo County) - 5 valid, 3 partly valid, 8 not valid
@@ -130,7 +130,7 @@ def main():
     check("B1 no blocked passage is selected for a jurisdiction-specific variable",
           all(not (sel[f["name"]] & blocked_ids) for f in strict), {k: sorted(v & blocked_ids) for k, v in sel.items()})
     check("B2 the diagnostics say why a passage was not selected",
-          any(d["why"].startswith("not selected (D-099)") and "Berkeley" in d["why"] for d in diag))
+          any(d["why"].startswith("not selected (D-100)") and "Berkeley" in d["why"] for d in diag))
     prompt = "\n".join(coding.passage_block(pmap[i], coding.source_meta(case["id"])) for i in pmap)
     check("B3 partly valid passages reach the models with a warning naming both places",
           "ANOTHER JURISDICTION'S DOCUMENT (Berkeley)" in coding.passage_block(pmap[f"S{aar}-P6"], coding.source_meta(case["id"]))
