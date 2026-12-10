@@ -141,6 +141,7 @@ python3 -m tests.test_source_quality  # read by incident check, routine-business
 python3 -m tools.source_coverage refs.json sources.json # free: share of researchers' sources found / read / kept / cited (D-090)
 python3 -m tests.test_relevance_v2   # relevance score v2: event date, place+alert words together, learned words, re-scoring (D-091)
 python3 -m tools.relevance_fit       # free: re-fit / check the v2 weights on the sources the incident check labelled (reads the database only)
+python3 -m tests.test_warning_words_mention # hazard warning words; long/general sources only where a passage mentions the incident; prompt rule 9 (D-105/106/107)
 python3 -m tests.test_retrieval_diagnostics # read-only retrieval diagnostics: candidates / selected / cited with existing scores, export (D-072)
 python3 -m tools.claude_schema_live_check # ONE small PAID live request (asks first): does Anthropic accept Claude's fixed reply schema? (K-70)
 ```

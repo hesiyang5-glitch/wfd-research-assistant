@@ -2,6 +2,17 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
+## 2026-12-10 — Hazard warning words, incident-mention filter for long/general sources, prompt rule 9 (branch `claude/project-thread-7ducft`, not merged) — D-105, D-106, D-107
+- `app/coding.py`: `WARNING_WORD_VARS`, `HAZARD_WARNING_WORDS`, `hazard_warning_words` (D-105); `LONG_SOURCE_PASSAGES`,
+  `incident_mention_terms`, `passage_mentions_incident`, filter in `build_batches.consider` (D-106); both recorded in
+  the evidence version and analysis version; prompt rule 9 and `PROMPT_VERSION = wfd-prompt-2026-12-10` (D-107).
+- Tests: new `test_warning_words_mention` (22; fails 9 checks with the change switched off). Prompt pins updated in
+  `test_providers`, `test_inferred_guidance`, `test_headlines_spacing`, `test_code_evidence_status`,
+  `test_claude_structured`. Passed: pipeline 44, providers 141, fill incident, relevance aliases, near-duplicate family,
+  source type pref, retrieval diagnostics, summary query, whole incident, costs, independent providers, cross version,
+  evidence status, missingness, omitted follow-up, alert text search, incident check, manual fields, citation
+  correction, validation fixes. Not run: browser suites (no interface change). No live/paid run.
+
 ## 2026-12-10 — Run number on the Cases list shown as plain gray text (D-098 follow-up)
 - `web/app.js`: the "第 N 次 / run N" tag is small gray text instead of a blue badge (owner 2026-12-10 "次数改成灰色文字，不需要高亮，隐蔽一点"). Tests: `test_cases_order` 15/15, `test_visual` pass.
 

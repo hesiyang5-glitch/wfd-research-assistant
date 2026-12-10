@@ -169,6 +169,15 @@ Rules you must follow:
    information, or behave differently.
 7. Do not use outside knowledge about the incident. If a fact is not in the passages, it is not established.
 8. Free-text fields (summaries, notes, names) must be factual and grounded in the cited passages.
+9. The incident under study was entered as a public warning failure case. Where a variable's definition refers to "the
+   failure" (the system implicated in the failure, harm linked to the failure, the alert involved in the failure) and the
+   passages document no specific malfunction or error, read "the failure" as THIS incident's public warning: the
+   watches, warnings, alerts, orders or notices the passages say were issued (or not issued) for this incident, who
+   issued them, through which systems, and the harm the incident caused. Code what the passages document about that
+   warning (for example the office that issued a flash flood watch, or the deaths reported), cite it as usual, give it
+   "evidence_status" INFERRED unless a passage itself ties it to a warning problem, and begin "rationale" with
+   "Issued warning:". This never creates a failure: variables that classify the failure itself (its type, subtype, causes) still
+   need a documented failure, and the evidence-status rules above are unchanged.
 
 """
 
@@ -202,7 +211,7 @@ evidence to the codebook definition. "unresolved": open questions, conflicts or 
 STRUCTURED_SYSTEM_PROMPT = PROMPT_RULES + STRUCTURED_REPLY_FORMAT
 
 # Bump when the prompt text, prompt assembly or reply handling changes; part of every cache key.
-PROMPT_VERSION = "wfd-prompt-2026-12-07"  # 2026-12-07: INFERRED from indirect, case-specific signals for judgment variables (D-088); 2026-12-06: four more absence codes, -9 expected when no passage gives a -9 variable (D-082); 2026-11-29b: header not quotable, titles to 200 chars, headlines for media framing, source inventory (D-053); 2026-11-29: ACCESSIBILITY_ATTRIBUTES absence code 0 (D-050); 2026-11-24: per-code evidence status (D-047); 2026-11-13: PI-M4 absence codes; 2026-11-12: -9 Unknown / Not applicable (D-039)
+PROMPT_VERSION = "wfd-prompt-2026-12-10"  # 2026-12-10: rule 9, code the issued warning when no failure is documented (D-107); 2026-12-07: INFERRED from indirect, case-specific signals for judgment variables (D-088); 2026-12-06: four more absence codes, -9 expected when no passage gives a -9 variable (D-082); 2026-11-29b: header not quotable, titles to 200 chars, headlines for media framing, source inventory (D-053); 2026-11-29: ACCESSIBILITY_ATTRIBUTES absence code 0 (D-050); 2026-11-24: per-code evidence status (D-047); 2026-11-13: PI-M4 absence codes; 2026-11-12: -9 Unknown / Not applicable (D-039)
 EVIDENCE_STATUS_SINCE = "wfd-prompt-2026-10-06"  # results from earlier prompt versions have no evidence status
 EVIDENCE_STATUSES = ("SUPPORTED", "INFERRED", "AMBIGUOUS", "INSUFFICIENT", "CONFLICTING")
 
@@ -359,6 +368,79 @@ FILL_SEARCH_DEPTH = 25
 INCIDENT_PRIORITY_SLOTS = 4
 NEAR_DUPLICATE_FAMILY = True  # D-075: an original and its near-duplicate copies count as ONE source
 
+# D-105 (owner 2026-12-10, case #38 West Virginia): the search for a warning-system variable uses only its codebook
+# words ("alerting authority", "platform", "IPAWS", "WEA"). Those matched a 2019 Senate FEMA hearing and hazard
+# mitigation plans, while the NWS report's "RLX issued a flash flood watch ..." was never a candidate. These variables'
+# searches now also use the warning words of the case's hazard (found in the incident name, "what happened" text and
+# aliases), plus general "warning issued" words.
+WARNING_WORD_VARS = ("SYSTEM_INVOLVED", "SYSTEM_LEVEL", "ALERT_ORIGINATOR_PLATFORM", "TRANSMISSION_PATHWAY",
+                     "REDUNDANCY_AND_CHANNEL_BEHAVIOR", "TECHNICAL_NOTES", "ALERTING_AUTHORITY_TYPE",
+                     "ALERTING_AUTHORITY_NAME", "ALERT_INITIATION_AUTHORITY", "INTERAGENCY_COORDINATION",
+                     "AUTHORITY_COMMUNICATION_NOTES", "TRANSMISSION_LATENCY", "MESSAGE_DISSEMINATION_TIME",
+                     "PERCEIVED_TIMELINESS", "ALERT_CORRECTION_OR_UPDATE", "SUCCESS_NONUSE_PARTIALUSE")
+GENERAL_WARNING_WORDS = "warning warnings issued alert alerts sent notification notified advisory"
+# hazard word in the case's own text -> that hazard's warning vocabulary (first match per hazard; several can apply)
+HAZARD_WARNING_WORDS = (
+    (r"flood|flash|deluge|inundat", "flash flood watch flash flood warning flood warning issued forecast office "
+                                    "national weather service nws"),
+    (r"tornad", "tornado warning tornado watch sirens issued forecast office national weather service nws"),
+    (r"hurrican|tropical|typhoon|cyclone|storm surge", "hurricane warning hurricane watch storm surge warning "
+                                                       "evacuation order advisory national hurricane center nws"),
+    (r"winter|blizzard|snow|ice storm|freez|cold", "winter storm warning winter storm watch blizzard warning "
+                                                   "advisory issued national weather service nws"),
+    (r"wildfire|fire|blaze", "evacuation order evacuation warning red flag warning fire notification sheriff"),
+    (r"tsunami", "tsunami warning tsunami advisory tsunami warning center"),
+    (r"earthquake|quake|shakealert", "earthquake early warning shakealert alert"),
+    (r"amber|blue alert|silver alert|police|shoot|robber|barricad|suspect|manhunt",
+     "wireless emergency alert police department sheriff shelter in place"),
+    (r"\bdam\b|levee|spillway", "dam failure evacuation order warning"),
+    (r"missile|ballistic|nuclear", "missile alert warning point"),
+    (r"power shut|psps|outage", "public safety power shutoff notification"),
+)
+
+
+def hazard_warning_words(case: dict) -> str:
+    """D-105: warning words for the case's hazard(s) + general warning words (always)."""
+    blob = " ".join(x for x in (case.get("name"), case.get("details"), case.get("aliases")) if x).lower()
+    words = [w for pat, w in HAZARD_WARNING_WORDS if re.search(pat, blob)]
+    return " ".join(words + [GENERAL_WARNING_WORDS])
+
+
+# D-106 (owner 2026-12-10, case #38): long general documents (a 236-passage Senate hearing, a 366-page hazard
+# mitigation plan, grant agreements) filled most evidence places although most of their passages are about other
+# things. A passage from such a source (incident check "background", or at least LONG_SOURCE_PASSAGES passages) may fill
+# a place only when the passage itself mentions this incident: one of its aliases, or the event year together with a
+# place word or a distinctive name word. Context variables (laws, procedures) are exempt for background sources.
+# Cases with no year in their date are not filtered (cannot judge).
+LONG_SOURCE_PASSAGES = 80
+
+
+def incident_mention_terms(case: dict) -> dict | None:
+    from .research import case_terms
+    try:
+        t = case_terms(case)
+    except Exception:
+        return None
+    if not t.get("years"):
+        return None
+    return t
+
+
+def passage_mentions_incident(text: str, terms: dict | None) -> bool:
+    if not terms:
+        return True
+    from .research import WORD, _hit
+    low = (text or "").lower()
+    toks = set(WORD.findall(low))
+    cp = terms.get("compound", False)
+    for a in terms.get("aliases") or []:
+        if a and all(_hit(w, toks, low, cp) for w in a):
+            return True
+    if not any(y in toks for y in terms["years"]):
+        return False
+    words = list(terms.get("loc") or []) + list(terms.get("distinctive") or [])
+    return any(_hit(w, toks, low, cp) for w in words if len(w) > 2)
+
 
 def source_families(case_id: int) -> dict[int, int]:
     """D-075: source id -> id of its original (the root of its near-duplicate chain; itself when it is no copy)."""
@@ -436,7 +518,13 @@ def build_batches(case_id: int, fields: list[dict], settings: dict, diag: list |
     background = {r["id"] for r in db.q("SELECT id FROM sources WHERE case_id=? AND incident_label='background'", (case_id,))}
     incident = {r["id"] for r in db.q("SELECT id FROM sources WHERE case_id=? AND incident_label IN "
                                       "('this_incident','kept_by_reviewer')", (case_id,))}
-    crow = db.q1("SELECT name, details, aliases FROM cases WHERE id=?", (case_id,)) or {}
+    crow = db.q1("SELECT * FROM cases WHERE id=?", (case_id,)) or {}
+    warn_words = hazard_warning_words(crow) if crow else GENERAL_WARNING_WORDS  # D-105
+    mention_terms = incident_mention_terms(crow) if crow.get("name") else None  # D-106
+    n_pass: dict[int, int] = {}
+    for p in passages:
+        n_pass[p["source_id"]] = n_pass.get(p["source_id"], 0) + 1
+    general = background | {sid for sid, n in n_pass.items() if n >= LONG_SOURCE_PASSAGES}
     per_var = {}
     for f in fields:
         # D-064: at most MAX_PASSAGES_PER_SOURCE of a variable's k passages from one source, so one very long document
@@ -449,6 +537,8 @@ def build_batches(case_id: int, fields: list[dict], settings: dict, diag: list |
             # researcher's "what happened" text and aliases (twice, to weigh as much as the definition)
             ident = " ".join(x for x in (crow.get("name"), crow.get("details"), crow.get("aliases")) if x)
             q = f"{q} {ident} {ident}"
+        if f["name"] in WARNING_WORD_VARS:
+            q = f"{q} {warn_words}"  # D-105
         hits = index.search(q, k=k * 4)
         _deep: list = []
 
@@ -504,6 +594,12 @@ def build_batches(case_id: int, fields: list[dict], settings: dict, diag: list |
             nonlocal n_bg
             if len(kept) >= k:
                 why[h["id"]] = f"not selected: below the top {k}"
+                return
+            if (mention_terms and h["source_id"] in general
+                    and not (h["source_id"] in background and f["name"] in BACKGROUND_CONTEXT_VARIABLES)
+                    and not passage_mentions_incident(h.get("text", ""), mention_terms)):
+                why[h["id"]] = ("not selected: general or very long source, and this passage does not mention the "
+                                "incident (year with place or name, or an alias)")
                 return
             if h["source_id"] in background and n_bg >= bg_cap:
                 why[h["id"]] = f"not selected: {bg_cap} passages from general-background sources already (incident check)"
@@ -968,6 +1064,8 @@ def evidence_snapshot(case_id: int, pmap: dict, smeta: dict, codebook: str, sett
                  "max_passages_per_source": MAX_PASSAGES_PER_SOURCE}
     if NEAR_DUPLICATE_FAMILY:
         retrieval["near_duplicate_family"] = True  # D-075 (only added when on, so earlier snapshots keep their identity)
+    retrieval["warning_words"] = "D-105"
+    retrieval["incident_mention_filter"] = {"long_source_passages": LONG_SOURCE_PASSAGES}  # D-106
     if any((smeta.get(sid) or {}).get("incident_label") == "background" for sid in srcs):
         # D-081: only when the cap can matter, so evidence without background sources keeps its identity
         retrieval["background_cap"] = {"default": BACKGROUND_MAX_PER_VARIABLE, **BACKGROUND_CONTEXT_VARIABLES}
@@ -1007,6 +1105,8 @@ def analysis_spec(codebook: str, settings: dict) -> int:
                 "max_vars_per_call": MAX_VARS_PER_CALL, "max_passages_per_source": MAX_PASSAGES_PER_SOURCE}
     if NEAR_DUPLICATE_FAMILY:
         batching["near_duplicate_family"] = True  # D-075
+    batching["warning_words"] = "D-105"
+    batching["incident_mention_filter"] = {"long_source_passages": LONG_SOURCE_PASSAGES}  # D-106
     rules_sha = hashlib.sha256(PROMPT_RULES.encode()).hexdigest()[:24]
     comp = {"prompt_version": PROMPT_VERSION, "rules_sha": rules_sha, "response_schema": RESPONSE_SCHEMA_VERSION,
             "batching": batching, "codebook": codebook}
