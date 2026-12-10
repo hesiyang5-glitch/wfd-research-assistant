@@ -2,6 +2,15 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
+## 2026-12-10 — Fixes from the live-site review (branch `claude/project-thread-4baheo`, not merged) — D-101..D-104
+- `app/dates.py` (new), `app/server.py` (`/api/dates/check`, case `date_problems`, identity year replaces the typed year,
+  `case_statuses` partial reasons), `app/batches.py` (date warning in the preview, `waiting_for` per case, batch
+  `waiting` counts), `app/retrieval.py` (`gap_counting_sources`), `app/research.py` (`stage_gaps` counts only those
+  sources, logs the basis), `web/app.js` (date warnings, batch reasons, search status text).
+- Tests: new `test_review_fixes` (35); `test_search_only` expectations follow D-103 (one unreadable search page is
+  counted, not a warning). Full suite 62/62 (`test_form_draft` timed out in the full run, passed 10/10 alone, as
+  in D-096). Offline only: nothing checked on the live site.
+
 ## 2026-12-10 — Run number on the Cases list shown as plain gray text (D-098 follow-up)
 - `web/app.js`: the "第 N 次 / run N" tag is small gray text instead of a blue badge (owner 2026-12-10 "次数改成灰色文字，不需要高亮，隐蔽一点"). Tests: `test_cases_order` 15/15, `test_visual` pass.
 

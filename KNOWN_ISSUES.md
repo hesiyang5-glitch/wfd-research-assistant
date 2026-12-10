@@ -11,6 +11,14 @@ Last reviewed: 2026-10-01 (commit `33a0c5e`). Severity: **High** (blocks correct
 | K-02 | **Per-case cap on search requests missing.** Model-attempt caps per case are implemented on `feature/openai-provider` (D-027, not deployed); search query count (40) is still per run. | Medium |
 
 ## Live verification gaps
+- **K-101 · From the live review 2026-12-10, not fixed here.** (a) 0 human-confirmed values in all cases: no benchmark
+  yet (the 50 human-coded workbook cases can serve). (b) Identity question fires when the typed year has 0 hits and
+  another year has 2 (#61). (c) Sources added by hand stay in analysis even when the incident check says "different
+  incident" (by design, D-078) without a warning. (d) Anti-bot pages ("One moment, please...") and redirects to a home
+  page are not always caught; SSL certificate errors block some official sites (smcsheriff.com). (e) The Cases list
+  queries each case separately and slows as cases grow. (f) D-104's effect on follow-up search spending is unmeasured
+  live.
+
 - **K-84 · Missing values beyond the codebook (D-082).** Researchers wrote -9 102 times in variables whose codebook
   entry defines no -9 (message characteristics, POLICY_CHANGE_LEVEL, ALERT_INITIATION_AUTHORITY, ALERT_APPROVAL_PROCESS);
   the tool keeps these blank until the PIs decide. DATE_APPROX / EVENT_DATE from the researcher-entered date waits for

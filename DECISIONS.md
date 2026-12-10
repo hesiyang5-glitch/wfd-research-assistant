@@ -4,6 +4,60 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
+## D-101 · 2026-12-10 · Date checks; the chosen identity year replaces the typed year — Accepted for build (owner 2026-12-10 "修复", after the live-site review); not merged
+
+**Why.** The live review found #48 "Dallas Siren Hack" with date "4/7/2021 2017" and #10 / #17 "Ballistic Missle Alert"
+with 2018/11/08 (the workbook says 2017-04-07 and 2018-01-13). The year drives the identity check and the relevance
+score, so a wrong or doubled year pushes the right sources down. "4/7/2021 2017" was made by the app itself: choosing
+another year on the identity question appended it to the typed date.
+
+**Rule.** (a) `app/dates.py` checks a typed date for two different years with no range between them, a future year, and
+an impossible day. Warnings only, never blocking: under the date field of the New-research form (free endpoint
+`POST /api/dates/check`), in the batch preview's Check column, and beside the date on the case page. (b) Choosing
+another year on the identity question replaces the single typed year (4/7/2021 → 4/7/2017) and logs the change; with
+no year or several years it is added as before. **Limit:** a valid but wrong date (2018/11/08) cannot be seen from the
+text; the researcher still compares it with the sources. Existing cases are not changed (edit the date on the case).
+
+---
+
+## D-102 · 2026-12-10 · Batch page says what a paused case waits for — Accepted for build (owner 2026-12-10); not merged
+
+The batch page called every paused case "waiting for approval"; #61 Ridgecrest was actually waiting for the researcher
+to choose the incident (10 days). The status is now "need your input" with the reason: choose the incident, approve
+the analysis, over budget, confirm the price, coding provider unavailable, interrupted, add sources. Each case row shows
+its reason. Display only; nothing about running or pausing changes.
+
+---
+
+## D-103 · 2026-12-10 · "Partial retrieval" warning only when it asks something — Accepted for build (owner 2026-12-10); not merged
+
+Every live case showed "Search: complete — partial retrieval" because any one unreadable page (paywall, 404, blocked
+site) set it, so the warning meant nothing. It now appears only when (1) a limit stopped the search, (2) a link the
+researcher supplied could not be read, or (3) more pages failed than were read, and says which. Otherwise the search is
+"complete" and the unreadable pages are counted in grey ("11 pages unreadable"). `case_statuses` adds
+`partial_reasons`, `n_unread`, `n_own_unread`. Display only.
+
+---
+
+## D-104 · 2026-12-10 · Gap check counts only sources about this incident — Accepted for build (owner 2026-12-10); not merged
+
+**Why.** #78 reported "0 of 59 variables have weak evidence in 1,468 passages", yet review showed 33 disputed and 5
+insufficient variables. Every usable passage counted as coverage, including a 206-page planning guide and other general
+documents, so no follow-up search ran.
+
+**Rule.** When the gap check decides whether a variable still needs a follow-up search, only passages from sources about
+THIS incident count: labelled this_incident by the incident check, added by the researcher (upload, paste, own link),
+or, not yet labelled, "relevant" by the relevance score and not dated only to other years. Background, unsure,
+unrelated and unlabelled "uncertain" sources do not count. The log says how many passages counted. Coding still reads
+all usable text; this changes only where follow-up searching happens.
+
+**Cost.** More variables may count as gaps, so follow-up rounds run more often. They stay inside the existing limits
+(search rounds, 40 queries per run, reading limit, case budget); no new paid request type. Works with D-100 (incident
+check before each gap check, branch `claude/project-thread-v259iz`): with it, more sources are labelled when the gap
+check runs. Both branches edit `stage_gaps`: a small merge conflict to resolve by hand.
+
+---
+
 ## D-098 · 2026-12-09 · Cases list by latest activity with the run number; spending moved to Settings — Accepted for build (owner 2026-12-09 "一个过往案例重新被分析，应该重新出现在第一个吧，案例号可以有标注，第几次分析" and "去掉花费列吧，在设置里面单独设置花费列查看"); branch `feature/cases-recent-order`, merged to `main` 2026-12-10 (owner approved on the merge card)
 
 - The single-case list on the Cases page is ordered by **latest activity** (the newest research or re-coding job, or the
