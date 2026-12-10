@@ -7,6 +7,7 @@ real check needs the 16 real passage ids: tools/jurisdiction_audit.py compares a
   J1-J9   labels: case places, source home, 16 passages = 5 / 3 / 8, news, other event, state-only case, city inside
           the county, city-only case, the case's own report
   B1-B7   evidence selection: blocked passages never selected, warnings in the prompt, modes, snapshot identity
+  W1-W3   researchers' own sentences (reference workbook): no false blocks; catch rate across cases
   T1      audit tool against an answer key (CSV)
   G1-G4   gap check ignores blocked passages; incident check runs before each gap check; pause-before-coding respected
 """
@@ -147,6 +148,19 @@ def main():
     _, pm_st, idx_st, _ = coding.build_batches(st_case["id"], strict, settings)
     check("B7 evidence identity changes only where the check marked something (a state-only case keeps its identity)",
           s_off != s_on and not any(p.get("jflags") for p in pm_st.values()))
+
+    print("[W] Researchers' own coding (reference workbook): false blocks and catch rate")
+    from tools import jurisdiction_workbook_check as wbc
+    wbpath = str(base.ROOT / "reference" / "MASTER_WFD_Pilot_Workbook_v1.7.xlsx")
+    quiet = []
+    w = wbc.run(wbpath, out=quiet.append)
+    check("W1 no sentence researchers wrote about a case is blocked for that case", w["sentences"] > 300 and
+          w["blocked"] == 0, quiet[-6:])
+    check("W2 the case's own alerting authority is read as another jurisdiction at most once (Buncombe for Yancey "
+          "County, Helene: a scope question)", w["authority_other"] <= 1, quiet)
+    x = wbc.cross(wbpath, out=quiet.append)
+    check("W3 another place's own report: most of its sentences are blocked when cited for a different case (>= 65 %)",
+          x["report"][1] >= 0.65 * x["report"][0], x)
 
     print("[T] Audit tool")
     import contextlib

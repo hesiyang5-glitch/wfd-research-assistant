@@ -7,7 +7,8 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
   `passage_block`, snapshot records the check), `app/research.py` (`early_incident_check`, `merge_check_reports`, gap
   check ignores blocked passages), `app/config.py` / `app/server.py` (settings `passage_jurisdiction_check`,
   `incident_check_before_gaps`), new `tools/jurisdiction_audit.py`.
-- Tests: new `test_jurisdiction` 22 pass (reconstruction of the #78 audit, not the real passages). Also pass:
+- Workbook check (owner's 50-case human coding): new `tools/jurisdiction_workbook_check.py`; rule fixes from it (wildfire names, own state, Multi-County, New York, non-ASCII names, event years). 0 of 571 researcher sentences blocked (in-sample).
+- Tests: new `test_jurisdiction` 25 pass (W1–W3 use the reference workbook) (reconstruction of the #78 audit, not the real passages). Also pass:
   test_incident_check 31, test_fill_incident 9, test_title_quote 15, test_summary_query 4, test_source_type_pref 8,
   test_near_duplicate_family 10, test_retrieval_diagnostics 13, test_relevance_aliases 22, test_alert_text_search 7,
   test_costs 32, test_resilience 38, test_source_quality 51, test_relevance_v2 29, test_omitted_followup 14.

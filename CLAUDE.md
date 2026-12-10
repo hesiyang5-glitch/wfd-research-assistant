@@ -140,6 +140,7 @@ python3 -m tools.source_coverage refs.json sources.json # free: share of researc
 python3 -m tests.test_relevance_v2   # relevance score v2: event date, place+alert words together, learned words, re-scoring (D-091)
 python3 -m tools.relevance_fit       # free: re-fit / check the v2 weights on the sources the incident check labelled (reads the database only)
 python3 -m tests.test_jurisdiction     # passage-level jurisdiction check, incident check before the gap check (D-100)
+python3 -m tools.jurisdiction_workbook_check <workbook.xlsx> [--cross] # free: false blocks on researchers' own sentences; catch rate across cases
 python3 -m tools.jurisdiction_audit <case> [--source S] [--key audit.csv] # free: what the check does to cited passages
 python3 -m tests.test_retrieval_diagnostics # read-only retrieval diagnostics: candidates / selected / cited with existing scores, export (D-072)
 python3 -m tools.claude_schema_live_check # ONE small PAID live request (asks first): does Anthropic accept Claude's fixed reply schema? (K-70)

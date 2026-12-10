@@ -38,7 +38,23 @@ a few more small Haiku requests per case (partly filled batches of 5), about $0.
 **Status / evidence.** All word lists and the variable list are the assistant's GUESS. Offline test `test_jurisdiction`
 (22) uses a RECONSTRUCTION of the Berkeley report written from the audit's description; it reproduces 5/3/8 by
 construction, so it shows the mechanics, not accuracy. Accuracy needs the 16 real passage ids of the audit:
-`python3 -m tools.jurisdiction_audit 78 --source 4247 --key audit.csv` (free, reads the database). Owner decisions
+`python3 -m tools.jurisdiction_audit 78 --source 4247 --key audit.csv` (free, reads the database).
+**Workbook check (2026-12-10, owner supplied the human coding of 50 cases).** `tools/jurisdiction_workbook_check`
+reads the researchers' own sentences about each case (SUMMARY, LOCATION_DETAILS, TECHNICAL_NOTES,
+AUTHORITY_COMMUNICATION_NOTES, REGULATORY_OR_POLICY_FRAMEWORK, comments) with the case location built from the
+workbook. First run: 5 of 778 sentences wrongly blocked and 4 alerting authorities read as "another jurisdiction".
+Fixed from that: "Palisades Fire" / "Hawk Fire" are wildfires, not fire departments; the case's own state is the level
+above, not another jurisdiction (HI-EMA, NC Emergency Management, MEMA); "Multi-County" / "Multi-City" / "Statewide" are
+not places, and with no specific county a county is never "another jurisdiction" (Summit County for Henefer); "New
+York City" keeps "new"; Pāhoa and Hawai'i normalised; "another year" needs a year used as an event's time ("in 2005",
+"the 2005 tsunami"), not "from 1925 to 2025". Result on 43 cases with a specific place: 0 of 571 researcher sentences
+blocked; 1 authority read as another jurisdiction (Buncombe County officials for the Yancey County Helene case: the
+researchers treat the case as covering more than one county, the #78 scope question again). Catch rate, using case A's
+sentences as if cited for a different case B: 72 % blocked when they come from A's own report (the #78 pattern; most of
+the rest are regional facts, which pass by design, or mixed passages, which get a warning), 13 % when they come from news
+text (the passage check catches only text that names another place; wrong-incident news is the incident check's job).
+These figures are IN-SAMPLE (the rules were adjusted on the same sentences) and the catch rate uses other cases' text,
+not real wrong passages; the #78 audit is still the real test. Owner decisions
 still open: #78 scope (San Mateo only vs the whole regional warning — if the whole region, set the check to "flag" for
 that case), whether "block" should be the default.
 

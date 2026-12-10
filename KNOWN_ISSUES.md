@@ -12,7 +12,8 @@ Last reviewed: 2026-10-01 (commit `33a0c5e`). Severity: **High** (blocks correct
 
 ## Live verification gaps
 - **K-99 · Passage-level jurisdiction check not validated on real passages (D-100, branch).** The word lists are a
-  first guess, checked only on a reconstruction of the #78 audit. Run `tools.jurisdiction_audit` with the owner's 16
+  first guess, checked on a reconstruction of the #78 audit and (in-sample) on the researchers' own sentences in the
+  workbook (0 false blocks of 571; catches 13 % of wrong-case news sentences, 72 % from another place's own report). Run `tools.jurisdiction_audit` with the owner's 16
   real passage ids before merging. Known weak spots: no gazetteer, so a town inside the case's county counts as another
   jurisdiction unless its document says it lies in the county (or the town is typed in the case location); a passage
   naming an older year with event words is blocked even when it is useful context (e.g. "used since 2019"); news

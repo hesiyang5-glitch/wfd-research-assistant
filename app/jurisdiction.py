@@ -71,18 +71,21 @@ _NAME = r"[A-Z][A-Za-z'.\-]+(?:\s+(?:de|del|la|los|las|of)?\s*[A-Z][A-Za-z'.\-]+
 JURIS_PATTERNS = [
     re.compile(rf"\b(?:City|Town|County|Village|Borough|Parish) of ({_NAME})"),
     re.compile(rf"\b({_NAME}) (?:County|Parish|Borough)\b"),
-    re.compile(rf"\b({_NAME})(?:'s)? (?:Police|Fire|Office of Emergency|Emergency Services|Emergency Management|"
-               rf"City Council|City Manager|Mayor|Sheriff)"),
+    # "Fire" only as a fire service: "Palisades Fire" / "Hawk Fire" name a wildfire, not a jurisdiction (workbook check)
+    re.compile(rf"\b({_NAME})(?:'s)? (?:Police|Fire (?:Department|Chief|Rescue|Protection District|Authority)|"
+               rf"Office of Emergency|Emergency Services|Emergency Management|City Council|City Manager|Mayor|Sheriff)"),
 ]
 # Capitalised words that start a phrase but are not places
 NOT_PLACE = {"the", "a", "an", "this", "that", "our", "state", "national", "federal", "local", "regional", "each", "every",
-             "new", "city", "county", "town", "village", "emergency", "office", "department", "and", "in", "on", "for",
+             "city", "county", "town", "village", "emergency", "office", "department", "and", "in", "on", "for",
              "after", "before", "during", "when", "while", "if", "both", "all", "other", "many", "some", "as", "by"}
 LOCATION_DROP = {"county", "parish", "borough", "city", "town", "of", "the", "census", "area", "municipality"}
 
 
 def _norm(s: str) -> str:
-    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]+", " ", (s or "").lower())).strip()
+    """Lower case, letters in any script kept (Pāhoa), apostrophes dropped (Hawai'i -> hawaii), other marks -> space."""
+    s = re.sub(r"['\u2018\u2019\u02bb\u02bc`]", "", (s or "").lower())
+    return re.sub(r"\s+", " ", re.sub(r"[^\w ]+|_", " ", s)).strip()
 
 
 # Capitalised words that end a place name ("City of Berkeley After Action Report" -> "berkeley")
@@ -111,11 +114,30 @@ def case_places(case: dict) -> list[str]:
     from .coding import form_location
     loc = form_location(case)
     out = []
-    for part in re.split(r";", f"{loc.get('COUNTY_OR_PARISH') or ''};{loc.get('CITY_OR_TOWN') or ''}"):
+    for part in re.split(r"[;/&]| and ", f"{loc.get('COUNTY_OR_PARISH') or ''};{loc.get('CITY_OR_TOWN') or ''}"):
+        if re.search(r"\b(?:multi|multiple|statewide|nationwide|various|several)\b", part, re.I):
+            continue  # "Multi-County", "Multi-City", "Statewide": no specific place (workbook check)
         p = _clean_place(part)
         if p and len(p) > 2:
             out.append(p)
     return list(dict.fromkeys(out))
+
+
+def case_has_county(case: dict) -> bool:
+    """The location names one specific county (not "Multi-County")."""
+    from .coding import form_location
+    c = form_location(case).get("COUNTY_OR_PARISH") or ""
+    return bool(c) and not re.search(r"\b(?:multi|multiple|statewide|several)\b", c, re.I)
+
+
+def case_states(case: dict) -> set[str]:
+    """U.S. state names in the location ('CA' or 'California' -> 'california')."""
+    from .research import US_STATES
+    loc = case.get("location") or ""
+    out = {US_STATES[c].lower() for c in re.findall(r"\b([A-Z]{2})\b", loc) if c in US_STATES}
+    low = f" {_norm(loc)} "
+    out |= {v for v in US_STATES.values() if f" {v} " in low}
+    return out
 
 
 def mentions(text: str, counties: bool = True) -> list[str]:
@@ -152,7 +174,8 @@ def _count(pats: list[str], low: str) -> int:
     return sum(1 for p in pats if re.search(p, low))
 
 
-def source_home(source: dict, opening: str, own: list[str], case_has_county: bool = True) -> str | None:
+def source_home(source: dict, opening: str, own: list[str], case_has_county: bool = True,
+                states: set | None = None) -> str | None:
     """Jurisdiction a government document is written by / about, when it is not the case's own; None otherwise.
     When the case is located by a city only, a county is never 'another jurisdiction' (the city may lie in it), and a
     document that places its jurisdiction inside the case's place is not either."""
@@ -173,7 +196,11 @@ def source_home(source: dict, opening: str, own: list[str], case_has_county: boo
     if not score:
         return None
     own_score = sum(v for p, v in score.items() if is_case_place(p, own))
-    best, v = max(((p, v) for p, v in score.items() if not is_case_place(p, own)), key=lambda x: x[1], default=(None, 0))
+    # the case's own state is the level above, not another jurisdiction ("Hawaii Emergency Management Agency" for a
+    # Honolulu case; "North Carolina Emergency Management" for Yancey County) - workbook check
+    higher = set(states or ())
+    best, v = max(((p, v) for p, v in score.items() if not is_case_place(p, own) and p not in higher),
+                  key=lambda x: x[1], default=(None, 0))
     if best and v >= 3 and v > own_score and not inside_case_place(best, f"{title}\n{opening}", own):
         return best
     return None
@@ -183,18 +210,34 @@ def years(text: str) -> set[str]:
     return set(re.findall(r"\b(19[5-9]\d|20[0-4]\d)\b", text or ""))
 
 
-def passage_scope(text: str, home: str | None, own: list[str], case_years: set[str]) -> dict:
+# a year used as the time of an event ("in 2005", "the 2005 tsunami"), not any number that looks like a year
+# ("changed the event year from 1925 to 2025" describes this incident's software error - workbook check)
+EVENT_YEAR = re.compile(r"\b(?:in|during|since|after|before|of|the)\s+(?:(?:early|late|mid|january|february|march|april|"
+                        r"may|june|july|august|september|october|november|december)[- ]?)?(19[5-9]\d|20[0-4]\d)\b|"
+                        r"\b(19[5-9]\d|20[0-4]\d)\s+(?:tsunami|earthquake|quake|fire|wildfire|flood|hurricane|storm|"
+                        r"tornado|alert|warning|event|incident|evacuation)", re.I)
+
+
+def event_years(text: str) -> set[str]:
+    return {a or b for a, b in EVENT_YEAR.findall(text or "")}
+
+
+def passage_scope(text: str, home: str | None, own: list[str], case_years: set[str],
+                  states: set | None = None, has_county: bool = True) -> dict:
     """{'scope': own|shared|mixed|other|other_named|neutral, 'other_event': bool, 'why': str, 'home': str|None}."""
     low = (text or "").lower()
     rec = {"scope": "neutral", "other_event": False, "why": "", "home": home}
-    ys = years(text)
-    if case_years and ys and not (ys & case_years) and re.search(EVENT_WORDS, low):
+    ys = event_years(text)
+    if case_years and ys and not (years(text) & case_years) and re.search(EVENT_WORDS, low):
         rec["other_event"] = True
     if names_case_place(text, own):
         rec.update(scope="own", why="names the case's place")
         return rec
     r, l = _count(REGIONAL, low), _count(LOCAL_ACTION, low)
     if home:
+        # naming a jurisdiction other than the case's is a local actor too ("Cass County ... and the NWS began
+        # investigating" is mixed, not shared - workbook check)
+        l += sum(1 for p in mentions(text, counties=has_county) if not is_case_place(p, own) and p not in (states or ()))
         if r and not l:
             rec.update(scope="shared", why=f"{home.title()} document; regional facts only")
         elif r and l:
@@ -203,8 +246,11 @@ def passage_scope(text: str, home: str | None, own: list[str], case_years: set[s
             rec.update(scope="other", why=f"{home.title()} document; about {home.title()}'s own actions, "
                                           f"not the case's place")
         return rec
-    others = [p for p in mentions(text) if not is_case_place(p, own)]
-    if others and l and not r:
+    # a county is not "another jurisdiction" for a case located without one ("Multi-County, Henefer, UT": Summit County
+    # is the case's own county - workbook check). Naming another jurisdiction is enough unless the passage gives only
+    # regional facts (workbook check: catches 14 % of wrong-case sentences in news text instead of 4 %)
+    others = [p for p in mentions(text, counties=has_county) if not is_case_place(p, own) and p not in (states or ())]
+    if others and (l or not r):
         rec.update(scope="other_named", why=f"names {others[0].title()}'s own actions, not the case's place")
     return rec
 
@@ -214,8 +260,8 @@ def case_scopes(case: dict, passages: list[dict], smeta: dict) -> dict:
     own = case_places(case)
     if not own:
         return {}
-    from .coding import form_location
-    has_county = bool(form_location(case).get("COUNTY_OR_PARISH"))
+    has_county = case_has_county(case)
+    states = case_states(case)
     case_years = years(" ".join(str(case.get(k) or "") for k in ("date_text", "date_start", "date_end", "name")))
     by_src: dict[int, list[dict]] = {}
     for p in passages:
@@ -230,9 +276,9 @@ def case_scopes(case: dict, passages: list[dict], smeta: dict) -> dict:
             opening += (p.get("text") or "") + "\n"
             n += len(p.get("text") or "")
         home = source_home(smeta.get(sid) or {"title": ps[0].get("title"), "url": ps[0].get("url"),
-                                                "source_type": ps[0].get("source_type")}, opening, own, has_county)
+                                                "source_type": ps[0].get("source_type")}, opening, own, has_county, states)
         for p in ps:
-            out[p["id"]] = passage_scope(p.get("text") or "", home, own, case_years)
+            out[p["id"]] = passage_scope(p.get("text") or "", home, own, case_years, states, has_county)
     return out
 
 
