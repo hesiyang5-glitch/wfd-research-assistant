@@ -18,7 +18,7 @@ def main():
           "Do NOT infer from silence" in p and "dates, counts, names and identifiers" in p)
     check("4 the researcher reviews every INFERRED value", "a researcher reviews every INFERRED value" in p)
     check("5 the blank default and -9 rules are still there", "Blank is the default" in p and "-9" in p)
-    check("6 new analysis version", coding.PROMPT_VERSION == "wfd-prompt-2026-12-07")
+    check("6 new analysis version", coding.PROMPT_VERSION in ("wfd-prompt-2026-12-07", "wfd-prompt-2026-12-10"))
     print(f"\n{len(PASS)} passed, {len(FAIL)} failed")
     if FAIL:
         print("FAILED:\n  " + "\n  ".join(FAIL))

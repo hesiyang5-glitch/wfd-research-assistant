@@ -84,6 +84,8 @@ D-068 (merged 2026-11-30): the effect on incident-specific source coverage is un
 | ID | Issue | Severity |
 |---|---|---|
 | K-07 | **Many official sites return HTTP 403** to the app's fetcher (NOAA, colorado.gov, AMS journals, ULI in the Marshall Fire run: 27 of 60 attempts failed). Likely bot/User-Agent filtering. Failed attempts also consume the 60-fetch limit. Options: count only successful fetches against the limit, separate failure cap, manual upload workflow; any User-Agent change needs an owner decision (must not bypass access controls). | High |
+| K-85 | **D-106 incident-mention filter is a word rule** (event year + place/name word in the same passage). It can drop a useful passage of a long report that never repeats the year (e.g. a lessons list), and the state words count as place words ("west" for West Virginia), so it is loose for some states. Not validated against researchers' labels yet; #38 estimate only (D-106). | Medium |
+| K-86 | **D-107 rule 9 is an interpretation of "the failure"** in the codebook (owner choice 2026-12-10), pending PI confirmation; values it produces are INFERRED and review-only. | Medium |
 | K-08 | **Gap check may be too lenient.** With 790 passages it reported no weak variables, so no follow-up search ran. The keyword-based strength score likely overrates large corpora. | Medium |
 | K-09 | Source type is a URL/title heuristic; uploads without a URL get `unknown`. Primary/secondary counts depend on it. | Medium |
 | K-10 | Identity disambiguation is simple (year clustering of result titles). Same-name incidents in the same year/place are not separated. | Medium |

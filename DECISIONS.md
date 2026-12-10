@@ -4,6 +4,51 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
+## D-105 · 2026-12-10 · Warning-system variables also search with the hazard's warning words — Accepted for build (owner 2026-12-10, option 1 after the case #38 West Virginia review)
+
+Found on case #38 (West Virginia floods, 2016): 39 of 59 variables were INSUFFICIENT for both providers. Each variable's
+evidence search used only its codebook words ("alerting authority", "platform", "IPAWS", "WEA"); they matched a 2019
+Senate FEMA hearing and hazard mitigation plans, while the NWS Summary Report passage "RLX issued a flash flood watch
+…" was never a candidate for SYSTEM_INVOLVED or ALERTING_AUTHORITY_NAME. Now 16 warning-system variables
+(`coding.WARNING_WORD_VARS`) add the warning vocabulary of the case's hazard, found in its name / "what happened" /
+aliases (`HAZARD_WARNING_WORDS`: flood, tornado, hurricane, winter, wildfire, tsunami, earthquake, police alerts, dam,
+missile, power shutoff), plus general "warning issued / alert sent" words. Search leads only; no code is implied.
+Recorded in the analysis version and evidence version (`warning_words`).
+
+---
+
+## D-106 · 2026-12-10 · Passages from general or very long sources count only when they mention the incident — Accepted for build (owner 2026-12-10, same choice)
+
+On #38, 392 of 472 selected evidence places came from general or very long documents (Senate hearing 236 passages,
+Region 3 hazard mitigation plan 969, flood resiliency plan 277, CDBG plans and grant agreements), most of them about
+other things. A passage from a source the incident check labelled "background", or from any source with at least
+`LONG_SOURCE_PASSAGES` (80) passages, may now fill a place only if the passage itself mentions this incident: one of
+its aliases, or the event year together with a place word or a distinctive name word (`passage_mentions_incident`).
+REGULATORY_OR_POLICY_FRAMEWORK and TRAINING_AND_PROCEDURAL_CONTEXT may still use background sources (laws,
+procedures). Cases with no year in their date are not filtered. The D-089 fill finds the next passages, so places stay
+filled from this-incident sources. Retrieval diagnostics give the reason. Estimated on #38's live data (read only, an
+approximation of the rule): about 370 of those 392 places would go to other passages; the Senate hearing keeps 4 of 236
+passages, the mitigation plan 14 of 969. Fits the owner's goal (2026-12-10): only relevant passages reach the model,
+even if few. Overlaps in spirit with D-100 (passage-level jurisdiction check, unmerged); the two touch different lines
+of `build_batches`.
+
+---
+
+## D-107 · 2026-12-10 · Code the issued warning when no failure is documented (prompt rule 9) — Accepted for build (owner 2026-12-10, decision card option "Yes, code the issued warning"); **needs PI review before merge**
+
+On #38 both models refused SYSTEM_INVOLVED, ALERTING_AUTHORITY_*, HARM_LOSS_INDICATORS and similar because no passage
+linked them to a warning failure ("24 deaths … none links it to a warning failure"), while the human coders coded the
+warning that was issued (NWS RLX/RNK watches, 23 deaths) and noted that the failure mechanism is not documented. New
+rule 9: where a definition says "the failure" and no specific malfunction is documented, read it as this incident's
+public warning (what was issued or not issued, by whom, through which systems, and the incident's harm). Such values
+are INFERRED unless a passage ties them to a warning problem, and the rationale begins "Issued warning:". It never
+creates a failure: FAILURE_TYPE / FAILURE_SUBTYPE / causal variables still need a documented failure. **Conflict to
+note:** the codebook text says "implicated in the failure" / "linked to the failure"; this rule is an interpretation
+of it chosen by the owner and should be confirmed by the PIs. New prompt version `wfd-prompt-2026-12-10` (all cached
+replies under the old version are not reused; re-running a case costs again).
+
+---
+
 ## D-098 · 2026-12-09 · Cases list by latest activity with the run number; spending moved to Settings — Accepted for build (owner 2026-12-09 "一个过往案例重新被分析，应该重新出现在第一个吧，案例号可以有标注，第几次分析" and "去掉花费列吧，在设置里面单独设置花费列查看"); branch `feature/cases-recent-order`, merged to `main` 2026-12-10 (owner approved on the merge card)
 
 - The single-case list on the Cases page is ordered by **latest activity** (the newest research or re-coding job, or the
