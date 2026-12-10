@@ -95,6 +95,7 @@ python3 -m tools.missingness_audit    # regenerate docs/missingness/missingness_
 python3 -m tests.test_sources_sort   # Sources tab ordering is display only: type priority / length / order found (D-041)
 python3 -m tests.test_visual         # no wrapped button/tab/tag text, hover feedback, theme switch sends nothing, readable status tags
 python3 -m tests.test_query_expansion # country/language queries, keyword discovery, local-name relevance (D-043; TEST-FIXTURE search)
+python3 -m tests.test_intl_sources    # non-U.S. cases: source types by address, no U.S.-only queries, local place name, keyword discovery (D-097)
 python3 -m tests.test_fetch_limit     # per-case reading limit counts all runs; raise on an existing case (1–300, logged) (D-044)
 python3 -m tests.test_search_only     # Search only vs Search & analyze: stop after retrieval, sources export, continue later (D-045)
 python3 -m tests.test_code_evidence_status # per-code evidence status for multi-select; 'Same codes — some uncertain' (D-047)

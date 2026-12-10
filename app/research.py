@@ -231,6 +231,18 @@ INITIAL_TEMPLATES = [
 ]
 
 
+# D-097: U.S.-only templates (".gov" domain, Wireless Emergency Alerts / EAS) are skipped for a recognised non-U.S.
+# location; the local-language and official-domain queries of expand_search (D-043) take their place. Measured on
+# case #79 (Ahr valley, Germany): these two returned only U.S./English academic hits.
+US_ONLY_TEMPLATES = {"government documents", "original alert / WEA / EAS"}
+
+
+def initial_templates(case: dict) -> list[tuple[str, str]]:
+    if detect_country(case.get("location") or ""):
+        return [t for t in INITIAL_TEMPLATES if t[0] not in US_ONLY_TEMPLATES]
+    return list(INITIAL_TEMPLATES)
+
+
 # ----------------------------------------------------------------------------- context
 class Ctx:
     def __init__(self, job: dict):
@@ -485,7 +497,7 @@ def stage_search(ctx: Ctx):
     links = [l.strip() for l in re.split(r"[\s,;]+", ctx.case.get("known_links") or "") if l.strip().startswith("http")]
     for l in links:
         ctx.state.setdefault("seed_urls", []).append(l)
-    found = gather(ctx, INITIAL_TEMPLATES + description_templates(ctx.case), 0)
+    found = gather(ctx, initial_templates(ctx.case) + description_templates(ctx.case), 0)
     found = expand_search(ctx, found)
     # Identity checks already paid for these leads. Recover them from this job's
     # log so a resume after identity confirmation also uses the current terms.
