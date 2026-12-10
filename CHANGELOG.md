@@ -2,6 +2,13 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
+## 2026-12-09 — Cases by latest activity + run number; spending in Settings (branch `feature/cases-recent-order`, not merged) — D-098
+- `app/server.py`: `api_cases` adds `n_runs` / `last_run_at` and orders by latest activity; new `GET /api/spending`.
+- `web/app.js`: run tag and last-run time in the case list; spending columns removed (Cases page, batch page);
+  Settings → Spending panel.
+- Tests: new `test_cases_order` (15, incl. browser); batches, model rows, visual, UI flow, queue order, case navigation,
+  timing, batch full export, delete cases, leave batch and auth tests pass.
+
 ## 2026-12-07 — Delete cases (Edit → ×), restorable (merged to `main` 2026-12-07) — D-096
 - `app/migrations.py` (migration 7), `app/server.py` (`/delete`, `/restore`, case list `?deleted=1`, run guards),
   `web/app.js` (Edit / Done, ×, Deleted cases with Restore, note on a deleted case's page), `web/styles.css`.

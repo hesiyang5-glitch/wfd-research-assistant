@@ -4,6 +4,20 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
+## D-098 · 2026-12-09 · Cases list by latest activity with the run number; spending moved to Settings — Accepted for build (owner 2026-12-09 "一个过往案例重新被分析，应该重新出现在第一个吧，案例号可以有标注，第几次分析" and "去掉花费列吧，在设置里面单独设置花费列查看"); branch `feature/cases-recent-order`, NOT merged
+
+- The single-case list on the Cases page is ordered by **latest activity** (the newest research or re-coding job, or the
+  creation time when never run), so a case run again moves to the top. A case run more than once shows "第 N 次 / run
+  N" under its number (tooltip: research runs and re-coding runs) and "last run …" under the created date. "Runs" =
+  jobs of kind research (search and/or analysis) or recode (re-analysis of chosen variables). Batch pages keep their
+  own order. Deleted cases are listed as before.
+- The **spending columns** are removed from the Cases page (batches table) and the batch page (cases table). Settings
+  has a new **Spending** panel: total of all cases, each batch's total, and each case's spend (all runs, from the usage
+  ledger), its cap, number of runs and last run, highest spend first (`GET /api/spending`). The case's own Progress page
+  and the batch page summary still show what that case or batch has spent.
+
+---
+
 ## D-096 · 2026-12-07 · Delete cases from the Cases page (Edit → ×), restorable — Accepted for build (owner 2026-12-07 "设计一个编辑按钮，点击后可以删除案例历史的，在每个案例右侧出现小叉"); merged to `main` 2026-12-07 (owner "合并")
 
 An **Edit** button on the Cases page shows a small × at the right of each single case; **Done** hides them. The × asks
