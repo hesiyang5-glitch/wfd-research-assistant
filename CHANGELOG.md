@@ -2,6 +2,14 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
+## 2026-12-18 — Claude thinking reserve (cherry-picked from `claude/project-thread-7ducft`, merged to `main` 2026-12-18, owner approved on the decision card) — D-108
+- `app/coding.py`: `CLAUDE_THINKING_RESERVE_TOKENS`, `CLAUDE_MAX_OUTPUT_TOKENS`, `provider_max_tokens` for Anthropic;
+  estimates (`one_request_worst_cost`, case estimate) include the reserve.
+- Tests: new `test_claude_thinking_reserve` (5); `test_whole_incident` 15b updated (26 pass). costs 32, thinking tokens 15,
+  omitted follow-up 14, Claude follow-up required 19, parallel providers 20, providers 141, Claude structured 28,
+  independent providers 69, resilience 38, pipeline 44, batches 57, embeddings 34 pass. `test_search_only` cannot run
+  here (a fixture PDF is missing; fails the same way without this change).
+
 ## 2026-12-18 — Re-run a batch as a new batch (branch `claude/beautiful-sagan-0uc2tx`, merged to `main` 2026-12-18) — D-100
 - `app/server.py`: `POST /api/batches/{bid}/rerun_new`. `app/batches.py`: `copy_manual_sources`.
 - `web/app.js`: batch page button + dialog (name, providers, caps, copy hand-added sources, whole-batch hard cap);
