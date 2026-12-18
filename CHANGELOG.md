@@ -2,6 +2,14 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
+## 2026-12-18 — Claude thinking reserve (branch `claude/project-thread-7ducft`, not merged) — D-108
+- `app/coding.py`: `CLAUDE_THINKING_RESERVE_TOKENS`, `CLAUDE_MAX_OUTPUT_TOKENS`, `provider_max_tokens` for Anthropic;
+  estimates (`one_request_worst_cost`, case estimate) include the reserve.
+- Tests: new `test_claude_thinking_reserve` (5); `test_whole_incident` 15b updated (26 pass). costs 32, thinking tokens 15,
+  omitted follow-up 14, Claude follow-up required 19, parallel providers 20, providers 141, Claude structured 28,
+  independent providers 69, resilience 38, pipeline 44, batches 57, embeddings 34 pass. `test_search_only` cannot run
+  here (a fixture PDF is missing; fails the same way without this change).
+
 ## 2026-12-18 — No coding from unchecked sources; label re-checks; incident check before gap checks (branch `claude/beautiful-sagan-0uc2tx`, NOT merged) — D-099
 - `app/incident_check.py`: `label_basis`, `switched_off`, `unchecked_for_coding`; `pending_sources` also returns
   out-of-date labels (never `kept_by_reviewer`); aliases in the identity (only when present) and in the prompt.

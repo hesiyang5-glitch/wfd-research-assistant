@@ -4,6 +4,18 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
+## D-108 · 2026-12-18 · Claude gets a thinking reserve in its output limit — Accepted for build (owner 2026-12-18 "修复变量")
+
+Claude's thinking counts against `max_tokens`, but its allowance was only 1,500 + 1,200 per variable (OpenAI has had a
+16,000-token reasoning reserve since D-028). 6 of 1,558 Claude requests across all cases were cut off (#85, #81, #80,
+#31, #78, #19; about $0.48 billed and discarded). On #85, batch 12 (REPORTED_OUTCOMES … POLICY_CHANGE_LEVEL) used 4,274
+of 7,500 tokens thinking. Claude's allowance is now `batch_max_tokens(n) + CLAUDE_THINKING_RESERVE_TOKENS` (5,000), capped
+at `CLAUDE_MAX_OUTPUT_TOKENS` (24,000). Only tokens produced are billed; the worst-case reserve used by budget checks
+and estimates rises (one 5-variable Claude request: 7,500 → 12,500 output tokens). Prompt, analysis version and
+cached replies are unchanged.
+
+---
+
 ## D-099 · 2026-12-18 · No coding from unchecked sources; labels re-checked when the incident description changes; incident check before each gap check — Accepted for build (owner 2026-12-18 "先修复问题", before re-running a 50-case batch with search again + Claude and GPT); branch `claude/beautiful-sagan-0uc2tx`, NOT merged
 
 Handoff (Dec 2026) problems 2, 3 and 4. All three let wrong-incident material into coding or into the decision to search

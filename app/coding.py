@@ -816,13 +816,23 @@ def resolve_plan(settings: dict, mode: str | None = None) -> tuple[list, str, st
     return plan, mode, None
 
 
+# D-108 (owner 2026-12-18 "修复变量"): Claude's thinking also counts against max_tokens. With no reserve, 6 of 1,558
+# Claude requests were cut off (e.g. #85 batch 12: 4,274 of 7,500 tokens were thinking) and billed in full but
+# discarded. Claude now gets a thinking reserve on top of the visible-output allowance, like OpenAI's reasoning
+# reserve. Only tokens actually produced are billed; the worst-case reserve in the budget checks rises.
+CLAUDE_THINKING_RESERVE_TOKENS = 5000
+CLAUDE_MAX_OUTPUT_TOKENS = 24000
+
+
 def provider_max_tokens(client, n_vars: int, settings: dict) -> int:
-    """Per-request output allowance. OpenAI reasoning tokens count against max_output_tokens, so OpenAI gets a
-    reasoning reserve on top of the visible-output allowance used for Claude, up to a configurable hard cap."""
+    """Per-request output allowance. Reasoning / thinking tokens count against the output limit for both providers,
+    so each gets a reserve on top of the visible-output allowance, up to a hard cap (OpenAI's are settings)."""
     if getattr(client, "provider", "") == "openai":
         reserve = int(settings.get("openai_reasoning_reserve_tokens", 16000))
         cap = int(settings.get("openai_max_output_tokens", 32000))
         return min(cap, reserve + OUT_BASE_TOKENS + OUT_TOKENS_PER_VAR * n_vars)
+    if getattr(client, "provider", "") == "anthropic":
+        return min(CLAUDE_MAX_OUTPUT_TOKENS, CLAUDE_THINKING_RESERVE_TOKENS + batch_max_tokens(n_vars))  # D-108
     return batch_max_tokens(n_vars)
 
 
@@ -1224,7 +1234,7 @@ def _per_call_input_tokens(settings: dict) -> int:
 def one_request_worst_cost(prov: str, settings: dict) -> float | None:
     """Worst case of ONE coding request of 5 variables with a full evidence batch (the smallest valid request)."""
     model = _provider_model(prov, settings)
-    out = provider_max_tokens(_Spec(prov, model), 5, settings) if prov == "openai" else OUT_BASE_TOKENS + 5 * OUT_TOKENS_PER_VAR
+    out = provider_max_tokens(_Spec(prov, model), 5, settings)
     return cost_usd(model, int(_per_call_input_tokens(settings) * 1.25), out)
 
 
@@ -1266,7 +1276,8 @@ def preliminary_estimate(settings: dict, mode: str) -> dict:
             continue
         sp = _Spec(prov, model)
         out_hi = sum(provider_max_tokens(sp, 5, s) for _ in range(calls_hi)) if prov == "openai" else \
-            calls_hi * OUT_BASE_TOKENS + OUT_TOKENS_PER_VAR * n
+            calls_hi * (OUT_BASE_TOKENS + (CLAUDE_THINKING_RESERVE_TOKENS if prov == "anthropic" else 0)) \
+            + OUT_TOKENS_PER_VAR * n  # D-108
         per.append({"provider": prov, "model": model, "selected": True, "calls_low": calls_lo, "calls_high": calls_hi,
                     "cost_low": cost_usd(model, int(calls_lo * per_call_in // 2), n * 150),
                     "cost_high": cost_usd(model, int(calls_hi * per_call_in * 1.25), out_hi),

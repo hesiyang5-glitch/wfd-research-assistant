@@ -112,7 +112,7 @@ def main():
     mo = db.q("SELECT max_output_tokens, interpretation FROM model_calls WHERE case_id=? AND provider='anthropic'", (cid,))
     w_mo = [m["max_output_tokens"] for m in mo if m["interpretation"] == "whole_incident"]
     check("15b the whole-incident request gets a larger output allowance (Claude reply was cut off at one variable's)",
-          w_mo and w_mo[0] == coding.batch_max_tokens(coding.WHOLE_INCIDENT_OUT_VARS) > coding.batch_max_tokens(1), (w_mo, mo))
+          w_mo and w_mo[0] == coding.batch_max_tokens(coding.WHOLE_INCIDENT_OUT_VARS) + coding.CLAUDE_THINKING_RESERVE_TOKENS > coding.batch_max_tokens(1) + coding.CLAUDE_THINKING_RESERVE_TOKENS, (w_mo, mo))
 
     print("\n[4] cache, limits, settings")
     Rec.PROMPTS.clear()
