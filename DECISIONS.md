@@ -4,7 +4,7 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
-## D-108 · 2026-12-18 · Claude gets a thinking reserve in its output limit — Accepted for build (owner 2026-12-18 "修复变量")
+## D-108 · 2026-12-18 · Claude gets a thinking reserve in its output limit — Accepted for build (owner 2026-12-18 "修复变量"); merged to `main` 2026-12-18 (owner approved on the decision card)
 
 Claude's thinking counts against `max_tokens`, but its allowance was only 1,500 + 1,200 per variable (OpenAI has had a
 16,000-token reasoning reserve since D-028). 6 of 1,558 Claude requests across all cases were cut off (#85, #81, #80,

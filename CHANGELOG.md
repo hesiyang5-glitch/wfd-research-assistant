@@ -2,7 +2,7 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
-## 2026-12-18 — Claude thinking reserve (branch `claude/project-thread-7ducft`, not merged) — D-108
+## 2026-12-18 — Claude thinking reserve (cherry-picked from `claude/project-thread-7ducft`, merged to `main` 2026-12-18, owner approved on the decision card) — D-108
 - `app/coding.py`: `CLAUDE_THINKING_RESERVE_TOKENS`, `CLAUDE_MAX_OUTPUT_TOKENS`, `provider_max_tokens` for Anthropic;
   estimates (`one_request_worst_cost`, case estimate) include the reserve.
 - Tests: new `test_claude_thinking_reserve` (5); `test_whole_incident` 15b updated (26 pass). costs 32, thinking tokens 15,
