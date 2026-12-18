@@ -490,6 +490,40 @@ def api_new_batch(h, body, **_):
     return {"id": bid, "case_ids": [m["id"] for m in made], "n_cases": len(made), "run_mode": run_mode, "mode": mode}
 
 
+@route("POST", "/api/batches/{bid}/rerun_new")
+def api_batch_rerun_new(h, bid, body, **_):
+    """D-100: re-run a batch as a NEW batch ("new folder"). The original batch, its cases, sources, model suggestions,
+    reviews and costs are only read, never changed. One new case per case still in the original batch (not deleted),
+    with the same incident inputs; Search & analyze with the chosen coding providers, checked before anything is
+    created. Each new case has its own budget (the hard cap per case); sources the researcher added by hand are copied
+    when asked. Human-reviewed values are not copied: the new cases start unreviewed."""
+    from .batches import copy_manual_sources
+    old = db.q1("SELECT * FROM batches WHERE id=?", (int(bid),))
+    if not old:
+        raise ApiError(404, "batch not found")
+    cases = db.q("SELECT * FROM cases WHERE batch_id=? AND deleted_at IS NULL ORDER BY id", (int(bid),))
+    if not cases:
+        raise ApiError(400, "this batch has no cases to re-run; nothing was created")
+    overrides, mode, run_mode = case_options({**body, "run_mode": "search_analyze"})
+    name = (body.get("name") or "").strip() or f"{old['name']} — re-run {time.strftime('%Y-%m-%d')}"
+    new_bid = db.insert("batches", {"name": name[:120], "created_at": time.time(), "created_by": getattr(h, "user", None),
+                                    "run_mode": run_mode, "mode": mode, "n_cases": len(cases),
+                                    "settings_json": json.dumps({**global_settings(), **overrides,
+                                                                 "rerun_of_batch": int(bid)})})
+    made, copied = [], 0
+    for c in cases:
+        row = {k: c.get(k) or "" for k in ("name", "location", "date_text", "date_start", "date_end", "details",
+                                          "known_links", "aliases")}
+        m = create_case(row, {**overrides, "copied_from_case": c["id"]}, mode, run_mode, start=False, batch_id=new_bid)
+        if body.get("copy_manual_sources", True):
+            copied += len(copy_manual_sources(c["id"], m["id"]))
+        made.append({"id": m["id"], "from": c["id"]})
+    for m in made:  # queued only after every case exists, in the original order
+        m["job_id"] = jobs.enqueue(m["id"], "research", {"mode": mode} if mode else None)
+    return {"id": new_bid, "from_batch": int(bid), "cases": made, "n_cases": len(made), "manual_sources_copied": copied,
+            "mode": mode, "run_mode": run_mode}
+
+
 @route("GET", "/api/batches")
 def api_batches(h, **_):
     from .batches import batch_overview

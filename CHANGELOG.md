@@ -10,7 +10,15 @@ Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-re
   independent providers 69, resilience 38, pipeline 44, batches 57, embeddings 34 pass. `test_search_only` cannot run
   here (a fixture PDF is missing; fails the same way without this change).
 
-## 2026-12-18 — No coding from unchecked sources; label re-checks; incident check before gap checks (branch `claude/beautiful-sagan-0uc2tx`, NOT merged) — D-099
+## 2026-12-18 — Re-run a batch as a new batch (branch `claude/beautiful-sagan-0uc2tx`, merged to `main` 2026-12-18) — D-100
+- `app/server.py`: `POST /api/batches/{bid}/rerun_new`. `app/batches.py`: `copy_manual_sources`.
+- `web/app.js`: batch page button + dialog (name, providers, caps, copy hand-added sources, whole-batch hard cap);
+  "re-run of batch #N" link on the new batch's page.
+- Tests: new `test_batch_rerun` (16). Dialog clicked through in Chromium on a local server (Node Playwright): opens,
+  defaults to Claude + GPT, total updates, a refused provider check shows the message and creates nothing. The success
+  path in the browser was not clicked (it needs real API keys); it is covered by the API tests.
+
+## 2026-12-18 — No coding from unchecked sources; label re-checks; incident check before gap checks (branch `claude/beautiful-sagan-0uc2tx`, merged to `main` 2026-12-18 (owner approved: "合并到main")) — D-099
 - `app/incident_check.py`: `label_basis`, `switched_off`, `unchecked_for_coding`; `pending_sources` also returns
   out-of-date labels (never `kept_by_reviewer`); aliases in the identity (only when present) and in the prompt.
 - `app/research.py`: `_incident_check` before each `stage_gaps` and before coding; `_unchecked_stop` before

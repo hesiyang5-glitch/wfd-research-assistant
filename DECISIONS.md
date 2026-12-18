@@ -16,7 +16,28 @@ cached replies are unchanged.
 
 ---
 
-## D-099 · 2026-12-18 · No coding from unchecked sources; labels re-checked when the incident description changes; incident check before each gap check — Accepted for build (owner 2026-12-18 "先修复问题", before re-running a 50-case batch with search again + Claude and GPT); branch `claude/beautiful-sagan-0uc2tx`, NOT merged
+## D-100 · 2026-12-18 · Re-run a batch as a new batch ("new folder"); the original is kept unchanged — Accepted for build (owner 2026-12-18 "开始 注意保留原记录 重新分析要建立新文件夹", after choosing search again + analyze with Claude + GPT for a 50-case batch); branch `claude/beautiful-sagan-0uc2tx`, merged to `main` 2026-12-18 (owner approved: "合并")
+
+- Batch page → **Re-run as new batch / 重新分析（新批次）**. It creates a NEW batch with one new case per case still in
+  the original batch (deleted cases and cases that left the batch are not included), with the same incident inputs
+  (name, place, date, start/end date, aliases, what happened, known links), and queues **Search & analyze** for each,
+  in the original order, with one coding-provider choice for all (default Claude + GPT; checked once, free, before
+  anything is created — a refused choice creates nothing).
+- **Nothing of the original is changed**: the batch, its cases, sources, passages, model suggestions, human reviews,
+  runs, jobs and cost records are only read (tested: every row of the original hashes the same before and after).
+- **Copied**: sources a researcher added by hand (uploaded files, pasted text, links entered), with their passages under
+  new ids, keeping the researcher's source type and exclusion, without incident-check labels or duplicate links (both
+  worked out again in the new case; the label usually comes free from the cache). Can be switched off in the dialog.
+  **Not copied**: searched sources (the new run searches again), model suggestions, human reviews, costs.
+- **Costs**: each new case is a new case with its own cap, chosen in the dialog (prefilled from the original batch);
+  the dialog shows the hard cap for the whole batch (cases × cap). Other limits use the site's current defaults. The
+  new batch records `rerun_of_batch` (shown on its page as a link) and each case `copied_from_case`.
+- Researcher-entered variables (EVENT_DATE, coordinates…, D-083/D-084) are human values and are not copied; the
+  form-based prefills apply again.
+
+---
+
+## D-099 · 2026-12-18 · No coding from unchecked sources; labels re-checked when the incident description changes; incident check before each gap check — Accepted for build (owner 2026-12-18 "先修复问题", before re-running a 50-case batch with search again + Claude and GPT); branch `claude/beautiful-sagan-0uc2tx`, merged to `main` 2026-12-18 (owner approved: "合并到main")
 
 Handoff (Dec 2026) problems 2, 3 and 4. All three let wrong-incident material into coding or into the decision to search
 again, and a whole-batch re-run with new searches would multiply them.
@@ -70,7 +91,7 @@ procedures). Cases with no year in their date are not filtered. The D-089 fill f
 filled from this-incident sources. Retrieval diagnostics give the reason. Estimated on #38's live data (read only, an
 approximation of the rule): about 370 of those 392 places would go to other passages; the Senate hearing keeps 4 of 236
 passages, the mitigation plan 14 of 969. Fits the owner's goal (2026-12-10): only relevant passages reach the model,
-even if few. Overlaps in spirit with D-100 (passage-level jurisdiction check, unmerged); the two touch different lines
+even if few. Overlaps in spirit with the passage-level jurisdiction check prototype (branch `claude/project-thread-v259iz`, unmerged); the two touch different lines
 of `build_batches`.
 
 ---
