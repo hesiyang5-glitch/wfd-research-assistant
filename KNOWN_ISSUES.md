@@ -83,6 +83,7 @@ D-068 (merged 2026-11-30): the effect on incident-specific source coverage is un
 
 | ID | Issue | Severity |
 |---|---|---|
+| K-85 | D-099 (not merged): stop before coding on unchecked sources, label re-checks and check-before-gap-check are tested offline only (scripted models). After the merge, the first run of each existing case re-checks its labels: free from the cache for cases without aliases, about a cent per 40 sources for cases with aliases or a changed "what happened". Excluded sources are not re-checked when the description changes. "Unsure" sources are still used (with a warning) — second check not built. | Medium |
 | K-07 | **Many official sites return HTTP 403** to the app's fetcher (NOAA, colorado.gov, AMS journals, ULI in the Marshall Fire run: 27 of 60 attempts failed). Likely bot/User-Agent filtering. Failed attempts also consume the 60-fetch limit. Options: count only successful fetches against the limit, separate failure cap, manual upload workflow; any User-Agent change needs an owner decision (must not bypass access controls). | High |
 | K-08 | **Gap check may be too lenient.** With 790 passages it reported no weak variables, so no follow-up search ran. The keyword-based strength score likely overrates large corpora. | Medium |
 | K-09 | Source type is a URL/title heuristic; uploads without a URL get `unknown`. Primary/secondary counts depend on it. | Medium |

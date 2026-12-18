@@ -4,6 +4,37 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
+## D-099 · 2026-12-18 · No coding from unchecked sources; labels re-checked when the incident description changes; incident check before each gap check — Accepted for build (owner 2026-12-18 "先修复问题", before re-running a 50-case batch with search again + Claude and GPT); branch `claude/beautiful-sagan-0uc2tx`, NOT merged
+
+Handoff (Dec 2026) problems 2, 3 and 4. All three let wrong-incident material into coding or into the decision to search
+again, and a whole-batch re-run with new searches would multiply them.
+1. **Stop before coding (problem 2).** Before any coding request, the run lists the sources the analysis would use
+   (read, not a duplicate, selected, not marked irrelevant) that have no up-to-date incident-check label. If there are
+   any, the run stops with "needs input" and a message naming the sources, the reason (budget/limit reached, request
+   failed, cut-off reply, cancelled) and what to do (fix the reason and Re-analyze — only those sources are checked —
+   or exclude them on the Sources tab). No coding request is made. Not counted: sources a researcher added by hand
+   (upload, pasted text, URL entered — the researcher chose them; they are still labelled). Not stopped: the check is
+   switched off for the case or site (a researcher's choice; the run log warns), no Anthropic key is configured (the
+   check cannot run at all; warned), resuming an earlier coding group (it continues on its fixed evidence, D-036), and
+   "pause before coding" (it pauses before coding anyway; the check and this stop run after approval).
+   "Unsure" sources are still used with the existing warning; a second check for them is a later step.
+2. **Re-check out-of-date labels (problem 3).** Each label stores its basis: check version + the incident's name, place,
+   date, "what happened" and aliases + the source's text (`sources.incident_hash`, now `b1:` + hash). A label whose basis
+   differs from the current one is checked again. The cache is keyed by the same question, so a label whose basis only
+   changed in form (labels saved before D-099) is re-checked from the cache at no cost; a real change of the description
+   sends new requests for the affected sources only. A reviewer's own decision (`kept_by_reviewer`) is never re-checked.
+   Excluded sources are not re-checked (a researcher can restore them). A label from a cut-off or unreadable reply gets
+   no basis, so it stays unchecked (and is never cached, as before).
+3. **Aliases.** The aliases are shown to the checking model ("ALSO KNOWN AS") and are part of the incident identity
+   only when there are aliases, so cases without aliases keep their cache entries. `CHECK_VERSION` stays
+   `incident-check-v4` (as D-093): for cases without aliases the request is unchanged; cases with aliases get new
+   cache keys through the identity and are checked once more (about a cent per 40 sources).
+4. **Order (problem 4).** In Search & analyze, the incident check runs before every evidence-gap check (each follow-up
+   round and the last one), so the gap check no longer counts wrong-incident sources as evidence found. Only sources
+   not checked before cost anything; the totals of all checks in one run are added up in the job state.
+
+---
+
 ## D-098 · 2026-12-09 · Cases list by latest activity with the run number; spending moved to Settings — Accepted for build (owner 2026-12-09 "一个过往案例重新被分析，应该重新出现在第一个吧，案例号可以有标注，第几次分析" and "去掉花费列吧，在设置里面单独设置花费列查看"); branch `feature/cases-recent-order`, merged to `main` 2026-12-10 (owner approved on the merge card)
 
 - The single-case list on the Cases page is ordered by **latest activity** (the newest research or re-coding job, or the

@@ -108,8 +108,18 @@ def _name_words(case: dict) -> list[str]:
 
 
 def _identity(case: dict) -> str:
-    return hashlib.sha256(f"{case.get('name')}|{case.get('location')}|{case.get('date_text')}|{case.get('details') or ''}"
-                          .encode()).hexdigest()[:16]
+    # D-099: the aliases are part of the incident's identity (they are shown to the model). Added only when there are
+    # aliases, so cases without aliases keep their earlier cache keys and are not checked (and paid for) again.
+    al = (case.get("aliases") or "").strip()
+    return hashlib.sha256((f"{case.get('name')}|{case.get('location')}|{case.get('date_text')}|{case.get('details') or ''}"
+                           + (f"|aliases={al}" if al else "")).encode()).hexdigest()[:16]
+
+
+def label_basis(case: dict, content_hash: str | None) -> str:
+    """D-099: what a label was made for — check version + incident identity (name, place, date, what happened, aliases)
+    + the source's text. Stored in sources.incident_hash; a label whose basis differs from the current one is out of
+    date and the source is checked again (from the cache when the same question was answered before)."""
+    return "b1:" + hashlib.sha256(f"{CHECK_VERSION}|{_identity(case)}|{content_hash or ''}".encode()).hexdigest()[:24]
 
 
 def _cache_key(model: str, case: dict, content_hash: str) -> str:
@@ -119,21 +129,43 @@ def _cache_key(model: str, case: dict, content_hash: str) -> str:
 RESCUE_MIN_CHARS = 500
 
 
-def pending_sources(case_id: int) -> list[dict]:
+def pending_sources(case_id: int, case: dict | None = None) -> list[dict]:
     # D-090: sources the word-matching relevance score called "irrelevant" are checked too when they have real text
     # (RESCUE_MIN_CHARS), so that score never drops a source on its own; a source found to be about THIS incident is
     # then used (relevance set to "relevant", reason recorded). Measured 2026-12-07 on 222 checked sources: of those the
     # score called "relevant", only 29 % were about this incident, and a score of 0.9+ was no better than 0.5-0.7.
-    return db.q("SELECT * FROM sources WHERE case_id=? AND fetch_status='ok' AND excluded=0 AND duplicate_of IS NULL "
+    # D-099: also sources whose label is out of date — made by another check version or for another description of the
+    # incident (name, place, date, what happened, aliases), or for other text. A reviewer's own decision
+    # ("kept_by_reviewer") is never re-checked.
+    case = case or db.q1("SELECT * FROM cases WHERE id=?", (case_id,))
+    rows = db.q("SELECT * FROM sources WHERE case_id=? AND fetch_status='ok' AND excluded=0 AND duplicate_of IS NULL "
                 f"AND (relevance_status!='irrelevant' OR COALESCE(text_chars,0)>={RESCUE_MIN_CHARS}) "
-                "AND COALESCE(n_passages,0)>0 "
-                "AND (incident_label IS NULL OR COALESCE(incident_hash,'')!=COALESCE(content_hash,'')) ORDER BY id",
-                (case_id,))
+                "AND COALESCE(n_passages,0)>0 AND COALESCE(incident_label,'')!='kept_by_reviewer' ORDER BY id", (case_id,))
+    return [r for r in rows if r.get("incident_label") is None
+            or (r.get("incident_hash") or "") != label_basis(case, r.get("content_hash"))]
+
+
+def switched_off(settings: dict) -> str:
+    """Why the incident check is switched off for these settings ('' when it is on)."""
+    import os
+    if not settings.get("incident_check", True) or \
+            os.environ.get("WFD_INCIDENT_CHECK", "1").strip().lower() in ("0", "false", "no", "off"):
+        return "switched off (setting incident_check / WFD_INCIDENT_CHECK=0)"
+    return ""
+
+
+def unchecked_for_coding(case: dict) -> list[dict]:
+    """D-099 (problem 2): sources the analysis would use (read, not a duplicate, selected, not marked irrelevant) that
+    have no up-to-date incident-check label. Sources a researcher added by hand are not counted: the researcher chose
+    them (they are still checked and labelled, never excluded automatically)."""
+    return [s for s in pending_sources(case["id"], case)
+            if s.get("relevance_status") != "irrelevant" and s.get("origin") not in MANUAL_ORIGINS]
 
 
 def build_prompt(case: dict, batch: list[dict], excerpts: dict) -> str:
     head = (f"INCIDENT: {case.get('name')}\nPLACE: {case.get('location') or 'not given'}\n"
             f"DATE: {case.get('date_text') or 'not given'}\n"
+            + (f"ALSO KNOWN AS: {case.get('aliases').strip()}\n" if (case.get("aliases") or "").strip() else "")
             + (f"WHAT HAPPENED (researcher's description): {case.get('details')}\n" if case.get("details") else "")
             + "\nDOCUMENTS:\n")
     parts = []
@@ -203,7 +235,7 @@ def repair_title_quotes(case_id: int, log=None) -> list[int]:
         rec = title_repair({"label": "unsure", "reason": s["incident_note"] or "", "quote": s["incident_quote"] or "",
                             "other": ""}, s.get("title") or "")
         if rec["label"] == "this_incident":
-            _store(s, rec, s.get("incident_model") or "")
+            _store(s, rec, s.get("incident_model") or "")  # keeps the stored basis
             fixed.append(s["id"])
     if fixed and log:
         log("info", f"incident check: {len(fixed)} source(s) marked 'unsure' only because the quote was the headline are "
@@ -211,11 +243,12 @@ def repair_title_quotes(case_id: int, log=None) -> list[int]:
     return fixed
 
 
-def _store(source: dict, rec: dict, model: str) -> bool:
-    """Save the label; exclude when it is a verified different incident and the source was not added by hand."""
+def _store(source: dict, rec: dict, model: str, basis: str | None = None) -> bool:
+    """Save the label; exclude when it is a verified different incident and the source was not added by hand.
+    `basis` (D-099) records what the label was made for; None keeps the stored one (a free repair, not a new check)."""
     upd = {"incident_label": rec["label"], "incident_note": (f"{rec['other']} — " if rec.get("other") else "") + rec["reason"],
            "incident_quote": rec["quote"], "incident_model": model, "incident_checked_at": time.time(),
-           "incident_hash": source.get("content_hash") or ""}
+           "incident_hash": basis if basis is not None else (source.get("incident_hash") or "")}
     excluded = False
     if rec["label"] in ("this_incident",) and source.get("relevance_status") == "irrelevant":
         upd["relevance_status"] = "relevant"  # D-090: rescued — the word score had missed it
@@ -251,10 +284,8 @@ def run_incident_check(case: dict, settings: dict, job_id: int | None, log, budg
         rep["title_repaired"] = repair_title_quotes(case["id"], log)  # D-093, free
     except Exception as e:  # noqa: BLE001 - a repair aid; the check itself goes on
         log("warn", f"title-quote repair skipped: {e}")
-    import os
-    if not settings.get("incident_check", True) or \
-            os.environ.get("WFD_INCIDENT_CHECK", "1").strip().lower() in ("0", "false", "no", "off"):
-        rep["skipped"] = "switched off (setting incident_check / WFD_INCIDENT_CHECK=0)"
+    if switched_off(settings):
+        rep["skipped"] = switched_off(settings)
         return rep
     model = settings.get("incident_check_model") or "claude-haiku-5-5"
     rep["model"] = model
@@ -266,7 +297,7 @@ def run_incident_check(case: dict, settings: dict, job_id: int | None, log, budg
             log("warn", "incident check skipped: ANTHROPIC_API_KEY is not set (sources are not checked)")
             return rep
         client = AnthropicClient(model, env("ANTHROPIC_API_KEY"), structured=False)
-    todo = pending_sources(case["id"])
+    todo = pending_sources(case["id"], case)
     if not todo:
         return rep
     t0 = time.time()
@@ -282,7 +313,7 @@ def run_incident_check(case: dict, settings: dict, job_id: int | None, log, budg
             rep["cache_hits"] += 1
             rep["checked"] += 1
             rep["labels"][hit["label"]] = rep["labels"].get(hit["label"], 0) + 1
-            if _store(s, hit, model):
+            if _store(s, hit, model, label_basis(case, s.get("content_hash"))):
                 rep["excluded"].append({"source": s["id"], "other": hit.get("other", ""), "title": s.get("title")})
         else:
             fresh.append(s)
@@ -339,7 +370,9 @@ def run_incident_check(case: dict, settings: dict, job_id: int | None, log, budg
             rep["labels"][rec["label"]] = rep["labels"].get(rec["label"], 0) + 1
             if complete and rec["reason"] != "no readable answer" and s.get("content_hash"):
                 db.cache_put(_cache_key(model, case, s["content_hash"]), rec)  # never cache an unreadable / cut-off reply
-            if _store(s, rec, model):
+            # D-099: a label from a cut-off or unreadable reply gets no basis, so the source still counts as unchecked
+            answered = complete and rec["reason"] != "no readable answer"
+            if _store(s, rec, model, label_basis(case, s.get("content_hash")) if answered else ""):
                 rep["excluded"].append({"source": s["id"], "other": rec.get("other", ""), "title": s.get("title")})
     rep["seconds"] = round(time.time() - t0, 1)
     rep["cost_usd"] = round(rep["cost_usd"], 4)

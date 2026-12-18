@@ -2,6 +2,14 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
+## 2026-12-18 — No coding from unchecked sources; label re-checks; incident check before gap checks (branch `claude/beautiful-sagan-0uc2tx`, NOT merged) — D-099
+- `app/incident_check.py`: `label_basis`, `switched_off`, `unchecked_for_coding`; `pending_sources` also returns
+  out-of-date labels (never `kept_by_reviewer`); aliases in the identity (only when present) and in the prompt.
+- `app/research.py`: `_incident_check` before each `stage_gaps` and before coding; `_unchecked_stop` before
+  `stage_coding` (needs input, `awaiting = incident_check`, no coding request).
+- `web/app.js`: Progress page box for the new stop, with Re-analyze and a link to Sources.
+- Tests: new `test_label_recheck` (16).
+
 ## 2026-12-10 — Run number on the Cases list shown as plain gray text (D-098 follow-up)
 - `web/app.js`: the "第 N 次 / run N" tag is small gray text instead of a blue badge (owner 2026-12-10 "次数改成灰色文字，不需要高亮，隐蔽一点"). Tests: `test_cases_order` 15/15, `test_visual` pass.
 
