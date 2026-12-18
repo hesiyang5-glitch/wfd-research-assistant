@@ -515,3 +515,29 @@ def full_details_xlsx(batch_id: int, case_ids: list[int] | None = None, include_
     buf = _io.BytesIO()
     out.save(buf)
     return buf.getvalue(), {"included": [c["id"] for c in done], "skipped": skipped}
+
+
+# ----------------------------------------------------------------------------- re-run as a new batch (D-100)
+SOURCE_COPY_SKIP = ("id", "case_id", "duplicate_of", "near_duplicate_of", "similarity", "job_id", "incident_label",
+                    "incident_note", "incident_quote", "incident_model", "incident_checked_at", "incident_hash")
+
+
+def copy_manual_sources(old_case_id: int, new_case_id: int) -> list[int]:
+    """D-100: copy the sources a researcher added by hand (uploaded file, pasted text, link entered) from the original case
+    to its new copy, with their passages (new passage ids). The original rows are only read, never changed. The copy
+    gets no incident-check label (it is checked again in the new case — from the cache when the question is the same) and
+    no duplicate links (worked out again in the new case). A researcher's exclusion and source type are kept."""
+    from .incident_check import MANUAL_ORIGINS
+    out = []
+    marks = ",".join("?" * len(MANUAL_ORIGINS))
+    for s in db.q(f"SELECT * FROM sources WHERE case_id=? AND fetch_status='ok' AND origin IN ({marks}) ORDER BY id",
+                  (old_case_id, *MANUAL_ORIGINS)):
+        row = {k: v for k, v in s.items() if k not in SOURCE_COPY_SKIP}
+        row["case_id"] = new_case_id
+        row["found_via"] = ((s.get("found_via") or "") + f" (copied from case #{old_case_id}, S{s['id']})")[:400]
+        sid = db.insert("sources", row)
+        for p in db.q("SELECT * FROM passages WHERE source_id=? ORDER BY seq", (s["id"],)):
+            db.insert("passages", {"id": f"S{sid}-P{p['seq']}", "case_id": new_case_id, "source_id": sid, "seq": p["seq"],
+                                   "page": p["page"], "para": p["para"], "text": p["text"]})
+        out.append(sid)
+    return out

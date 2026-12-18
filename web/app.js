@@ -666,12 +666,13 @@ async function renderBatch(id) {
   let qpos = {};  // D-071: case id → position in the whole server queue (1 = next)
   try { (await api("GET", "/api/queue")).order.forEach((q, i) => { if (!(q.case_id in qpos)) qpos[q.case_id] = { pos: i + 1, job: q.id }; }); } catch (e) { /* queue unavailable */ }
   app.innerHTML = `<div class="row"><div><a href="#/cases" class="small">← ${t("cases_title")}</a><h1>📁 ${esc(b.name)}</h1>
-      <div class="muted">${L("批次", "Batch")} #${b.id} · ${b.n_cases} ${L("个案例", "cases")} · ${esc(L(RUN_MODES[b.run_mode]?.title[0] || "", RUN_MODES[b.run_mode]?.title[1] || ""))}${b.mode ? ` · ${esc(modeText(b.mode))}` : ""} · ${fmtTime(b.created_at)}</div></div></div>
+      <div class="muted">${L("批次", "Batch")} #${b.id} · ${b.n_cases} ${L("个案例", "cases")} · ${esc(L(RUN_MODES[b.run_mode]?.title[0] || "", RUN_MODES[b.run_mode]?.title[1] || ""))}${b.mode ? ` · ${esc(modeText(b.mode))}` : ""} · ${fmtTime(b.created_at)}${(b.settings || {}).rerun_of_batch ? ` · <a href="#/batch/${b.settings.rerun_of_batch}">${L("重新分析自批次", "re-run of batch")} #${b.settings.rerun_of_batch}</a>` : ""}</div></div></div>
     <div class="panel"><div class="kv"><div>${L("状态", "Status")}</div><div>${batchCounts(b.counts)}</div>
       <div>${L("整批已花费", "Spent (whole batch)")}</div><div>${money(b.spent_usd)}</div></div>
       <p class="small muted">${L("服务器一次运行一个任务，案例依次进行。每个案例有自己的预算和上限；某个案例暂停等你批准时，其他案例继续。", "The server runs one job at a time, so cases run one after another. Each case has its own budget and limits; if one case pauses for approval, the others continue.")}</p>
       ${await queueBox()}
       <div class="row" style="gap:8px;flex-wrap:wrap"><button class="primary" id="batchAnalyzeBtn">${L("分析整批", "Analyze whole batch")}</button>
+        <button id="batchRerunBtn" title="${esc(L("把这批事件复制到一个新批次，重新搜索并分析。原批次、原案例和所有记录都不改动。", "Copy these incidents into a new batch and search + analyze them again. The original batch, its cases and all their records stay unchanged."))}">${L("重新分析（新批次）", "Re-run as new batch")}</button>
         <a href="/api/batches/${b.id}/export"><button>${L("导出整批 Excel（仅已复核的值）", "Export batch Excel (reviewed values)")}</button></a>
         <a href="/api/batches/${b.id}/export?unreviewed=1"><button>${L("导出整批 Excel（含未复核建议，已标记）", "Export batch Excel (incl. unreviewed, marked)")}</button></a>
         <button id="fdExportBtn" title="${esc(L("与单个案例导出相同的全部工作表（结果、证据、模型建议、来源、搜索日志、费用等），所选案例合并在一个文件里，每行前两列标明案例。", "The same sheets as the single-case export (results, evidence, model suggestions, sources, search log, usage…) for the selected cases in one file; the first two columns of every row name the case."))}">${L("导出所选案例的完整细节", "Export full details (selected)")} <span id="fdCount"></span></button>
@@ -689,6 +690,7 @@ async function renderBatch(id) {
     renderBatchKeepScroll(id);
   }));
   $("#batchAnalyzeBtn").onclick = () => analyzeBatch(b);
+  $("#batchRerunBtn").onclick = () => rerunBatchNew(b);
   wireQueueBox(() => renderBatchKeepScroll(id));
   // D-062: pick finished cases for the model-rows export; the choice survives the page's auto-refresh
   const sel = mrSel(b.id), doneIds = b.cases.filter(mrDone).map((c) => c.id);
@@ -703,6 +705,43 @@ async function renderBatch(id) {
   sync();
   if (!active && POLL) { clearInterval(POLL); POLL = null; }
   if (active && !POLL) POLL = setInterval(() => location.hash === `#/batch/${id}` && renderBatch(id), 5000);
+}
+
+// D-100: re-run a batch as a new batch ("new folder"); the original is only read
+async function rerunBatchNew(b) {
+  const modes = availModes();
+  if (!modes.length) { toast(t("svc_none_model"), true); return; }
+  const mode0 = (modes.find((m) => m.mode === b.mode) || modes.find((m) => m.mode === "dual_independent") || modes[0]).mode;
+  const live = b.cases.filter((c) => !c.deleted);
+  const bs = b.settings || {};
+  const today = new Date().toISOString().slice(0, 10);
+  $("#modalRoot").innerHTML = `<div class="modal-bg"><div class="modal" style="width:min(640px,100%)" role="dialog" aria-modal="true" aria-labelledby="rnTitle">
+    <header><b id="rnTitle">${L("重新分析（新批次）", "Re-run as new batch")}</b></header><div class="body">
+    <div class="callout small">${L("会新建一个批次，里面是这批的", "Creates a new batch with ")}<b>${live.length}</b>${L(" 个事件的新案例，重新搜索并分析。原批次、原案例、来源、模型建议、人工复核和费用记录都<b>不会改动</b>。新案例从未复核状态开始。", " new cases for the same incidents, searched and analyzed again. The original batch, cases, sources, model suggestions, human reviews and cost records are <b>not changed</b>. The new cases start unreviewed.")}</div>
+    <label for="rnName">${L("新批次名称", "New batch name")}</label><input id="rnName" value="${esc(b.name + " — " + L("重新分析 ", "re-run ") + today)}">
+    <label for="rnMode">${L("编码模型选择（整批相同）", "Coding-provider selection (same for the whole batch)")}</label>
+    <select id="rnMode">${modes.map((m) => `<option value="${esc(m.mode)}" ${m.mode === mode0 ? "selected" : ""}>${esc(modeText(m.mode))}</option>`).join("")}</select>
+    <div class="row" style="gap:12px;margin-top:8px"><div><label for="rnBudget">${L("每个案例总上限（美元）", "Cap per case (USD)")}</label><input id="rnBudget" type="number" min="0" step="0.5" style="width:110px" value="${esc(bs.budget_usd ?? 8)}"></div>
+      <div><label for="rnOBudget">${L("其中 OpenAI 上限（美元）", "of which OpenAI (USD)")}</label><input id="rnOBudget" type="number" min="0" step="0.5" style="width:110px" value="${esc(bs.openai_budget_usd ?? 4)}"></div></div>
+    <label style="display:inline-flex;align-items:center;gap:6px;margin-top:10px"><input type="checkbox" id="rnCopy" style="width:auto;margin:0" checked>${L("复制研究者手动添加的来源（上传、粘贴、手动链接）", "Copy sources the researcher added by hand (uploads, pasted text, links entered)")}</label>
+    <div class="kv" style="margin-top:10px"><div>${L("整批最多花费（硬上限）", "Whole batch: most it can spend (hard cap)")}</div><div><b id="rnTotal"></b></div></div>
+    <ul class="small"><li>${L("包括网页搜索、读取、事件核查和模型编码。每个新案例的花费都不会超过它的上限；可能超出时会暂停等你批准，其他案例继续。实际花费通常远低于上限。", "Includes web search, reading, the incident check and model coding. No new case spends more than its cap; a case that could exceed it pauses for approval while the others continue. Actual spending is usually far below the cap.")}</li>
+      <li>${L("其他上限（搜索次数、读取数量等）用网站当前的默认设置。服务器依次运行这些案例。", "Other limits (searches, pages read…) use the site's current defaults. The server runs the cases one after another.")}</li></ul>
+    <div class="row" style="margin-top:12px"><button class="primary" id="rnOk" ${live.length ? "" : "disabled"}>${L("确认并开始", "Confirm and start")}</button><button id="rnCancel">${L("取消", "Cancel")}</button></div></div></div></div>`;
+  const total = () => { $("#rnTotal").textContent = money(live.length * (parseFloat($("#rnBudget").value) || 0)); };
+  $("#rnBudget").oninput = total; total();
+  $("#rnCancel").onclick = () => ($("#modalRoot").innerHTML = "");
+  $("#rnOk").onclick = async () => {
+    $("#rnOk").disabled = true;
+    try {
+      const r = await api("POST", `/api/batches/${b.id}/rerun_new`, { name: $("#rnName").value, mode: $("#rnMode").value,
+        copy_manual_sources: $("#rnCopy").checked, pause_before_coding: false,
+        settings: { budget_usd: parseFloat($("#rnBudget").value), openai_budget_usd: parseFloat($("#rnOBudget").value) } });
+      $("#modalRoot").innerHTML = "";
+      toast(`${r.n_cases} ${L("个新案例已排队", "new cases queued")}`);
+      location.hash = `#/batch/${r.id}`;
+    } catch (e) { toast(e.message, true); $("#rnOk").disabled = false; }
+  };
 }
 
 async function analyzeBatch(b) {

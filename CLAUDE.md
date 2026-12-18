@@ -124,6 +124,7 @@ python3 -m tests.test_claude_followup_required # Claude's follow-up for omitted 
 python3 -m tests.test_leave_batch      # take a case out of its batch; case kept intact; batch page/exports/navigation exclude it (D-076)
 python3 -m tests.test_delete_cases    # Edit → × moves a case to Deleted cases (nothing erased), restore, run guards, browser (D-096)
 python3 -m tests.test_label_recheck   # no coding from unchecked sources; labels re-checked when the incident description changes; check before each gap check (D-099)
+python3 -m tests.test_batch_rerun    # re-run a batch as a new batch: original unchanged, hand-added sources copied, providers + caps (D-100)
 python3 -m tests.test_cases_order     # Cases list by latest activity with run number; spending panel in Settings, no spending columns (D-098)
 python3 -m tests.test_near_duplicate_family # near-duplicate copies share one 3-passage allowance; identical text not chosen twice (D-075)
 python3 -m tests.test_claude_search   # Claude web search replaces Tavily; Claude web fetch after a failed download; costs, limits (D-080)
