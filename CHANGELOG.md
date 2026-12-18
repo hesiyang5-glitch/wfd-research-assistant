@@ -2,6 +2,14 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
+## 2026-12-18 — No coding from unchecked sources; label re-checks; incident check before gap checks (branch `claude/beautiful-sagan-0uc2tx`, NOT merged) — D-099
+- `app/incident_check.py`: `label_basis`, `switched_off`, `unchecked_for_coding`; `pending_sources` also returns
+  out-of-date labels (never `kept_by_reviewer`); aliases in the identity (only when present) and in the prompt.
+- `app/research.py`: `_incident_check` before each `stage_gaps` and before coding; `_unchecked_stop` before
+  `stage_coding` (needs input, `awaiting = incident_check`, no coding request).
+- `web/app.js`: Progress page box for the new stop, with Re-analyze and a link to Sources.
+- Tests: new `test_label_recheck` (16).
+
 ## 2026-12-10 — Hazard warning words, incident-mention filter for long/general sources, prompt rule 9 (branch `claude/project-thread-7ducft`, not merged) — D-105, D-106, D-107
 - `app/coding.py`: `WARNING_WORD_VARS`, `HAZARD_WARNING_WORDS`, `hazard_warning_words` (D-105); `LONG_SOURCE_PASSAGES`,
   `incident_mention_terms`, `passage_mentions_incident`, filter in `build_batches.consider` (D-106); both recorded in

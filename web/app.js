@@ -835,6 +835,11 @@ async function tabProgress(c, body) {
     } else if (j.status === "needs_input" && st.awaiting === "provider") {
       needs = `<div class="callout bad"><b>${L("模型服务未配置", "Model provider not configured")}</b><p>${esc(j.message)}</p>
         <div class="row"><button id="recodeBtn2">${t("recode")}</button><button id="manualBtn">${t("manual_only")}</button></div></div>`;
+    } else if (j.status === "needs_input" && st.awaiting === "incident_check") {
+      // D-099: stopped before coding because some sources have no up-to-date incident check
+      needs = `<div class="callout warn"><b>${L("编码前已停止：有来源还没有通过事件核查", "Stopped before coding: some sources have not been incident-checked")}</b><p>${esc(j.message)}</p>
+        <p class="small">${L("没有发送任何编码请求。解决原因（例如提高案例预算）后点“重新分析”：只会核查这些来源，然后编码。也可以在来源页排除它们。", "No coding request was sent. Fix the reason (e.g. raise the case budget), then Re-analyze: only these sources are checked, then coding runs. Or exclude them on the Sources tab.")}</p>
+        <div class="row"><button class="primary" id="recodeBtn2">${t("recode")}</button><a href="#/case/${c.id}/sources"><button>→ ${t("tab_sources")}</button></a></div></div>`;
     } else if (j.status === "needs_input" && st.awaiting === "price") {
       needs = `<div class="callout warn"><b>${t("price_missing")}</b><p>${esc(j.message)}</p>
         <div class="row"><a href="#/settings"><button>${t("nav_settings")} →</button></a><button class="primary" id="resumeBtn">${t("resume")}</button>

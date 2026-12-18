@@ -1227,6 +1227,60 @@ def coverage_report(ctx: Ctx) -> dict:
     }
 
 
+def _waiting_approval(ctx: Ctx) -> bool:
+    """Research with "pause before coding": nothing is sent to a model before the owner approves."""
+    return bool(ctx.job.get("kind") == "research" and ctx.settings.get("pause_before_coding")
+                and not ctx.params.get("coding_approved"))
+
+
+def _incident_check(ctx: Ctx):
+    """D-078: label the sources not yet checked (or whose label is out of date, D-099); verified "different incident"
+    sources are excluded. Only sources not checked before cost anything; the rest come from the cache."""
+    if ctx.params.get("resume") or _waiting_approval(ctx) or not usable_passage_count(ctx.case["id"]):
+        return
+    from .incident_check import run_incident_check
+    rep = run_incident_check(
+        ctx.case, ctx.settings, ctx.id, ctx.log, ctx.budget(),
+        cancelled=lambda: bool(db.q1("SELECT cancel_requested FROM jobs WHERE id=?", (ctx.id,))["cancel_requested"]))
+    prev = ctx.state.get("incident_check") or {}
+    if prev and isinstance(prev, dict):  # several checks in one run (D-099): add up what was checked
+        rep = {**rep, "checked": rep["checked"] + prev.get("checked", 0),
+               "cost_usd": round(rep["cost_usd"] + prev.get("cost_usd", 0.0), 4),
+               "cache_hits": rep.get("cache_hits", 0) + prev.get("cache_hits", 0),
+               "excluded": (prev.get("excluded") or []) + rep["excluded"],
+               "labels": {k: rep["labels"].get(k, 0) + (prev.get("labels") or {}).get(k, 0)
+                          for k in set(rep["labels"]) | set(prev.get("labels") or {})}}
+    ctx.state["incident_check"] = rep
+    ctx.save()
+
+
+def _unchecked_stop(ctx: Ctx) -> bool:
+    """D-099 (problem 2): no coding from sources the incident check has not labelled for this incident description.
+    Returns True when the run stopped (needs_input, no model request made)."""
+    from .incident_check import switched_off, unchecked_for_coding
+    if ctx.params.get("resume") or _waiting_approval(ctx):
+        return False  # resume continues an earlier coding group on its fixed evidence; approval pauses before coding
+    from .config import env
+    off = switched_off(ctx.settings) or ("" if env("ANTHROPIC_API_KEY") else "cannot run (no Anthropic API key)")
+    if off:
+        ctx.log("warn", f"incident check {off}: sources are used without an incident check")
+        return False
+    todo = unchecked_for_coding(ctx.case)
+    if not todo:
+        return False
+    rep = ctx.state.get("incident_check") or {}
+    why = rep.get("skipped") or ("cancelled or some requests failed" if rep else "the check did not run")
+    ids = ", ".join(f"S{s['id']}" for s in todo[:12]) + (" …" if len(todo) > 12 else "")
+    msg = (f"Stopped before coding: {len(todo)} source(s) that the analysis would use have no up-to-date incident check "
+           f"({ids}; reason: {why}). No coding request was made. Fix the reason (e.g. raise the case budget) and run "
+           f"Re-analyze — only these sources are checked; or exclude them on the Sources tab.")
+    ctx.log("warn", msg)
+    ctx.state["awaiting"] = "incident_check"
+    ctx.state["coverage"] = coverage_report(ctx)
+    ctx.save(status="needs_input", message=msg)
+    return True
+
+
 def run_research(job: dict):
     ctx = Ctx(job)
     from .llm.embeddings import set_context
@@ -1263,6 +1317,7 @@ def run_research(job: dict):
                 return
             # gap-driven follow-up rounds
             while ctx.state["round"] < int(ctx.settings["max_search_rounds"]) and ctx.provider:
+                _incident_check(ctx)  # D-099 (problem 4): wrong-incident sources must not count as evidence found
                 gaps = stage_gaps(ctx)
                 if not gaps:
                     break
@@ -1283,20 +1338,14 @@ def run_research(job: dict):
                 if after == before:
                     ctx.log("info", "follow-up round found no new sources; stopping follow-up")
                     break
+            _incident_check(ctx)  # D-099 (problem 4)
             stage_gaps(ctx)
             if "missing_types" not in done:
                 missing_types_round(ctx)  # D-090 (item 4); the incident check below labels the new sources
                 done.append("missing_types")
             done.append("followup"); ctx.save()
         # D-078: before analysis, label every unchecked source; verified "different incident" sources are excluded
-        waiting_approval = (ctx.job.get("kind") == "research" and ctx.settings.get("pause_before_coding")
-                            and not ctx.params.get("coding_approved"))  # nothing paid before the owner approves
-        if not ctx.params.get("resume") and not waiting_approval and usable_passage_count(ctx.case["id"]):
-            from .incident_check import run_incident_check
-            ctx.state["incident_check"] = run_incident_check(
-                ctx.case, ctx.settings, ctx.id, ctx.log, ctx.budget(),
-                cancelled=lambda: bool(db.q1("SELECT cancel_requested FROM jobs WHERE id=?", (ctx.id,))["cancel_requested"]))
-            ctx.save()
+        _incident_check(ctx)
         # D-045: analysis needs USABLE selected text (read, not a duplicate, not deselected, not marked irrelevant) —
         # the same rule the evidence snapshot uses. No usable text → no model calls at all.
         n_pass = usable_passage_count(ctx.case["id"])
@@ -1309,6 +1358,8 @@ def run_research(job: dict):
             ctx.state["coverage"] = coverage_report(ctx)
             ctx.save(status="needs_input", stage="fetch", message=msg)
             db.update("cases", ctx.case["id"], {"status": "needs_sources", "updated_at": time.time()})
+            return
+        if _unchecked_stop(ctx):
             return
         stage_coding(ctx)
         ctx.state["coverage"] = coverage_report(ctx)
