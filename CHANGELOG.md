@@ -2,7 +2,7 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
-## 2026-12-18 — No coding from unchecked sources; label re-checks; incident check before gap checks (branch `claude/beautiful-sagan-0uc2tx`, NOT merged) — D-099
+## 2026-12-18 — No coding from unchecked sources; label re-checks; incident check before gap checks (branch `claude/beautiful-sagan-0uc2tx`, merged to `main` 2026-12-18 (owner approved: "合并到main")) — D-099
 - `app/incident_check.py`: `label_basis`, `switched_off`, `unchecked_for_coding`; `pending_sources` also returns
   out-of-date labels (never `kept_by_reviewer`); aliases in the identity (only when present) and in the prompt.
 - `app/research.py`: `_incident_check` before each `stage_gaps` and before coding; `_unchecked_stop` before

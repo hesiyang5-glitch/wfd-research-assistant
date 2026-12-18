@@ -4,7 +4,7 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
-## D-099 · 2026-12-18 · No coding from unchecked sources; labels re-checked when the incident description changes; incident check before each gap check — Accepted for build (owner 2026-12-18 "先修复问题", before re-running a 50-case batch with search again + Claude and GPT); branch `claude/beautiful-sagan-0uc2tx`, NOT merged
+## D-099 · 2026-12-18 · No coding from unchecked sources; labels re-checked when the incident description changes; incident check before each gap check — Accepted for build (owner 2026-12-18 "先修复问题", before re-running a 50-case batch with search again + Claude and GPT); branch `claude/beautiful-sagan-0uc2tx`, merged to `main` 2026-12-18 (owner approved: "合并到main")
 
 Handoff (Dec 2026) problems 2, 3 and 4. All three let wrong-incident material into coding or into the decision to search
 again, and a whole-batch re-run with new searches would multiply them.
