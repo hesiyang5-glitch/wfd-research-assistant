@@ -2,7 +2,7 @@
 
 Completed changes, newest first. Commit hashes refer to `hesiyang5-glitch/wfd-research-assistant`.
 
-## 2026-12-18 — Re-run a batch as a new batch (branch `claude/beautiful-sagan-0uc2tx`, NOT merged) — D-100
+## 2026-12-18 — Re-run a batch as a new batch (branch `claude/beautiful-sagan-0uc2tx`, merged to `main` 2026-12-18) — D-100
 - `app/server.py`: `POST /api/batches/{bid}/rerun_new`. `app/batches.py`: `copy_manual_sources`.
 - `web/app.js`: batch page button + dialog (name, providers, caps, copy hand-added sources, whole-batch hard cap);
   "re-run of batch #N" link on the new batch's page.

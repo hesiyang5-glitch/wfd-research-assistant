@@ -4,7 +4,7 @@ Dated decisions with rationale. Newest last. Status: **Active**, **Superseded**,
 
 ---
 
-## D-100 · 2026-12-18 · Re-run a batch as a new batch ("new folder"); the original is kept unchanged — Accepted for build (owner 2026-12-18 "开始 注意保留原记录 重新分析要建立新文件夹", after choosing search again + analyze with Claude + GPT for a 50-case batch); branch `claude/beautiful-sagan-0uc2tx`, NOT merged
+## D-100 · 2026-12-18 · Re-run a batch as a new batch ("new folder"); the original is kept unchanged — Accepted for build (owner 2026-12-18 "开始 注意保留原记录 重新分析要建立新文件夹", after choosing search again + analyze with Claude + GPT for a 50-case batch); branch `claude/beautiful-sagan-0uc2tx`, merged to `main` 2026-12-18 (owner approved: "合并")
 
 - Batch page → **Re-run as new batch / 重新分析（新批次）**. It creates a NEW batch with one new case per case still in
   the original batch (deleted cases and cases that left the batch are not included), with the same incident inputs
